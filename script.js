@@ -1,105 +1,110 @@
-const header=document.querySelector(".site-header");
-const menuButton=document.querySelector(".menu-button");
-const navigation=document.querySelector("#site-nav");
-const mobileContact=document.querySelector(".mobile-contact");
+const menuButton = document.querySelector('.menu-btn');
+const siteNav = document.querySelector('.site-nav');
 
-function closeMenu(){
-  navigation.classList.remove("open");
-  menuButton.setAttribute("aria-expanded","false");
-  menuButton.setAttribute("aria-label","Open navigation");
-  document.body.classList.remove("menu-open");
-}
-menuButton.addEventListener("click",function(){
-  const open=navigation.classList.toggle("open");
-  menuButton.setAttribute("aria-expanded",String(open));
-  menuButton.setAttribute("aria-label",open?"Close navigation":"Open navigation");
-  document.body.classList.toggle("menu-open",open);
+menuButton?.addEventListener('click', () => {
+  const isOpen = siteNav.classList.toggle('open');
+  menuButton.setAttribute('aria-expanded', String(isOpen));
+  menuButton.setAttribute('aria-label', isOpen ? 'Close menu' : 'Open menu');
 });
-navigation.querySelectorAll("a").forEach(function(link){link.addEventListener("click",closeMenu)});
-document.addEventListener("keydown",function(event){if(event.key==="Escape")closeMenu()});
 
-function updateScrollUI(){
-  header.classList.toggle("scrolled",window.scrollY>30);
-  mobileContact.classList.toggle("visible",window.scrollY>420);
+siteNav?.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
+  siteNav.classList.remove('open');
+  menuButton?.setAttribute('aria-expanded', 'false');
+  menuButton?.setAttribute('aria-label', 'Open menu');
+}));
+
+document.querySelector('#year').textContent = new Date().getFullYear();
+
+const dropZone = document.querySelector('#drop-zone');
+const fileInput = document.querySelector('#video-file');
+const filePreview = document.querySelector('#file-preview');
+const fileName = document.querySelector('#file-name');
+const fileSize = document.querySelector('#file-size');
+const removeFile = document.querySelector('#remove-file');
+const form = document.querySelector('#feedback-form');
+const formStatus = document.querySelector('#form-status');
+const toast = document.querySelector('#toast');
+const MAX_SIZE = 100 * 1024 * 1024;
+
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add('show');
+  window.setTimeout(() => toast.classList.remove('show'), 3200);
 }
-window.addEventListener("scroll",updateScrollUI,{passive:true});
-updateScrollUI();
 
-document.querySelector("#year").textContent=new Date().getFullYear();
-
-const dropZone=document.querySelector("#drop-zone");
-const fileInput=document.querySelector("#video-file");
-const preview=document.querySelector("#file-preview");
-const fileName=document.querySelector("#file-name");
-const fileSize=document.querySelector("#file-size");
-const removeFile=document.querySelector("#remove-file");
-const form=document.querySelector("#feedback-form");
-const formStatus=document.querySelector("#form-status");
-const toast=document.querySelector("#toast");
-const maxSize=100*1024*1024;
-let selectedFile=null;
-
-function showToast(message){
-  toast.textContent=message;
-  toast.classList.add("show");
-  window.setTimeout(function(){toast.classList.remove("show")},2800);
+function formatBytes(bytes) {
+  if (!bytes) return '0 MB';
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
-function displayFile(file){
-  formStatus.textContent="";
-  formStatus.classList.remove("error");
-  if(!file)return;
-  if(!file.type||file.type.indexOf("video/")!==0){
-    formStatus.textContent="Please choose an MP4, MOV or WebM video.";
-    formStatus.classList.add("error");
+
+function setFile(file) {
+  formStatus.textContent = '';
+  formStatus.classList.remove('error');
+  if (!file) return;
+  if (!file.type.startsWith('video/')) {
+    formStatus.textContent = 'Please choose a valid video file.';
+    formStatus.classList.add('error');
     return;
   }
-  if(file.size>maxSize){
-    formStatus.textContent="The selected video is larger than 100 MB.";
-    formStatus.classList.add("error");
+  if (file.size > MAX_SIZE) {
+    formStatus.textContent = 'That video is larger than 100 MB. Please choose a smaller file.';
+    formStatus.classList.add('error');
     return;
   }
-  selectedFile=file;
-  fileName.textContent=file.name;
-  fileSize.textContent=(file.size/1024/1024).toFixed(1)+" MB";
-  preview.hidden=false;
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  fileInput.files = transfer.files;
+  fileName.textContent = file.name;
+  fileSize.textContent = formatBytes(file.size);
+  filePreview.hidden = false;
 }
-dropZone.addEventListener("click",function(){fileInput.click()});
-dropZone.addEventListener("keydown",function(event){
-  if(event.key==="Enter"||event.key===" "){event.preventDefault();fileInput.click()}
+
+dropZone?.addEventListener('click', () => fileInput.click());
+dropZone?.addEventListener('keydown', event => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    fileInput.click();
+  }
 });
-fileInput.addEventListener("change",function(){displayFile(fileInput.files[0])});
-["dragenter","dragover"].forEach(function(type){
-  dropZone.addEventListener(type,function(event){event.preventDefault();dropZone.classList.add("dragging")});
-});
-["dragleave","drop"].forEach(function(type){
-  dropZone.addEventListener(type,function(event){event.preventDefault();dropZone.classList.remove("dragging")});
-});
-dropZone.addEventListener("drop",function(event){displayFile(event.dataTransfer.files[0])});
-removeFile.addEventListener("click",function(){
-  selectedFile=null;
-  fileInput.value="";
-  preview.hidden=true;
-  formStatus.textContent="";
-});
-form.addEventListener("submit",function(event){
+fileInput?.addEventListener('change', () => setFile(fileInput.files[0]));
+
+['dragenter', 'dragover'].forEach(type => dropZone?.addEventListener(type, event => {
   event.preventDefault();
-  formStatus.classList.remove("error");
-  if(!form.checkValidity()){
-    formStatus.textContent="Please complete all required fields.";
-    formStatus.classList.add("error");
+  dropZone.classList.add('dragging');
+}));
+['dragleave', 'drop'].forEach(type => dropZone?.addEventListener(type, event => {
+  event.preventDefault();
+  dropZone.classList.remove('dragging');
+}));
+dropZone?.addEventListener('drop', event => setFile(event.dataTransfer.files[0]));
+
+removeFile?.addEventListener('click', () => {
+  fileInput.value = '';
+  filePreview.hidden = true;
+  formStatus.textContent = '';
+});
+
+form?.addEventListener('submit', event => {
+  event.preventDefault();
+  formStatus.classList.remove('error');
+  if (!form.checkValidity()) {
+    formStatus.textContent = 'Please complete the required fields before continuing.';
+    formStatus.classList.add('error');
     form.reportValidity();
     return;
   }
-  const data=new FormData(form);
-  const draft={
-    name:data.get("name"),
-    email:data.get("email"),
-    service:data.get("service"),
-    feedback:data.get("feedback"),
-    videoName:selectedFile?selectedFile.name:"No video attached",
-    createdAt:new Date().toISOString()
+
+  const formData = new FormData(form);
+  const submission = {
+    name: formData.get('name'),
+    email: formData.get('email'),
+    service: formData.get('service'),
+    feedback: formData.get('feedback'),
+    videoName: fileInput.files[0]?.name || 'No video attached',
+    createdAt: new Date().toISOString()
   };
-  localStorage.setItem("bizconnect-mc011-draft",JSON.stringify(draft));
-  formStatus.textContent="Draft saved on this device.";
-  showToast("Feedback draft saved");
+
+  localStorage.setItem('bizconnect-mc011-draft', JSON.stringify(submission));
+  formStatus.textContent = 'Feedback draft saved in this browser.';
+  showToast('Feedback draft prepared successfully');
 });
