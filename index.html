@@ -80,16 +80,14 @@
 
     <section class="section mc011" id="mc011">
       <div class="container mc-grid">
-        <div class="mc-copy"><div class="eyebrow"><span></span> Client space • MC011</div><h2>Your experience<br> <em>helps us improve.</em></h2><p>Already working with Bizconnect Commerce? Use this client area to select a service, add a video testimonial, and prepare a feedback draft.</p><div class="privacy-note"><span>⌁</span><div><b>Feedback drafts stay on this device</b><small>Your browser saves the feedback and the selected video’s filename.</small></div></div></div>
+        <div class="mc-copy"><div class="eyebrow"><span></span> Client space • MC011</div><h2>Your experience<br> <em>helps us improve.</em></h2><p>Already working with Bizconnect Commerce? Use this client area to select a service and send written feedback to our team.</p><div class="privacy-note"><span>⌁</span><div><b>Video testimonials</b><small>Contact our team if you would like to share a video.</small></div></div></div>
         <form class="upload-panel" id="feedback-form" novalidate>
           <div class="form-head"><div><div class="brand"><img class="brand-mark" src="assets/bizconnect-mark.png" width="40" height="40" alt=""><span>Bizconnect <b>Commerce</b></span></div><h3>Share feedback</h3></div><span>MC011</span></div>
-          <div class="field-row"><label>Full name<input type="text" name="name" autocomplete="name" placeholder="Your name" required></label><label>Email address<input type="email" name="email" autocomplete="email" placeholder="you@company.com" required></label></div>
+          <div class="field-row"><label>Full name<input type="text" name="name" maxlength="120" autocomplete="name" placeholder="Your name" required></label><label>Email address<input type="email" name="email" maxlength="254" autocomplete="email" placeholder="you@company.com" required></label></div>
           <label>Service<select name="service" required><option value="">Choose a service</option><option>TikTok Shop Management</option><option>eBay Account Management</option><option>Etsy Shop Management</option><option>Other / Multiple services</option></select></label>
-          <label>Your feedback<textarea name="feedback" rows="4" placeholder="Tell us what worked well and what we can improve…" required></textarea></label>
-          <div class="drop-zone" id="drop-zone" tabindex="0" role="button" aria-label="Choose a video to upload"><input type="file" id="video-file" name="video" accept="video/mp4,video/webm,video/quicktime" hidden><span class="upload-icon">↑</span><div><b>Drop your video here or <u>browse</u></b><small>MP4, MOV or WebM • maximum 100 MB</small></div></div>
-          <div class="file-preview" id="file-preview" hidden><span>▶</span><div><b id="file-name"></b><small id="file-size"></small></div><button type="button" id="remove-file" aria-label="Remove selected file">×</button></div>
+          <label>Your feedback<textarea name="feedback" maxlength="5000" rows="4" placeholder="Tell us what worked well and what we can improve…" required></textarea></label>
           <label class="consent"><input type="checkbox" name="consent" required><span>I confirm this feedback is genuine and may be reviewed by the Bizconnect Commerce team.</span></label>
-          <button class="btn btn-primary submit-btn" type="submit">Save feedback draft <span>↗</span></button>
+          <button class="btn btn-primary submit-btn" type="submit">Send feedback <span>↗</span></button>
           <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
         </form>
       </div>
@@ -100,6 +98,6 @@
 
   <footer><div class="container footer-grid"><a class="brand footer-brand" href="#top"><img class="brand-mark" src="assets/bizconnect-mark.png" width="40" height="40" alt=""><span>Bizconnect <b>Commerce</b></span></a><p>Helping ecommerce brands operate better and grow smarter across TikTok Shop, eBay and Etsy.</p><div class="footer-links"><a href="#services">Services</a><a href="#process">Process</a><a href="#mc011">MC011 Portal</a><a href="mailto:hello@bizconnectcommerce.com">Email us</a></div></div><div class="container footer-bottom"><span>© <span id="year"></span> Bizconnect Commerce. All rights reserved.</span><a href="#top">Back to top ↑</a></div></footer>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="script.js" defer></script>
+  <script src="script.js?v=mc011" defer></script>
 </body>
 </html>
