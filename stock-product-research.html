@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#14221c">
+  <meta name="theme-color" content="#141416">
   <title>Stock Product Research | Bizconnect Commerce</title>
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="portal.css">
+  <link rel="stylesheet" href="portal.css?v=dashboard">
   <script src="portal.js?v=pages" defer></script>
 </head>
 <body class="portal">
@@ -15,12 +15,11 @@
   <header class="portal-header">
     <div class="container">
       <a class="brand" href="index.html"><img class="brand-mark" src="assets/bizconnect-mark.png" width="40" height="40" alt=""><span>Bizconnect <b>Commerce</b></span></a>
-      <a class="text-link" href="portal.html">Back to portal</a>
-    </div>
-  </header>
-  <main class="container portal-main" id="main">
-    <h1>Stock Product Research</h1>
-    <section id="stock-product-research" class="research-panel" aria-labelledby="research-title">
+      <nav class="workspace-nav" aria-label="Portal navigation">
+        <a href="portal.html"><span aria-hidden="true">⌂</span>Overview</a>
+        <a href="stock-product-research.html" aria-current="page"><span aria-hidden="true">▥</span>Stock Product Research</a>
+        <a href="ebay-reports.html"><span aria-hidden="true">▤</span>eBay Reports</a>
+      </nav>
       <aside class="research-sidebar">
         <h2 id="research-title">Research Portal</h2>
         <nav aria-label="Research tools" class="research-nav">
@@ -38,6 +37,12 @@
           <a href="#criteria-settings">Criteria Settings</a>
         </nav>
       </aside>
+      <a class="workspace-back" href="index.html">← Back to website</a>
+    </div>
+  </header>
+  <main class="container portal-main" id="main">
+    <h1>Stock Product Research</h1>
+    <section id="stock-product-research" class="research-panel" aria-labelledby="research-title">
       <div class="portal-content">
         <div id="research-overview">
           <h2>Research overview</h2>
