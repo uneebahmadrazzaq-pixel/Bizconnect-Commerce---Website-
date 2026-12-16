@@ -3,7 +3,7 @@
   if (!clientId) return;
 
   const scope = 'https://www.googleapis.com/auth/spreadsheets';
-  const tab = 'Website Product Audits';
+  const tab = 'Website Research Sync';
   let workbook;
   let session;
   let queue = Promise.resolve();
@@ -32,38 +32,132 @@
     return response.json();
   }
 
-  async function saveRevision(record, analysis) {
-    const fields = Object.keys(record.values);
-    const headers = ['Revision ID', 'Product ID', 'Saved at', 'Investment', 'Net profit', 'ROI', ...fields];
+  function columnName(index) {
+    let name = '';
+    for (let number = index; number > 0; number = Math.floor((number - 1) / 26)) {
+      name = String.fromCharCode(65 + (number - 1) % 26) + name;
+    }
+    return name;
+  }
+
+  const a1 = range => "'" + tab + "'!" + range;
+  const valuesPath = range => '/values/' + encodeURIComponent(a1(range));
+  const strings = (fields, values) => Object.fromEntries(fields.map(key => [key, String(values?.[key] ?? '')]));
+  const same = (fields, left, right) => fields.every(key => left[key] === right[key]);
+
+  async function readWorkbook(fields) {
+    const headers = ['Product ID', ...fields];
     const metadata = await request('?fields=sheets(properties(title))');
     if (!metadata.sheets?.some(sheet => sheet.properties.title === tab)) {
       await request(':batchUpdate', {
         method: 'POST',
-        body: JSON.stringify({ requests: [{ addSheet: { properties: { title: tab, gridProperties: { columnCount: headers.length, frozenRowCount: 1 } } } }] })
+        body: JSON.stringify({ requests: [{ addSheet: { properties: { title: tab, gridProperties: { columnCount: headers.length, frozenRowCount: 1, frozenColumnCount: 2 } } } }] })
       });
     }
-    const sheetRange = range => '/values/' + encodeURIComponent("'" + tab + "'!" + range);
-    const firstRow = await request(sheetRange('1:1'));
-    if (!firstRow.values?.length) {
-      await request(sheetRange('A1') + '?valueInputOption=RAW', {
-        method: 'PUT', body: JSON.stringify({ values: [headers] })
+    const range = 'A:' + columnName(headers.length);
+    const result = await request(valuesPath(range) + '?valueRenderOption=UNFORMATTED_VALUE');
+    const rows = result.values ?? [];
+    if (rows.length && JSON.stringify(rows[0]) !== JSON.stringify(headers)) {
+      throw new Error('The Website Research Sync column names changed. Restore the headers to resume sync.');
+    }
+    return { headers, range, rows };
+  }
+
+  async function syncWorkbook(local, fields, pushIds) {
+    const { headers, range, rows } = await readWorkbook(fields);
+    const keywordIndex = fields.indexOf('product-keyword') + 1;
+    const remote = new Map();
+    const changes = [];
+    const imports = [];
+    const conflicts = [];
+    if (!rows.length) changes.push({ range: a1('A1'), values: [headers] });
+    for (const [offset, row] of rows.slice(1).entries()) {
+      if (!String(row[keywordIndex] ?? '').trim()) continue;
+      const id = String(row[0] ?? '').trim() || crypto.randomUUID();
+      if (remote.has(id)) throw new Error('The spreadsheet contains duplicate Product IDs. Sync was paused.');
+      const values = Object.fromEntries(fields.map((key, index) => [key, String(row[index + 1] ?? '')]));
+      const rowNumber = offset + 2;
+      remote.set(id, { values, rowNumber });
+      if (!String(row[0] ?? '').trim()) changes.push({ range: a1('A' + rowNumber), values: [[id]] });
+    }
+
+    const next = [];
+    const append = [];
+    for (const record of local) {
+      const entry = remote.get(record.id);
+      const draft = strings(fields, record.values);
+      const base = record.sheetLink?.workbook === workbook ? strings(fields, record.sheetLink.values) : null;
+      const push = pushIds.includes(record.id);
+      remote.delete(record.id);
+      if (record.sheetLink && !base) {
+        if (push || entry) conflicts.push(draft['product-keyword']);
+        next.push(record);
+        continue;
+      }
+      if (!entry) {
+        if (base) {
+          conflicts.push(draft['product-keyword']);
+          next.push(record);
+        } else if (push) {
+          append.push([record.id, ...fields.map(key => draft[key])]);
+          next.push({ ...record, syncPending: false, sheetLink: { workbook, values: draft } });
+        } else {
+          next.push(record);
+        }
+        continue;
+      }
+
+      const values = { ...draft };
+      const sheetValues = { ...entry.values };
+      let conflict = false;
+      fields.forEach((key, index) => {
+        if (draft[key] === entry.values[key]) return;
+        if (!base || (draft[key] !== base[key] && entry.values[key] !== base[key])) {
+          conflict = true;
+          return;
+        }
+        if (draft[key] === base[key]) {
+          values[key] = entry.values[key];
+        } else if (push) {
+          sheetValues[key] = draft[key];
+          changes.push({ range: a1(columnName(index + 2) + entry.rowNumber), values: [[draft[key]]] });
+        }
       });
-    } else if (JSON.stringify(firstRow.values[0]) !== JSON.stringify(headers)) {
-      throw new Error('Product saved locally. The Website Product Audits tab has a different column layout.');
+      if (conflict) {
+        conflicts.push(draft['product-keyword']);
+        // Keep a conflicting cell's previous baseline so the next sync still detects it.
+        for (const key of fields) {
+          if (draft[key] !== entry.values[key] && (!base || (draft[key] !== base[key] && entry.values[key] !== base[key]))) {
+            sheetValues[key] = base?.[key] ?? entry.values[key];
+          }
+        }
+      }
+      next.push({
+        ...record, values, syncPending: conflict ? record.syncPending : false,
+        sheetLink: conflict && !base ? undefined : { workbook, values: sheetValues }
+      });
     }
-    const revisions = await request(sheetRange('A2:A'));
-    if (revisions.values?.some(row => row[0] === record.revision)) return;
-    let lastColumn = '';
-    for (let column = headers.length; column > 0; column = Math.floor((column - 1) / 26)) {
-      lastColumn = String.fromCharCode(65 + (column - 1) % 26) + lastColumn;
+    for (const [id, entry] of remote) {
+      next.push({ id, values: entry.values, sheetLink: { workbook, values: { ...entry.values } } });
+      imports.push(id);
     }
-    await request(sheetRange('A:' + lastColumn) + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', {
-      method: 'POST',
-      body: JSON.stringify({
-        values: [[record.revision, record.id, record.updated, analysis?.investment ?? '', analysis?.profit ?? '',
-          analysis?.roi ?? '', ...fields.map(key => record.values[key])]]
-      })
-    });
+
+    if (changes.length) {
+      await request('/values:batchUpdate', {
+        method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: changes })
+      });
+    }
+    if (append.length) {
+      await request(valuesPath(range) + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', {
+        method: 'POST', body: JSON.stringify({ values: append })
+      });
+    }
+    return {
+      records: next,
+      imported: imports.length,
+      changed: next.some((record, index) => !local[index] || !same(fields, strings(fields, local[index].values), record.values)),
+      conflicts
+    };
   }
 
   window.productHuntingSheets = {
@@ -99,8 +193,8 @@
         client.requestAccessToken();
       });
     },
-    save(record, analysis) {
-      const saving = queue.then(() => saveRevision(record, analysis));
+    sync(records, fields, pushIds = []) {
+      const saving = queue.then(() => syncWorkbook(records, fields, pushIds));
       queue = saving.catch(() => {});
       return saving;
     }

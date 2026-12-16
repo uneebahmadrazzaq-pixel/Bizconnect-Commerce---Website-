@@ -10,7 +10,7 @@ const stages = [
   { id: 'analysis', title: 'Final Analysis', save: 'Save analysis', intro: 'Review the costs, net profit, and ROI for your planned shipment.' }
 ];
 const route = new URLSearchParams(window.location.search);
-const stage = stages.find(item => item.id === route.get('stage')) ?? stages[0];
+let stage = stages.find(item => item.id === route.get('stage')) ?? stages[0];
 const yesNo = ['', 'Yes', 'No'];
 const marketplaces = ['eBay US', 'eBay UK', 'eBay Germany', 'eBay Australia'];
 const selectionFields = [
@@ -316,6 +316,8 @@ const sheetStatus = document.querySelector('#hunt-sheet-status');
 const connect = document.querySelector('#hunt-connect');
 const stageContext = document.querySelector('#hunt-context');
 const saveButton = document.querySelector('#hunt-save');
+const productHeading = Array.from(document.querySelector('#hunt-title').childNodes, node => node.cloneNode(true));
+const productList = document.querySelector('#product-list');
 const competitorStatuses = competitorGroups.map(({ group }, offset) => {
   const controls = document.createElement('div');
   controls.className = 'hunt-entry-actions';
@@ -369,7 +371,8 @@ function renderStage() {
   const record = records.find(item => item.id === selectedId);
   const blocked = stage.id !== 'product' && !record;
   const heading = document.querySelector('#hunt-title');
-  if (stage.id !== 'product') heading.textContent = stage.title;
+  if (stage.id === 'product') heading.replaceChildren(...productHeading.map(node => node.cloneNode(true)));
+  else heading.textContent = stage.title;
   document.title = stage.title + ' | Bizconnect Commerce';
   document.querySelector('#hunt-intro').textContent = stage.intro;
   stageContext.textContent = record ? 'Product · ' + record.values['product-keyword'] + ' · ' + productMarket(record)
@@ -379,6 +382,12 @@ function renderStage() {
   saveButton.hidden = stage.id === 'competitors';
   saveButton.disabled = !canSave || saveButton.hidden;
   saveButton.textContent = stage.save;
+  const competitorView = stage.id === 'competitors';
+  productList.hidden = competitorView;
+  document.querySelector('#hunt-list-link').hidden = competitorView;
+  statusLine.closest('.hunt-actions').hidden = competitorView && canSave;
+  if (stage.id === 'analysis') productList.before(audit);
+  else productList.after(audit);
   for (const link of document.querySelectorAll('.hunt-page-link')) {
     link.href = stageHref(link.dataset.page, selectedId);
     if (link.dataset.page === stage.id) link.setAttribute('aria-current', 'page');
@@ -641,7 +650,10 @@ async function saveRecord(values, note, confirmation, partial = false) {
   const id = selectedId || crypto.randomUUID();
   const existing = records.find(record => record.id === id);
   const unchanged = existing?.revision && JSON.stringify(existing.values) === JSON.stringify(values);
-  const record = unchanged ? existing : { id, values, revision: crypto.randomUUID(), updated: new Date().toISOString() };
+  const record = unchanged ? existing : {
+    ...existing, id, values, revision: crypto.randomUUID(), updated: new Date().toISOString(),
+    syncPending: Boolean(window.productHuntingSheets?.configured)
+  };
   const updated = [...records.filter(item => item.id !== id), record];
   try {
     localStorage.setItem(storageKey, JSON.stringify(updated));
@@ -662,37 +674,94 @@ async function saveRecord(values, note, confirmation, partial = false) {
   const analysis = updateAnalysis();
   renderAudit(record, analysis);
   if (window.productHuntingSheets?.connected()) {
-    sheetStatus.textContent = 'Uploading this product to Google Sheets…';
-    try {
-      await window.productHuntingSheets.save(record, analysis);
-      sheetStatus.textContent = 'Product saved to Google Sheets.';
-    } catch (error) {
-      sheetStatus.textContent = error.message;
-    }
+    queuedSync([id]);
   } else if (window.productHuntingSheets?.configured) {
-    sheetStatus.textContent = 'Connect Google Sheets to upload the saved product.';
+    sheetStatus.textContent = 'Connect Google Sheets, then save again to upload this product.';
   }
 }
+
+let sheetQueue = Promise.resolve();
+function queuedSync(pushIds = []) {
+  sheetQueue = sheetQueue.then(async () => {
+    if (!window.productHuntingSheets?.connected() || !canSave) return;
+    const snapshot = records;
+    const originalStorage = localStorage.getItem(storageKey);
+    const fields = Object.keys(formValues());
+    const pending = [...new Set([...pushIds, ...snapshot.filter(record => record.syncPending).map(record => record.id)])];
+    if (pending.length) sheetStatus.textContent = 'Uploading saved changes to Google Sheets…';
+    const outcome = await window.productHuntingSheets.sync(snapshot, fields, pending);
+    if (snapshot !== records || originalStorage !== localStorage.getItem(storageKey)) {
+      sheetStatus.textContent = 'Saved data changed during sync. Save again to confirm the latest version.';
+      return;
+    }
+    const selectedBefore = records.find(record => record.id === selectedId);
+    const selectedAfter = outcome.records.find(record => record.id === selectedId);
+    const selectedChanged = JSON.stringify(selectedBefore?.values) !== JSON.stringify(selectedAfter?.values);
+    if (dirty && selectedChanged) {
+      sheetStatus.textContent = 'This product changed in Google Sheets. Finish your current edit to check for conflicts.';
+      return;
+    }
+    const serialized = JSON.stringify(outcome.records);
+    if (serialized !== originalStorage) localStorage.setItem(storageKey, serialized);
+    records = outcome.records;
+    if (outcome.changed) {
+      refreshProducts();
+      if (selectedChanged && !dirty) loadProduct(selectedId, false);
+    }
+    sheetStatus.textContent = outcome.conflicts.length
+      ? 'Sync conflict for ' + outcome.conflicts.join(', ') + '. Check the differences in the sheet and browser before saving again.'
+      : pending.length ? 'Product saved to Google Sheets.'
+        : 'Google Sheets connected · ' + new Date().toLocaleTimeString();
+  }).catch(error => {
+    sheetStatus.textContent = error.message || 'Google Sheets sync could not complete.';
+  });
+  return sheetQueue;
+}
+
+function openStageRoute(url) {
+  const next = new URL(url, window.location.href);
+  stage = stages.find(item => item.id === next.searchParams.get('stage')) ?? stages[0];
+  loadProduct(next.searchParams.has('new') ? '' : next.searchParams.get('product') ?? rememberedProduct(), false);
+}
+
 if (window.productHuntingSheets?.configured) {
   connect.hidden = false;
   connect.addEventListener('click', async () => {
     connect.disabled = true;
     try {
       await window.productHuntingSheets.connect();
-      sheetStatus.textContent = 'Google Sheets connected. Save a product to upload it.';
+      sheetStatus.textContent = 'Loading product data from Google Sheets…';
+      await queuedSync(records.filter(record => !record.sheetLink).map(record => record.id));
     } catch (error) {
       sheetStatus.textContent = error.message;
     } finally {
       connect.disabled = false;
     }
   });
+  window.setInterval(() => {
+    if (!document.hidden && window.productHuntingSheets.connected() && !dirty) queuedSync();
+  }, 30000);
+  window.addEventListener('focus', () => {
+    if (!dirty && window.productHuntingSheets.connected()) queuedSync();
+  });
+  for (const link of document.querySelectorAll('.hunt-page-link')) {
+    link.addEventListener('click', event => {
+      if (!window.productHuntingSheets.connected() || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (dirty && !window.confirm('Discard unsaved changes to this product?')) return;
+      dirty = false;
+      window.history.pushState(null, '', link.href);
+      openStageRoute(link.href);
+    });
+  }
+  window.addEventListener('popstate', () => {
+    if (dirty) {
+      window.history.pushState(null, '', stageHref(stage.id, selectedId));
+      return;
+    }
+    openStageRoute(window.location.href);
+  });
 }
 marketFilter.addEventListener('change', renderProductList);
-if (stage.id === 'competitors') {
-  document.querySelector('#product-list').hidden = true;
-  document.querySelector('#hunt-list-link').hidden = true;
-  if (canSave && !window.productHuntingSheets?.configured) statusLine.closest('.hunt-actions').hidden = true;
-}
 refreshProducts();
-if (stage.id === 'analysis') document.querySelector('#product-list').before(audit);
 loadProduct(route.has('new') ? '' : route.get('product') ?? rememberedProduct(), false);
