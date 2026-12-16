@@ -7,48 +7,72 @@
   <title>Stock Product Research | Bizconnect Commerce</title>
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="stylesheet" href="styles.css?v=lime">
-  <link rel="stylesheet" href="portal.css?v=all-tools">
+  <link rel="stylesheet" href="portal.css?v=research-dashboard">
   <script src="portal.js?v=pages" defer></script>
 </head>
-<body class="portal">
+<body class="portal research-dashboard">
+  <svg width="0" height="0" class="research-icon-defs" aria-hidden="true" focusable="false">
+<symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 21v-8h6v8"/></symbol>
+<symbol id="icon-store" viewBox="0 0 24 24"><path d="M3 9l2-5h14l2 5M3 9h18v2a3 3 0 0 1-4.5 2.6 3 3 0 0 1-4.5 0 3 3 0 0 1-4.5 0A3 3 0 0 1 3 11zM5 14v6h14v-6m-9 6v-5h4v5"/></symbol>
+<symbol id="icon-audit" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2m-6 7h6m-6 4h6"/></symbol>
+<symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+<symbol id="icon-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-15a3 3 0 0 1 0 6m2 3a4 4 0 0 1 3 4v2"/></symbol>
+<symbol id="icon-truck" viewBox="0 0 24 24"><path d="M3 5h12v12H3zm12 5h3l3 3v4h-6"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+<symbol id="icon-calculator" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8m-8 4h1m6 0h1m-8 3h1m6 0h1m-8 3h1m6 0h1"/></symbol>
+<symbol id="icon-shield" viewBox="0 0 24 24"><path d="m12 3 7 3v5c0 4.2-3 7.7-7 10-4-2.3-7-5.8-7-10V6zM9 12l2 2 4-4"/></symbol>
+<symbol id="icon-wallet" viewBox="0 0 24 24"><path d="M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h15V8m0 4h-5v4h5m-3-2h.1"/></symbol>
+<symbol id="icon-box" viewBox="0 0 24 24"><path d="m12 3 9 5v8l-9 5-9-5V8zm-9 5 9 5 9-5m-9 5v8m-4.5-15.5 9 5"/></symbol>
+<symbol id="icon-sheet" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11m6-11v11"/></symbol>
+<symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="var(--icon-fill, #18181b)"/><circle cx="15" cy="12" r="2" fill="var(--icon-fill, #18181b)"/><circle cx="10" cy="17" r="2" fill="var(--icon-fill, #18181b)"/></symbol>
+<symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M8 16v-4m4 4V8m4 8V5"/></symbol>
+</svg>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="portal-header">
     <div class="container">
       <div class="brand"><img class="brand-mark" src="assets/bizconnect-mark.png" width="40" height="40" alt=""><span>Bizconnect <b>Commerce</b></span></div>
-      <div class="workspace-nav">
+      <div class="research-return">
         <a class="tool-link tool-link-primary" href="portal.html"><span aria-hidden="true">←</span> Back to all tools</a>
       </div>
       <aside class="research-sidebar">
         <h2 id="research-title">Research Portal</h2>
         <nav aria-label="Research tools" class="research-nav">
-          <a href="#stock-product-research" aria-current="page">Dashboard</a>
-          <a href="#store-research">Store Research</a>
-          <a href="#store-audits">Store Audits</a>
-          <a href="#product-hunting">Product Hunting</a>
-          <a href="#competitors">Competitors</a>
-          <a href="#sourcing">Sourcing</a>
-          <a href="#cost-calculator">Cost Calculator</a>
-          <a href="#validation">Validation</a>
-          <a href="#investment">Investment</a>
-          <a href="#approved-products">Approved Products</a>
-          <a href="#google-sheets">Google Sheets</a>
-          <a href="#criteria-settings">Criteria Settings</a>
+          <a href="#stock-product-research" aria-current="page"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-home"></use></svg><span>Dashboard</span></a>
+          <a href="#store-research"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg><span>Store Research</span></a>
+          <a href="#store-audits"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-audit"></use></svg><span>Store Audits</span></a>
+          <a href="#product-hunting"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg><span>Product Hunting</span></a>
+          <a href="#competitors"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-people"></use></svg><span>Competitors</span></a>
+          <a href="#sourcing"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-truck"></use></svg><span>Sourcing</span></a>
+          <a href="#cost-calculator"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-calculator"></use></svg><span>Cost Calculator</span></a>
+          <a href="#validation"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-shield"></use></svg><span>Validation</span></a>
+          <a href="#investment"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-wallet"></use></svg><span>Investment</span></a>
+          <a href="#approved-products"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-box"></use></svg><span>Approved Products</span></a>
+          <a href="#google-sheets"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-sheet"></use></svg><span>Google Sheets</span></a>
+          <a href="#criteria-settings"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-settings"></use></svg><span>Criteria Settings</span></a>
         </nav>
       </aside>
     </div>
   </header>
   <main class="container portal-main" id="main">
     <h1>Stock Product Research</h1>
+    <p class="research-intro">Review stores, validate products, and track sourcing in one place.</p>
     <section id="stock-product-research" class="research-panel" aria-labelledby="research-title">
       <div class="portal-content">
         <div id="research-overview">
-          <h2>Research overview</h2>
-          <p class="portal-note">Sample data from the dashboard reference.</p>
+          <div class="research-banner">
+            <span class="research-banner-icon"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg></span>
+            <div><h2>Find your next product</h2><p>Review products and build your sourcing shortlist.</p></div>
+            <a class="tool-link tool-link-primary" href="#product-hunting">Open Product Hunting</a>
+          </div>
+          <section class="research-overview-card" aria-labelledby="overview-heading">
+          <div class="research-overview-heading">
+            <svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg>
+            <div><h2 id="overview-heading">Research overview</h2><p class="portal-note">Sample dashboard data</p></div>
+          </div>
           <dl class="research-stats">
-            <div><dt>Stores</dt><dd>125</dd></div>
-            <div><dt>Products</dt><dd>86</dd></div>
-            <div><dt>Approved</dt><dd>24</dd></div>
-            <div><dt>In sourcing</dt><dd>18</dd></div>
+            <div><dt><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg> Stores</dt><dd>125</dd></div>
+            <div><dt><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-box"></use></svg> Products</dt><dd>86</dd></div>
+            <div><dt><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-shield"></use></svg> Approved</dt><dd>24</dd></div>
+            <div><dt><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-truck"></use></svg> In sourcing</dt><dd>18</dd></div>
           </dl>
           <h3>Product pipeline</h3>
           <ul class="pipeline">
@@ -58,6 +82,7 @@
             <li><label for="approved-progress">Approved <span>24</span></label><progress id="approved-progress" max="100" value="24">24</progress></li>
           </ul>
           <div class="investment-summary"><h3>Required investment</h3><p class="portal-note">Investment data is unavailable.</p></div>
+          </section>
         </div>
         <div id="research-tool" hidden>
           <h2 id="research-tool-title"></h2>
