@@ -106,29 +106,29 @@ marketGroup.setAttribute('role', 'group');
 marketGroup.setAttribute('aria-label', 'eBay marketplace');
 const marketHeading = document.createElement('p');
 marketHeading.textContent = 'eBay marketplace';
+const marketDropdown = document.createElement('details');
+marketDropdown.className = 'hunt-market-dropdown';
+const marketSummary = document.createElement('summary');
+const marketValue = document.createElement('span');
+marketSummary.append(marketValue);
 const marketChoices = document.createElement('div');
-marketChoices.className = 'hunt-market-cards';
+marketChoices.className = 'hunt-market-options';
 const marketInput = document.createElement('input');
 marketInput.type = 'hidden';
 marketInput.name = 'product-marketplace';
-marketGroup.append(marketHeading, marketChoices, marketInput);
+marketDropdown.append(marketSummary, marketChoices);
+marketGroup.append(marketHeading, marketDropdown, marketInput);
 detailsFields.append(marketGroup);
-const marketCodes = ['US', 'UK', 'DE', 'AU'];
-const marketNames = ['United States', 'United Kingdom', 'Germany', 'Australia'];
-const marketButtons = marketplaces.map((market, index) => {
+const marketOptions = ['', ...marketplaces];
+const marketButtons = marketOptions.map(market => {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'hunt-market-card';
-  const code = document.createElement('span');
-  code.className = 'hunt-market-code';
-  code.setAttribute('aria-hidden', 'true');
-  code.textContent = marketCodes[index];
-  const name = document.createElement('span');
-  name.textContent = marketNames[index];
-  button.append(code, name);
+  button.textContent = market || 'Unassigned';
   button.addEventListener('click', () => {
-    marketInput.value = marketInput.value === market ? '' : market;
+    marketInput.value = market;
     displayMarketplace();
+    marketDropdown.open = false;
+    marketSummary.focus();
     marketInput.dispatchEvent(new Event('input', { bubbles: true }));
   });
   marketChoices.append(button);
@@ -136,10 +136,25 @@ const marketButtons = marketplaces.map((market, index) => {
 });
 
 function displayMarketplace() {
+  marketValue.textContent = marketInput.value || 'Select marketplace';
   marketButtons.forEach((button, index) => {
-    button.setAttribute('aria-pressed', String(marketInput.value === marketplaces[index]));
+    button.setAttribute('aria-pressed', String(marketInput.value === marketOptions[index]));
   });
 }
+
+document.addEventListener('pointerdown', event => {
+  if (marketDropdown.open && !marketDropdown.contains(event.target)) marketDropdown.open = false;
+});
+marketDropdown.addEventListener('focusout', event => {
+  if (event.relatedTarget && !marketDropdown.contains(event.relatedTarget)) marketDropdown.open = false;
+});
+marketDropdown.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && marketDropdown.open) {
+    marketDropdown.open = false;
+    marketSummary.focus();
+    event.preventDefault();
+  }
+});
 
 addFields(document.querySelector('#hunt-screening'), 'product-', selectionFields.slice(3, 7));
 addFields(document.querySelector('#hunt-demand'), 'product-', selectionFields.slice(7));
@@ -529,6 +544,7 @@ function loadProduct(id, updateUrl = true) {
   }
   stockForm.reset();
   marketInput.value = '';
+  marketDropdown.open = false;
   const record = records.find(item => item.id === id);
   selectedId = record?.id ?? '';
   rememberProduct();
