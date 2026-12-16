@@ -98,7 +98,49 @@ function addGroups(id, prefix, label, count, fields) {
   return groups;
 }
 
-addFields(document.querySelector('#hunt-details'), 'product-', selectionFields.slice(0, 3));
+const detailsFields = document.querySelector('#hunt-details');
+addFields(detailsFields, 'product-', selectionFields.slice(0, 2));
+const marketGroup = document.createElement('div');
+marketGroup.className = 'hunt-market-choice';
+marketGroup.setAttribute('role', 'group');
+marketGroup.setAttribute('aria-label', 'eBay marketplace');
+const marketHeading = document.createElement('p');
+marketHeading.textContent = 'eBay marketplace';
+const marketChoices = document.createElement('div');
+marketChoices.className = 'hunt-market-cards';
+const marketInput = document.createElement('input');
+marketInput.type = 'hidden';
+marketInput.name = 'product-marketplace';
+marketGroup.append(marketHeading, marketChoices, marketInput);
+detailsFields.append(marketGroup);
+const marketCodes = ['US', 'UK', 'DE', 'AU'];
+const marketNames = ['United States', 'United Kingdom', 'Germany', 'Australia'];
+const marketButtons = marketplaces.map((market, index) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'hunt-market-card';
+  const code = document.createElement('span');
+  code.className = 'hunt-market-code';
+  code.setAttribute('aria-hidden', 'true');
+  code.textContent = marketCodes[index];
+  const name = document.createElement('span');
+  name.textContent = marketNames[index];
+  button.append(code, name);
+  button.addEventListener('click', () => {
+    marketInput.value = marketInput.value === market ? '' : market;
+    displayMarketplace();
+    marketInput.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  marketChoices.append(button);
+  return button;
+});
+
+function displayMarketplace() {
+  marketButtons.forEach((button, index) => {
+    button.setAttribute('aria-pressed', String(marketInput.value === marketplaces[index]));
+  });
+}
+
 addFields(document.querySelector('#hunt-screening'), 'product-', selectionFields.slice(3, 7));
 addFields(document.querySelector('#hunt-demand'), 'product-', selectionFields.slice(7));
 const competitorGroups = addGroups('#hunt-competitors', 'competitor-', 'Competitor', maxCompetitors, competitorFields);
@@ -486,6 +528,7 @@ function loadProduct(id, updateUrl = true) {
     return false;
   }
   stockForm.reset();
+  marketInput.value = '';
   const record = records.find(item => item.id === id);
   selectedId = record?.id ?? '';
   rememberProduct();
@@ -494,6 +537,7 @@ function loadProduct(id, updateUrl = true) {
       if (Object.hasOwn(record.values, input.name)) input.value = record.values[input.name];
     }
   }
+  displayMarketplace();
   visibleCompetitors = restoreGroups(competitorGroups, 'competitor-', competitorFields);
   visibleSuppliers = restoreGroups(supplierGroups, 'supplier-', supplierFields);
   competitorStatuses.forEach(({ button, note }) => {
