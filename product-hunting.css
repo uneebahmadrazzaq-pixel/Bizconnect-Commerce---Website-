@@ -46,7 +46,7 @@
 .hunt-groups details[open] > summary { margin-bottom: 10px; }
 .hunt-add-entry { width: 100%; border-radius: 8px; }
 .hunt-entry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
-.hunt-entry-actions .tool-link { width: 100%; border-color: #fff; border-radius: 8px; background: #fff; color: #101012; }
+.hunt-entry-actions .tool-link { width: 100%; border-color: var(--workspace-text); border-radius: 8px; background: var(--workspace-text); color: #101012; }
 .hunt-entry-actions .tool-link:hover { border-color: #e9e9ed; background: #e9e9ed; }
 .hunt-entry-actions p { margin: 0; color: var(--workspace-muted); }
 .hunt-groups summary { font-size: .8125rem; }
