@@ -47,3 +47,18 @@ if (researchLinks.length) {
     window.location.replace('stock-product-research.html' + selection);
   }
 }
+
+const toolSearch = document.querySelector('#tool-search');
+if (toolSearch) {
+  const query = document.querySelector('#tool-query');
+  const items = Array.from(document.querySelectorAll('#tool-list li'));
+  const noResults = document.querySelector('#tool-results');
+  toolSearch.hidden = false;
+  query.addEventListener('input', () => {
+    const search = query.value.trim().toLowerCase();
+    items.forEach(item => {
+      item.hidden = !item.querySelector('a').textContent.toLowerCase().includes(search);
+    });
+    noResults.hidden = items.some(item => !item.hidden);
+  });
+}

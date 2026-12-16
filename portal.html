@@ -4,40 +4,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
-  <title>Research &amp; Reports | Bizconnect Commerce</title>
+  <title>Team Portal | Bizconnect Commerce</title>
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="stylesheet" href="styles.css?v=lime">
-  <link rel="stylesheet" href="portal.css?v=lime">
-  <script src="portal.js?v=pages" defer></script>
+  <link rel="stylesheet" href="portal.css?v=welcome">
+  <script src="portal.js?v=welcome" defer></script>
 </head>
-<body class="portal">
+<body class="portal portal-welcome">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="portal-header">
     <div class="container">
       <a class="brand" href="index.html"><img class="brand-mark" src="assets/bizconnect-mark.png" width="40" height="40" alt=""><span>Bizconnect <b>Commerce</b></span></a>
-      <nav class="workspace-nav" aria-label="Portal navigation">
-        <a href="portal.html" aria-current="page"><span aria-hidden="true">⌂</span>Overview</a>
-        <a href="stock-product-research.html"><span aria-hidden="true">▥</span>Stock Product Research</a>
-        <a href="ebay-reports.html"><span aria-hidden="true">▤</span>eBay Reports</a>
-      </nav>
       <a class="workspace-back" href="index.html">← Back to website</a>
     </div>
   </header>
   <main class="container portal-main" id="main">
-    <h1>Research &amp; reports</h1>
-    <section class="workspace-feature" aria-labelledby="feature-title">
-      <div>
-        <h2 id="feature-title">Stock Product Research</h2>
-        <p>Review stores, track the product pipeline, and see which products are ready for sourcing.</p>
-        <a class="workspace-action" href="stock-product-research.html">Open research <span aria-hidden="true">→</span></a>
-      </div>
-      <div class="workspace-illustration" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-    </section>
-    <div class="workspace-cards">
-      <section class="workspace-card"><h2>eBay Reports</h2><p>See sales, listing performance, and account health in one place.</p><a class="text-link" href="ebay-reports.html">Open reports <span aria-hidden="true">→</span></a></section>
-      <section class="workspace-card"><h2>Book a call</h2><p>Talk to Bizconnect Commerce about your marketplace account.</p><a class="text-link" href="index.html#contact">Contact our team <span aria-hidden="true">→</span></a></section>
+    <h1>Welcome to <span>Bizconnect Commerce Team</span></h1>
+    <div class="tool-search" id="tool-search" role="search" hidden>
+      <label class="visually-hidden" for="tool-query">Search portal tools</label>
+      <span class="tool-search-icon" aria-hidden="true"></span>
+      <input type="search" id="tool-query" placeholder="Search portal tools…" autocomplete="off">
     </div>
-
+    <nav class="welcome-tools" aria-labelledby="tool-heading">
+      <h2 id="tool-heading">Explore tools</h2>
+      <ul id="tool-list">
+        <li><a class="tool-link tool-link-primary" href="stock-product-research.html"><span aria-hidden="true">▥</span> Stock Product Research</a></li>
+        <li><a class="tool-link" href="ebay-reports.html"><span aria-hidden="true">▤</span> eBay Reports</a></li>
+      </ul>
+      <p id="tool-results" role="status" hidden>No tools match your search.</p>
+    </nav>
+    <p class="welcome-contact"><a class="text-link" href="index.html#contact">Contact us to book a call</a></p>
   </main>
 </body>
 </html>
