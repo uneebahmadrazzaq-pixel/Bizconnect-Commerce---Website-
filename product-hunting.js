@@ -78,6 +78,7 @@ function addFields(target, prefix, fields) {
 }
 
 const maxCompetitors = 3;
+const maxSuppliers = 5;
 
 function addGroups(id, prefix, label, count, fields) {
   const target = document.querySelector(id);
@@ -103,7 +104,9 @@ addFields(document.querySelector('#hunt-demand'), 'product-', selectionFields.sl
 const competitorGroups = addGroups('#hunt-competitors', 'competitor-', 'Competitor', maxCompetitors, competitorFields);
 const addCompetitor = document.querySelector('#hunt-add-competitor');
 let visibleCompetitors = 1;
-addGroups('#hunt-suppliers', 'supplier-', 'Supplier', 5, supplierFields);
+const supplierGroups = addGroups('#hunt-suppliers', 'supplier-', 'Supplier', maxSuppliers, supplierFields);
+const addSupplier = document.querySelector('#hunt-add-supplier');
+let visibleSuppliers = 1;
 addFields(document.querySelector('#hunt-analysis'), 'analysis-', analysisFields);
 
 const results = document.querySelector('#hunt-results');
@@ -132,6 +135,34 @@ addCompetitor.addEventListener('click', () => {
   group.open = true;
   stockForm.elements['competitor-' + visibleCompetitors + '-username'].focus();
 });
+
+function displaySuppliers() {
+  supplierGroups.forEach(({ group }, offset) => {
+    group.hidden = offset >= visibleSuppliers;
+  });
+  addSupplier.hidden = visibleSuppliers >= maxSuppliers;
+  addSupplier.textContent = '+ Add supplier ' + (visibleSuppliers + 1);
+}
+
+addSupplier.addEventListener('click', () => {
+  if (visibleSuppliers >= maxSuppliers) return;
+  const { group } = supplierGroups[visibleSuppliers];
+  visibleSuppliers++;
+  displaySuppliers();
+  group.open = true;
+  stockForm.elements['supplier-' + visibleSuppliers + '-name'].focus();
+});
+
+function restoreGroups(groups, prefix, fields) {
+  let visible = 1;
+  groups.forEach(({ group }, offset) => {
+    const index = offset + 1;
+    const populated = fields.some(([key]) => stockForm.elements[prefix + index + '-' + key].value.trim() !== '');
+    if (populated) visible = index;
+    group.open = index === 1 || populated;
+  });
+  return visible;
+}
 
 function updateAnalysis() {
   const value = key => stockForm.elements['analysis-' + key].value;
@@ -356,7 +387,7 @@ function renderResearchEvidence(target, values, showEmptyGroups = false) {
   addAuditFields(target, 'Product details and demand', values, 'product-', selectionFields);
   const groups = [
     ['Competitor analysis', 'Competitor', 'competitor-', maxCompetitors, competitorFields],
-    ['Sourcing quotes', 'Supplier', 'supplier-', 5, supplierFields]
+    ['Sourcing quotes', 'Supplier', 'supplier-', maxSuppliers, supplierFields]
   ];
   for (const [title, label, prefix, count, fields] of groups) {
     const group = document.createElement('details');
@@ -448,14 +479,10 @@ function loadProduct(id, updateUrl = true) {
       if (Object.hasOwn(record.values, input.name)) input.value = record.values[input.name];
     }
   }
-  visibleCompetitors = 1;
-  competitorGroups.forEach(({ group }, offset) => {
-    const index = offset + 1;
-    const populated = competitorFields.some(([key]) => stockForm.elements['competitor-' + index + '-' + key].value.trim() !== '');
-    if (populated) visibleCompetitors = index;
-    group.open = index === 1 || populated;
-  });
+  visibleCompetitors = restoreGroups(competitorGroups, 'competitor-', competitorFields);
+  visibleSuppliers = restoreGroups(supplierGroups, 'supplier-', supplierFields);
   displayCompetitors();
+  displaySuppliers();
   dirty = false;
   products.value = selectedId;
   if (canSave) statusLine.textContent = '';

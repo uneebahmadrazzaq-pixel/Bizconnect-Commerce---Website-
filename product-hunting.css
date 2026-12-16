@@ -44,7 +44,7 @@
 .hunt-groups { display: grid; gap: 6px; margin-top: 8px; }
 .hunt-groups details { padding: 10px 12px; border: 1px solid var(--workspace-line); border-radius: 8px; background: var(--workspace-panel); }
 .hunt-groups details[open] > summary { margin-bottom: 10px; }
-.hunt-add-competitor { justify-self: start; }
+.hunt-add-entry { width: 100%; border-radius: 8px; }
 .hunt-groups summary { font-size: .8125rem; }
 .hunt-main .tool-link { min-height: 34px; padding: 5px 12px; font-size: .8125rem; }
 .hunt-calculation table { width: 100%; border-collapse: collapse; }
