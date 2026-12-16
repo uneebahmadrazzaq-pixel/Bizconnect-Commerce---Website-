@@ -8,7 +8,7 @@
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="portal.css">
-  <script src="portal.js" defer></script>
+  <script src="portal.js?v=pages" defer></script>
 </head>
 <body class="portal">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -21,65 +21,11 @@
   <main class="container portal-main" id="main">
     <h1>Research &amp; reports</h1>
     <nav class="portal-options" aria-label="Portal sections">
-      <a href="#stock-product-research">Stock Product Research <span aria-hidden="true">↗</span></a>
-      <a href="#ebay-reports">eBay Reports <span aria-hidden="true">↗</span></a>
+      <a href="stock-product-research.html">Stock Product Research <span aria-hidden="true">↗</span></a>
+      <a href="ebay-reports.html">eBay Reports <span aria-hidden="true">↗</span></a>
     </nav>
     <p class="portal-contact"><a class="text-link" href="index.html#contact">Contact us to book a call</a></p>
 
-    <section id="stock-product-research" class="research-panel" aria-labelledby="research-title" hidden>
-      <aside class="research-sidebar">
-        <h2 id="research-title">Research Portal</h2>
-        <nav aria-label="Research tools" class="research-nav">
-          <a href="#stock-product-research" aria-current="page">Dashboard</a>
-          <a href="#store-research">Store Research</a>
-          <a href="#store-audits">Store Audits</a>
-          <a href="#product-hunting">Product Hunting</a>
-          <a href="#competitors">Competitors</a>
-          <a href="#sourcing">Sourcing</a>
-          <a href="#cost-calculator">Cost Calculator</a>
-          <a href="#validation">Validation</a>
-          <a href="#investment">Investment</a>
-          <a href="#approved-products">Approved Products</a>
-          <a href="#google-sheets">Google Sheets</a>
-          <a href="#criteria-settings">Criteria Settings</a>
-        </nav>
-      </aside>
-      <div class="portal-content">
-        <div id="research-overview">
-          <h2>Research overview</h2>
-          <p class="portal-note">Sample data from the dashboard reference.</p>
-          <dl class="research-stats">
-            <div><dt>Stores</dt><dd>125</dd></div>
-            <div><dt>Products</dt><dd>86</dd></div>
-            <div><dt>Approved</dt><dd>24</dd></div>
-            <div><dt>In sourcing</dt><dd>18</dd></div>
-          </dl>
-          <h3>Product pipeline</h3>
-          <ul class="pipeline">
-            <li><label for="hunting-progress">Hunting <span>86</span></label><progress id="hunting-progress" max="100" value="86">86</progress></li>
-            <li><label for="validation-progress">Validation <span>54</span></label><progress id="validation-progress" max="100" value="54">54</progress></li>
-            <li><label for="sourcing-progress">Sourcing <span>18</span></label><progress id="sourcing-progress" max="100" value="18">18</progress></li>
-            <li><label for="approved-progress">Approved <span>24</span></label><progress id="approved-progress" max="100" value="24">24</progress></li>
-          </ul>
-          <div class="investment-summary"><h3>Required investment</h3><p class="portal-note">Investment data is unavailable.</p></div>
-        </div>
-        <div id="research-tool" hidden>
-          <h2 id="research-tool-title"></h2>
-          <p class="portal-note" id="research-tool-note"></p>
-        </div>
-      </div>
-    </section>
-
-    <section id="ebay-reports" class="portal-content report-panel" aria-labelledby="reports-title" hidden>
-      <h2 id="reports-title">eBay Reports</h2>
-      <p class="portal-note">No eBay reports are available yet.</p>
-      <div class="report-grid">
-        <article><h3>Sales</h3><p>Orders and revenue</p></article>
-        <article><h3>Listing performance</h3><p>Impressions, clicks, and conversion</p></article>
-        <article><h3>Account health</h3><p>Seller performance and service metrics</p></article>
-      </div>
-    </section>
-    <noscript><p>Enable JavaScript to switch between the research and reports sections.</p></noscript>
   </main>
 </body>
 </html>

@@ -1,7 +1,4 @@
-const options = document.querySelectorAll('.portal-options a');
 const researchLinks = document.querySelectorAll('.research-nav a');
-const research = document.querySelector('#stock-product-research');
-const reports = document.querySelector('#ebay-reports');
 const overview = document.querySelector('#research-overview');
 const tool = document.querySelector('#research-tool');
 const toolTitle = document.querySelector('#research-tool-title');
@@ -21,31 +18,32 @@ const toolNotes = {
   '#criteria-settings': 'No research criteria have been configured.'
 };
 
-function displaySection() {
-  const selection = window.location.hash;
-  const showReports = selection === '#ebay-reports';
-  const currentResearchLink = Array.from(researchLinks).find(link => link.hash === selection);
-  const showTool = Object.hasOwn(toolNotes, selection);
-  research.hidden = !currentResearchLink;
-  reports.hidden = !showReports;
-  overview.hidden = showTool;
-  tool.hidden = !showTool;
+if (researchLinks.length) {
+  function displayResearchTool() {
+    const selection = window.location.hash;
+    const currentLink = Array.from(researchLinks).find(link => link.hash === selection) ?? researchLinks[0];
+    const showTool = Object.hasOwn(toolNotes, selection);
+    overview.hidden = showTool;
+    tool.hidden = !showTool;
 
-  if (showTool) {
-    toolTitle.textContent = currentResearchLink.textContent;
-    toolNote.textContent = toolNotes[selection];
+    if (showTool) {
+      toolTitle.textContent = currentLink.textContent;
+      toolNote.textContent = toolNotes[selection];
+    }
+
+    researchLinks.forEach(link => {
+      if (link === currentLink) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
   }
 
-  options.forEach(link => {
-    const current = link.hash === selection || (currentResearchLink && link.hash === '#stock-product-research');
-    if (current) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  });
-  researchLinks.forEach(link => {
-    if (link === currentResearchLink) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  });
+  window.addEventListener('hashchange', displayResearchTool);
+  displayResearchTool();
+} else {
+  const selection = window.location.hash;
+  if (selection === '#ebay-reports') {
+    window.location.replace('ebay-reports.html');
+  } else if (selection === '#stock-product-research' || Object.hasOwn(toolNotes, selection)) {
+    window.location.replace('stock-product-research.html' + selection);
+  }
 }
-
-window.addEventListener('hashchange', displaySection);
-displaySection();
