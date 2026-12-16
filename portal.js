@@ -13,7 +13,6 @@ const toolNotes = {
   '#cost-calculator': 'Product cost inputs are unavailable.',
   '#validation': 'No products are awaiting validation.',
   '#investment': 'Investment data is unavailable.',
-  '#approved-products': 'No approved product records are available yet.',
   '#google-sheets': '',
   '#criteria-settings': 'No research criteria have been configured.'
 };

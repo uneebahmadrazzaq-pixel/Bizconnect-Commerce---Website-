@@ -40,6 +40,8 @@ const supplierFields = [
   ['internationalDays', 'International sea shipping days', 'integer']
 ];
 const analysisFields = [
+  ['approval', 'Product decision', ['In process', 'Approved', 'Rejected']],
+  ['ebayLink', 'eBay listing URL', 'url'], ['sourceLink', 'Supplier source URL', 'url'],
   ['supplier', 'Supplier selected', ['', 'Supplier 1', 'Supplier 2', 'Supplier 3', 'Supplier 4', 'Supplier 5']],
   ['currency', 'Selling currency', ['GBP', 'USD', 'EUR', 'CAD', 'AUD']],
   ['quantity', 'Shipment quantity', 'quantity'], ['weight', 'Product weight (kg)', 'number'],
@@ -248,23 +250,14 @@ function updateAnalysis() {
   calcNote.textContent = 'Enter a valid selling price, product cost, and shipment quantity to calculate the analysis.';
   if (!hasInputs) return;
 
-  const fees = ['shipping', 'domestic', 'fulfilment', 'ebay', 'finance'].map(key => Math.round(number(key) * 100));
-  const [shipping, domestic, fulfilment, ebay, finance] = fees;
-  const sale = Math.round(number('selling') * 100);
-  const productCost = Math.round(number('cost') * 100);
-  const misc = Math.round(number('misc') * 100);
-  const gross = sale - productCost - fees.reduce((sum, fee) => sum + fee, 0);
-  const tax = Math.round(Math.max(gross, 0) * number('tax') / 100);
-  const net = gross - tax - misc;
-  const investment = (productCost + shipping + finance) * quantity;
-  const profit = net * quantity;
-  const maximumUnitTotal = sale + productCost + fees.reduce((sum, fee) => sum + fee, 0) + tax + misc;
-  if (!Number.isSafeInteger(maximumUnitTotal * quantity)) {
+  const calculation = window.researchProfitability(value);
+  if (!calculation) {
     results.hidden = true;
     calcNote.hidden = false;
     calcNote.textContent = 'The shipment totals are too large to calculate accurately.';
     return;
   }
+  const { sale, productCost, shipping, domestic, fulfilment, ebay, finance, misc, gross, tax, net, investment, profit, roi } = calculation;
   const format = new Intl.NumberFormat(undefined, { style: 'currency', currency: value('currency') });
   const money = cents => format.format(cents / 100);
   const weight = number('weight');
@@ -285,11 +278,11 @@ function updateAnalysis() {
     row.insertCell().textContent = formatter(amount);
     row.insertCell().textContent = formatter(amount * quantity);
   }
-  const roi = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
+  const formatROI = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
   summary.replaceChildren();
   for (const [label, output] of [
     ['Total investment', money(investment)], ['Total profit', money(profit)],
-    ['ROI', investment > 0 ? roi.format(profit / investment) : '—']
+    ['ROI', roi != null ? formatROI.format(roi) : '—']
   ]) {
     const pair = document.createElement('div');
     const term = document.createElement('dt');
@@ -299,7 +292,7 @@ function updateAnalysis() {
     pair.append(term, definition);
     summary.append(pair);
   }
-  return { roi: investment > 0 ? profit / investment : null, investment: money(investment), profit: money(profit) };
+  return { roi, investment: money(investment), profit: money(profit) };
 }
 
 let records = [];
@@ -562,6 +555,8 @@ function loadProduct(id, updateUrl = true) {
       if (Object.hasOwn(record.values, input.name)) input.value = record.values[input.name];
     }
   }
+  const approval = stockForm.elements['analysis-approval'];
+  if (!approval.value) approval.value = 'In process';
   displayMarketplace();
   visibleCompetitors = restoreGroups(competitorGroups, 'competitor-', competitorFields);
   visibleSuppliers = restoreGroups(supplierGroups, 'supplier-', supplierFields);
