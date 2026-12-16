@@ -1,23 +1,42 @@
-.hunt-toolbar, .hunt-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-.hunt-toolbar label { flex: 1 1 220px; }
-.hunt-toolbar label, .hunt-fields label { display: grid; gap: 5px; font-weight: 700; }
+.research-dashboard .hunt-main {
+  width: min(960px, calc(100% - 32px));
+  font: .875rem/1.45 THICCCBOI, sans-serif;
+}
+.research-dashboard .hunt-main h1 { font-size: clamp(1.55rem, 3vw, 2rem); }
+.hunt-main .research-intro { margin-bottom: 16px; }
+.hunt-main .portal-note { margin-block: 8px 12px; font-size: .8125rem; }
+.hunt-toolbar, .hunt-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.hunt-toolbar label { flex: 1 1 180px; max-width: 320px; min-width: 0; }
+.hunt-toolbar label, .hunt-fields label {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 4px;
+  min-width: 0;
+  color: var(--workspace-muted);
+  font-size: .8125rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
 .hunt-toolbar select, .hunt-fields input, .hunt-fields select {
   min-width: 0;
   width: 100%;
-  min-height: 42px;
-  padding: 7px 10px;
-  color: inherit;
+  min-height: 34px;
+  padding: 5px 8px;
+  color: var(--workspace-text);
+  font: 500 .875rem/1.3 THICCCBOI, sans-serif;
   border: 1px solid #44444b;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #121214;
 }
-.hunt-form > details { margin-bottom: 12px; padding: 16px; border: 1px solid var(--workspace-line); border-radius: 14px; background: #18181b; }
-.hunt-form summary { cursor: pointer; font-weight: 800; font-size: 1.15rem; }
+.hunt-form > details { margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--workspace-line); border-radius: 10px; background: #18181b; }
+.hunt-form summary { cursor: pointer; padding-block: 2px; font-weight: 700; font-size: .9375rem; }
 .hunt-form summary::marker { color: var(--workspace-lime); }
-.hunt-fields, .hunt-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 12px; margin-top: 14px; }
-.hunt-groups { display: grid; gap: 10px; margin-top: 14px; }
-.hunt-groups details { padding: 10px; border: 1px solid var(--workspace-line); border-radius: 8px; }
-.hunt-groups summary { font-size: 1rem; }
+.hunt-fields, .hunt-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); gap: 9px 10px; margin-top: 10px; }
+.hunt-fields label:has(input[name="product-keyword"]) { grid-column: span 2; }
+.hunt-groups { display: grid; gap: 6px; margin-top: 8px; }
+.hunt-groups details { padding: 6px 8px; border: 1px solid var(--workspace-line); border-radius: 6px; }
+.hunt-groups summary { font-size: .8125rem; }
+.hunt-main .tool-link { min-height: 34px; padding: 5px 12px; font-size: .8125rem; }
 .hunt-calculation table { width: 100%; border-collapse: collapse; }
 .hunt-calculation th, .hunt-calculation td { padding: 7px 4px; border-bottom: 1px solid var(--workspace-line); text-align: right; }
 .hunt-calculation tr > :first-child { text-align: left; }
@@ -25,3 +44,8 @@
 .hunt-summary dd { margin: 3px 0 0; color: var(--workspace-lime); font-weight: 800; }
 .hunt-actions { align-items: center; }
 .hunt-actions p { margin: 0; }
+@media (max-width: 480px) {
+  .hunt-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hunt-fields input, .hunt-fields select, .hunt-toolbar select { font-size: 1rem; }
+  .hunt-toolbar label { max-width: none; }
+}
