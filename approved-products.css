@@ -1,19 +1,14 @@
 .approved-page .portal-main { padding-top: clamp(32px, 5vw, 84px); }
 .approved-page h1 { font-size: clamp(2.3rem, 6.4vw, 7rem); margin: 0 auto 32px; max-width: 18ch; }
 .approved-page h1 span { margin-top: .12em; }
-.approved-markets, .approved-workspace, .approved-links {
+.approved-workspace, .approved-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
-.approved-markets { justify-content: center; }
-.approved-markets button { min-width: 105px; }
-.approved-markets button[aria-pressed="true"] {
-  background: var(--workspace-lime);
-  border-color: var(--workspace-lime);
-  color: #101012;
-}
+.approved-market-cards .tool-card h2 { margin: 0; font-size: clamp(1.4rem, 2.7vw, 1.9rem); font-weight: 800; }
+.approved-market-cards .tool-card-icon { font-weight: 800; }
 .approved-workspace { justify-content: space-between; margin-block: 32px 18px; text-align: left; }
 .approved-workspace p { margin: 0; }
 .approved-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 16px; text-align: left; }

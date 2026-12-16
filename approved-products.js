@@ -1,10 +1,9 @@
 (() => {
-  const buttons = [...document.querySelectorAll('[data-market]')];
+  const { market, marketName } = document.querySelector('#main').dataset;
   const status = document.querySelector('#approved-status');
   const results = document.querySelector('#approved-results');
   const workspace = window.researchWorkspace;
   const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
-  let active = buttons[0];
   let records = [];
   let source = '';
   let requestId = 0;
@@ -76,12 +75,11 @@
   }
 
   function render() {
-    for (const button of buttons) button.setAttribute('aria-pressed', String(button === active));
-    const approved = records.filter(data => data['analysis-approval'] === 'Approved' && data['product-marketplace'] === active.dataset.market);
+    const approved = records.filter(data => data['analysis-approval'] === 'Approved' && data['product-marketplace'] === market);
     results.replaceChildren(...approved.map(card));
     status.textContent = [source, approved.length
-      ? approved.length + ' approved ' + (approved.length === 1 ? 'product' : 'products') + ' · ' + active.textContent
-      : 'No approved products for ' + active.textContent + ' yet.'].filter(Boolean).join(' ');
+      ? approved.length + ' approved ' + (approved.length === 1 ? 'product' : 'products') + ' · ' + marketName
+      : 'No approved products for ' + marketName + ' yet.'].filter(Boolean).join(' ');
   }
 
   async function refresh() {
@@ -108,12 +106,6 @@
     render();
   }
 
-  for (const button of buttons) {
-    button.addEventListener('click', () => {
-      active = button;
-      render();
-    });
-  }
   workspace.attach(document.querySelector('#approved-unlock'), refresh);
   if (!workspace.connected()) refresh();
   window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });

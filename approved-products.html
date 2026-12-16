@@ -8,10 +8,7 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="approved-products.css">
-  <script src="research-workspace.js" defer></script>
-  <script src="research-profitability.js" defer></script>
-  <script src="approved-products.js" defer></script>
+  <link rel="stylesheet" href="approved-products.css?v=market-pages">
 </head>
 <body class="portal portal-welcome approved-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -23,17 +20,44 @@
   </header>
   <main class="container portal-main" id="main">
     <h1>Bizconnect Commerce <span>Approved Stock Product</span></h1>
-    <nav class="approved-markets" aria-label="Approved products by marketplace">
-      <button class="tool-link" type="button" data-market="eBay UK" aria-pressed="true">UK</button>
-      <button class="tool-link" type="button" data-market="eBay Germany" aria-pressed="false">Germany</button>
-      <button class="tool-link" type="button" data-market="eBay US" aria-pressed="false">USA</button>
-      <button class="tool-link" type="button" data-market="eBay Australia" aria-pressed="false">Australia</button>
-    </nav>
-    <div class="approved-workspace">
-      <p class="portal-note" id="approved-status" role="status"></p>
-      <button class="tool-link" id="approved-unlock" type="button">Unlock research sync</button>
-    </div>
-    <section class="approved-grid" id="approved-results" aria-label="Approved products"></section>
+    <ul class="tool-cards approved-market-cards" aria-label="Approved products by marketplace">
+      <li>
+        <a class="tool-card" href="approved-products-uk.html">
+          <span class="tool-card-icon" aria-hidden="true">GB</span>
+          <h2>UK Products</h2>
+          <p>Browse approved stock products for the UK.</p>
+          <div class="tool-card-tags"><span>GBP</span></div>
+          <span class="tool-card-action">View products <span aria-hidden="true">&#8599;</span></span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="approved-products-germany.html">
+          <span class="tool-card-icon" aria-hidden="true">DE</span>
+          <h2>Germany Products</h2>
+          <p>Browse approved stock products for Germany.</p>
+          <div class="tool-card-tags"><span>EUR</span></div>
+          <span class="tool-card-action">View products <span aria-hidden="true">&#8599;</span></span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="approved-products-usa.html">
+          <span class="tool-card-icon" aria-hidden="true">US</span>
+          <h2>USA Products</h2>
+          <p>Browse approved stock products for the USA.</p>
+          <div class="tool-card-tags"><span>USD</span></div>
+          <span class="tool-card-action">View products <span aria-hidden="true">&#8599;</span></span>
+        </a>
+      </li>
+      <li>
+        <a class="tool-card" href="approved-products-australia.html">
+          <span class="tool-card-icon" aria-hidden="true">AU</span>
+          <h2>Australia Products</h2>
+          <p>Browse approved stock products for Australia.</p>
+          <div class="tool-card-tags"><span>AUD</span></div>
+          <span class="tool-card-action">View products <span aria-hidden="true">&#8599;</span></span>
+        </a>
+      </li>
+    </ul>
   </main>
 </body>
 </html>
