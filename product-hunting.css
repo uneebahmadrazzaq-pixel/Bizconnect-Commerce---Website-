@@ -1,3 +1,4 @@
+.portal.hunt-page { display: block; }
 .research-dashboard .hunt-main {
   width: calc(100% - 32px);
   font: .875rem/1.45 THICCCBOI, sans-serif;
@@ -54,8 +55,8 @@
   letter-spacing: -.055em;
 }
 .hunt-heading h1 span { display: block; color: var(--workspace-lime); }
-.research-dashboard:has(.hunt-main) .research-return { display: flex; justify-content: flex-start; }
-.research-dashboard:has(.hunt-main) .research-return a { width: auto; }
+.hunt-back { display: inline-flex; gap: 6px; align-items: center; color: var(--workspace-muted); font-weight: 700; }
+.hunt-back:hover { color: var(--workspace-text); text-decoration: underline; text-underline-offset: 3px; }
 .hunt-actions, .hunt-list-panel {
   width: 100%;
   padding: 12px;
