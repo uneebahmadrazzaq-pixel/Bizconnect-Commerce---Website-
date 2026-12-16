@@ -153,12 +153,19 @@ function updateAnalysis() {
     pair.append(term, definition);
     summary.append(pair);
   }
+  return { roi: investment > 0 ? profit / investment : null, investment: money(investment), profit: money(profit) };
 }
 
 let records = [];
 let selectedId = '';
 let dirty = false;
 let canSave = true;
+const savedList = document.querySelector('#hunt-list');
+const audit = document.querySelector('#hunt-audit');
+const auditTitle = document.querySelector('#hunt-audit-title');
+const auditBody = document.querySelector('#hunt-audit-body');
+const sheetStatus = document.querySelector('#hunt-sheet-status');
+const connect = document.querySelector('#hunt-connect');
 try {
   records = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
   if (!Array.isArray(records) || !records.every(record => typeof record?.id === 'string'
@@ -172,14 +179,105 @@ try {
 
 function refreshProducts() {
   products.replaceChildren(new Option('New product', ''));
-  records.forEach(record => products.add(new Option(record.values['product-keyword'], record.id)));
+  savedList.replaceChildren();
+  for (const record of records) {
+    const name = record.values['product-keyword'];
+    products.add(new Option(name, record.id));
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    const action = document.createElement('span');
+    action.textContent = 'View audit →';
+    button.append(action);
+    button.addEventListener('click', () => {
+      if (loadProduct(record.id)) auditTitle.focus();
+    });
+    row.append(button);
+    savedList.append(row);
+  }
+  document.querySelector('#hunt-list-empty').hidden = records.length > 0;
   products.value = selectedId;
+}
+
+function addAuditFields(target, title, values, prefix, fields) {
+  const entries = fields.map(([key, label]) => [label, values[prefix + key]])
+    .filter(([, value]) => value !== undefined && value !== '');
+  if (!entries.length) return;
+  const section = document.createElement('section');
+  section.className = 'hunt-audit-section';
+  const heading = document.createElement('h3');
+  heading.textContent = title;
+  const list = document.createElement('dl');
+  list.className = 'hunt-audit-fields';
+  for (const [label, value] of entries) {
+    const pair = document.createElement('div');
+    const term = document.createElement('dt');
+    const definition = document.createElement('dd');
+    term.textContent = label;
+    definition.textContent = value;
+    pair.append(term, definition);
+    list.append(pair);
+  }
+  section.append(heading, list);
+  target.append(section);
+}
+
+function renderAudit(record, analysis) {
+  audit.hidden = !record;
+  auditBody.replaceChildren();
+  if (!record) return;
+  auditTitle.textContent = 'Product audit · ' + record.values['product-keyword'];
+  if (analysis) {
+    const calculation = results.cloneNode(true);
+    calculation.removeAttribute('id');
+    calculation.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+    if (analysis.roi !== null) {
+      const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
+      const chart = document.createElement('figure');
+      chart.className = 'hunt-roi-chart';
+      const caption = document.createElement('figcaption');
+      caption.textContent = 'ROI ' + percent.format(analysis.roi);
+      const track = document.createElement('div');
+      track.className = 'hunt-roi-track';
+      track.setAttribute('aria-hidden', 'true');
+      const bar = document.createElement('span');
+      const scale = Math.max(1, Math.ceil(Math.abs(analysis.roi)));
+      const width = 50 * Math.abs(analysis.roi) / scale;
+      bar.style.width = width + '%';
+      bar.style.left = (analysis.roi < 0 ? 50 - width : 50) + '%';
+      if (analysis.roi < 0) bar.className = 'hunt-roi-loss';
+      track.append(bar);
+      const axis = document.createElement('div');
+      axis.className = 'hunt-roi-axis';
+      for (const point of [-scale, 0, scale]) {
+        const tick = document.createElement('span');
+        tick.textContent = percent.format(point);
+        axis.append(tick);
+      }
+      chart.append(caption, track, axis);
+      auditBody.append(chart);
+    }
+    auditBody.append(calculation);
+  } else {
+    const note = document.createElement('p');
+    note.textContent = 'Complete Final Analysis and save the product to see profitability and ROI here.';
+    auditBody.append(note);
+  }
+  addAuditFields(auditBody, 'Product selection', record.values, 'product-', selectionFields);
+  for (let index = 1; index <= 3; index++) {
+    addAuditFields(auditBody, 'Competitor ' + index, record.values, 'competitor-' + index + '-', competitorFields);
+  }
+  for (let index = 1; index <= 5; index++) {
+    addAuditFields(auditBody, 'Supplier ' + index, record.values, 'supplier-' + index + '-', supplierFields);
+  }
+  addAuditFields(auditBody, 'Final analysis inputs', record.values, 'analysis-', analysisFields);
 }
 
 function loadProduct(id) {
   if (dirty && !window.confirm('Discard unsaved changes to this product?')) {
     products.value = selectedId;
-    return;
+    return false;
   }
   stockForm.reset();
   selectedId = id;
@@ -192,10 +290,13 @@ function loadProduct(id) {
   dirty = false;
   products.value = selectedId;
   if (canSave) statusLine.textContent = '';
-  updateAnalysis();
+  renderAudit(record, updateAnalysis());
+  return true;
 }
 
-products.addEventListener('change', () => loadProduct(products.value));
+products.addEventListener('change', () => {
+  if (loadProduct(products.value) && selectedId) auditTitle.focus();
+});
 document.querySelector('#hunt-new').addEventListener('click', () => loadProduct(''));
 stockForm.addEventListener('input', () => {
   dirty = true;
@@ -208,7 +309,7 @@ stockForm.addEventListener('invalid', event => {
     panel = panel.parentElement.closest('details');
   }
 }, true);
-stockForm.addEventListener('submit', event => {
+stockForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (!canSave) return;
   const values = Object.fromEntries(new FormData(stockForm));
@@ -221,7 +322,10 @@ stockForm.addEventListener('submit', event => {
     return;
   }
   const id = selectedId || crypto.randomUUID();
-  const updated = [...records.filter(record => record.id !== id), { id, values }];
+  const existing = records.find(record => record.id === id);
+  const unchanged = existing?.revision && JSON.stringify(existing.values) === JSON.stringify(values);
+  const record = unchanged ? existing : { id, values, revision: crypto.randomUUID(), updated: new Date().toISOString() };
+  const updated = [...records.filter(item => item.id !== id), record];
   try {
     localStorage.setItem(storageKey, JSON.stringify(updated));
   } catch {
@@ -233,6 +337,33 @@ stockForm.addEventListener('submit', event => {
   dirty = false;
   refreshProducts();
   statusLine.textContent = 'Product saved in this browser.';
+  const analysis = updateAnalysis();
+  renderAudit(record, analysis);
+  if (window.productHuntingSheets?.connected()) {
+    sheetStatus.textContent = 'Uploading this product to Google Sheets…';
+    try {
+      await window.productHuntingSheets.save(record, analysis);
+      sheetStatus.textContent = 'Product saved to Google Sheets.';
+    } catch (error) {
+      sheetStatus.textContent = error.message;
+    }
+  } else if (window.productHuntingSheets?.configured) {
+    sheetStatus.textContent = 'Connect Google Sheets to upload the saved product.';
+  }
 });
+if (window.productHuntingSheets?.configured) {
+  connect.hidden = false;
+  connect.addEventListener('click', async () => {
+    connect.disabled = true;
+    try {
+      await window.productHuntingSheets.connect();
+      sheetStatus.textContent = 'Google Sheets connected. Save a product to upload it.';
+    } catch (error) {
+      sheetStatus.textContent = error.message;
+    } finally {
+      connect.disabled = false;
+    }
+  });
+}
 refreshProducts();
 updateAnalysis();
