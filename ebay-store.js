@@ -62,13 +62,20 @@
   }
 
   if (list) {
+    function empty(message) {
+      const note = document.createElement('p');
+      note.className = 'store-empty';
+      note.textContent = message;
+      list.replaceChildren(note);
+    }
+
     function render() {
       try {
         const records = readStores().filter(record => record?.country === list.dataset.country);
         list.replaceChildren(...records.map(display));
-        if (!records.length) list.textContent = 'No stores saved for ' + countries[list.dataset.country] + ' in this browser.';
+        if (!records.length) empty('No stores saved for ' + countries[list.dataset.country] + ' in this browser.');
       } catch {
-        list.textContent = 'Store records could not be read in this browser.';
+        empty('Store records could not be read in this browser.');
       }
     }
     render();

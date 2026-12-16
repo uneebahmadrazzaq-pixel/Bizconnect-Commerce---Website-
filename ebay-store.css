@@ -10,12 +10,23 @@
 .store-fields input, .store-fields select { width: 100%; min-width: 0; font: inherit; color: inherit; color-scheme: dark; padding: 10px; border: 1px solid #45454d; border-radius: 8px; background: #101012; }
 .store-fields :disabled { opacity: .72; }
 .store-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
-.store-records { display: grid; gap: 12px; margin-top: 16px; text-align: left; }
-.store-record summary { cursor: pointer; }
-.store-record summary span { display: inline-block; margin-inline: 8px 16px; overflow-wrap: anywhere; }
+.store-page .store-country-main { width: min(1440px, calc(100% - 36px)); max-width: none; }
+.store-records { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: start; gap: 12px; margin-top: 16px; text-align: left; }
+.store-record { min-width: 0; padding: 14px; overflow-wrap: anywhere; }
+.store-record summary { position: relative; list-style: none; cursor: pointer; padding-inline-end: 18px; }
+.store-record summary::-webkit-details-marker { display: none; }
+.store-record summary::after { content: ''; position: absolute; top: .42em; inset-inline-end: 2px; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.store-record[open] summary::after { transform: rotate(225deg); }
+.store-record summary span { display: block; }
 .store-record summary span:first-of-type { font-weight: 800; }
-.store-record summary span:nth-of-type(2) { color: var(--workspace-lime); }
+.store-record summary span:nth-of-type(2) { color: var(--workspace-lime); margin-block: 5px; font-size: .875rem; }
+.store-record summary span:nth-of-type(3) { color: var(--workspace-muted); font-size: .8rem; }
+@media (max-width: 1120px) { .store-records { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .store-records { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 380px) { .store-records { grid-template-columns: minmax(0, 1fr); } }
 .store-record dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; padding-top: 12px; border-top: 1px solid #303034; }
 .store-record dd { margin: 4px 0 0; }
 .store-record dd a, .store-page .portal-main > p a { color: var(--workspace-lime); text-decoration: underline; }
 .store-market-heading img { vertical-align: middle; }
+
+.store-empty { grid-column: 1 / -1; margin: 0; }
