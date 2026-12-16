@@ -53,3 +53,6 @@
 .approved-table td:nth-child(n+2):nth-child(-n+4) { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .approved-table a { text-decoration: underline; text-underline-offset: 3px; }
 .approved-table .approved-table-message { padding: 24px 16px; color: #c2c2c6; }
+
+.approved-directory .portal-main { padding-top: clamp(8px, 1.5vw, 20px); }
+.approved-directory h1 { font-size: clamp(2.15rem, 5.2vw, 4.5rem); }
