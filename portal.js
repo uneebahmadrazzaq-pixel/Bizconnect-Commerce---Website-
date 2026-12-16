@@ -4,9 +4,9 @@ const tool = document.querySelector('#research-tool');
 const toolTitle = document.querySelector('#research-tool-title');
 const toolNote = document.querySelector('#research-tool-note');
 
+const storePages = { '#store-research': 'ebay-store.html', '#store-audits': 'ebay-store-data.html' };
+
 const toolNotes = {
-  '#store-research': 'No stores are available for review yet.',
-  '#store-audits': 'No store audits are available yet.',
   '#product-hunting': 'No product candidates are available yet.',
   '#competitors': 'No competitor records are available yet.',
   '#sourcing': 'No supplier records are available yet.',
@@ -20,6 +20,10 @@ const toolNotes = {
 if (researchLinks.length) {
   function displayResearchTool() {
     const selection = window.location.hash;
+    if (Object.hasOwn(storePages, selection)) {
+      window.location.replace(storePages[selection]);
+      return;
+    }
     if (selection === '#product-hunting') {
       window.location.replace('product-hunting.html');
       return;
@@ -47,7 +51,9 @@ if (researchLinks.length) {
   displayResearchTool();
 } else {
   const selection = window.location.hash;
-  if (selection === '#ebay-reports') {
+  if (Object.hasOwn(storePages, selection)) {
+    window.location.replace(storePages[selection]);
+  } else if (selection === '#ebay-reports') {
     window.location.replace('ebay-reports.html');
   } else if (selection === '#stock-product-research' || Object.hasOwn(toolNotes, selection)) {
     window.location.replace('stock-product-research.html' + selection);

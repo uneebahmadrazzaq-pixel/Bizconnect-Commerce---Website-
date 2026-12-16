@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>eBay Store | Bizconnect Commerce</title>
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="styles.css?v=dropdown-theme">
+  <link rel="stylesheet" href="portal.css?v=research-workspace">
+  <link rel="stylesheet" href="ebay-store.css">
+  <script src="ebay-store.js" defer></script>
+</head>
+<body class="portal portal-welcome store-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="portal-header">
+    <div class="container">
+      <a class="brand" href="stock-product-research.html"><img class="brand-mark" src="assets/bizconnect-mark.png" width="48" height="48" alt=""><span>Bizconnect <b>Commerce</b></span></a>
+      <a href="stock-product-research.html">&#8592; Back to research</a>
+    </div>
+  </header>
+  <main class="container portal-main" id="main">
+    <h1>eBay Store</h1>
+    <p>Store records are saved in this browser. <a href="ebay-store-data.html">View Store Data</a></p>
+    <form class="store-form" id="store-form">
+      <div class="store-fields">
+        <label>eBay Store Name<input name="name" maxlength="160" required></label>
+        <label>eBay Store Link<input name="link" type="url" maxlength="2048" required></label>
+        <label>Shipping Days<input name="shipping" type="number" min="0" max="365"></label>
+        <label>Reviews<input name="reviews" type="number" min="0" max="999999999"></label>
+        <label>eBay Joined Date<input name="joined" type="date"></label>
+        <label>Store Country<select name="country" required>
+          <option value="">Select country</option>
+          <option value="uk">UK</option>
+          <option value="usa">USA</option>
+          <option value="germany">Germany</option>
+          <option value="australia">Australia</option>
+        </select></label>
+        <label>Label<select name="label" required>
+          <option value="">Select label</option>
+          <option>Doing Stock</option>
+          <option>Doing Stock + Dropshipping</option>
+        </select></label>
+        <label>Product Listings<input placeholder="eBay API connection required" disabled></label>
+      </div>
+      <div class="store-actions">
+        <button class="tool-link tool-link-primary" type="submit">Save store</button>
+        <a class="tool-link" id="store-market-link" href="ebay-store-data.html" hidden>View saved stores</a>
+      </div>
+      <p class="portal-note" id="store-status" role="status"></p>
+    </form>
+  </main>
+</body>
+</html>
