@@ -1,0 +1,34 @@
+.ebay-main h1 { margin-bottom: 8px; }
+.ebay-toolbar, .ebay-actions { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.ebay-toolbar { margin-top: 24px; }
+.ebay-toolbar label, .ebay-fields label { display: grid; gap: 5px; color: var(--workspace-muted); font-weight: 700; }
+.ebay-main input, .ebay-main select {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  color: var(--workspace-text);
+  background: #18181b;
+  border: 1px solid #45454b;
+  border-radius: 8px;
+}
+.ebay-toolbar .ebay-actions { margin-left: auto; }
+.ebay-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 12px; margin: 20px 0; }
+.ebay-metrics div { padding: 16px; border: 1px solid var(--workspace-line); border-radius: 12px; background: var(--workspace-panel); }
+.ebay-metrics dt { color: var(--workspace-muted); }
+.ebay-metrics dd { margin: 5px 0 0; color: var(--workspace-lime); font-size: 1.45rem; font-weight: 800; overflow-wrap: anywhere; }
+.ebay-table-scroll { overflow-x: auto; margin-top: 16px; }
+.ebay-table { width: 100%; min-width: 820px; border-collapse: collapse; text-align: left; }
+.ebay-table th, .ebay-table td { padding: 10px; border-bottom: 1px solid var(--workspace-line); }
+.ebay-table th { color: var(--workspace-muted); font-size: .85rem; }
+.ebay-table td:first-child { overflow-wrap: anywhere; max-width: 160px; }
+.ebay-table td:last-child button { padding: 3px 8px; min-height: 34px; }
+.ebay-dialog { width: min(560px, calc(100% - 28px)); padding: 22px; border: 1px solid var(--workspace-line); border-radius: 16px; background: var(--workspace-panel); color: var(--workspace-text); }
+.ebay-dialog::backdrop { background: #000b; }
+.ebay-dialog h2 { margin: 0 0 18px; font-size: 1.5rem; }
+.ebay-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ebay-dialog .ebay-actions { justify-content: end; }
+.ebay-error, .ebay-attention { color: #ffb4a9; }
+@media (max-width: 600px) {
+  .ebay-toolbar .ebay-actions { margin-left: 0; }
+  .ebay-fields { grid-template-columns: 1fr; }
+}

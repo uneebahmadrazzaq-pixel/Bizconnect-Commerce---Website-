@@ -8,27 +8,71 @@
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="stylesheet" href="styles.css?v=lime">
   <link rel="stylesheet" href="portal.css?v=all-tools">
+  <link rel="stylesheet" href="ebay-reports.css">
+  <script src="ebay-reports.js" defer></script>
 </head>
 <body class="portal">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="portal-header">
     <div class="container">
       <div class="brand"><img class="brand-mark" src="assets/bizconnect-mark.png" width="40" height="40" alt=""><span>Bizconnect <b>Commerce</b></span></div>
-      <div class="workspace-nav">
+      <div class="research-return">
         <a class="tool-link tool-link-primary" href="portal.html"><span aria-hidden="true">←</span> Back to all tools</a>
       </div>
     </div>
   </header>
-  <main class="container portal-main" id="main">
+  <main class="container portal-main ebay-main" id="main">
     <h1>eBay Reports</h1>
-    <section id="ebay-reports" class="portal-content report-panel" aria-label="Report categories">
-      <p class="portal-note">No eBay reports are available yet.</p>
-      <div class="report-grid">
-        <article><h3>Sales</h3><p>Orders and revenue</p></article>
-        <article><h3>Listing performance</h3><p>Impressions, clicks, and conversion</p></article>
-        <article><h3>Account health</h3><p>Seller performance and service metrics</p></article>
+    <p class="portal-note">Review sales, profit and loss, and seller health across your eBay accounts.</p>
+    <div class="ebay-toolbar">
+      <label>Reporting month<input type="month" id="report-month"></label>
+      <label>Currency<select id="report-currency"><option>GBP</option><option>USD</option><option>EUR</option><option>CAD</option><option>AUD</option></select></label>
+      <label>Account status<select id="report-status"><option value="all">All accounts</option><option value="attention">Needs attention</option><option value="Top Rated">Top Rated</option><option value="Above Standard">Above Standard</option><option value="Below Standard">Below Standard</option></select></label>
+      <div class="ebay-actions">
+        <button class="tool-link" type="button" id="report-demo" aria-pressed="false">Show sample data</button>
+        <button class="tool-link tool-link-primary" type="button" id="report-add">Add account report</button>
+      </div>
+    </div>
+    <p class="portal-note" id="report-mode">Account reports are entered manually and saved in this browser.</p>
+    <p id="report-message" class="portal-note" role="status"></p>
+    <dl class="ebay-metrics" aria-label="Totals for selected reports">
+      <div><dt>Gross sales</dt><dd id="total-sales">—</dd></div>
+      <div><dt>Profit / loss</dt><dd id="total-profit">—</dd></div>
+      <div><dt>Open cases</dt><dd id="total-cases">—</dd></div>
+      <div><dt>Negative feedback</dt><dd id="total-feedback">—</dd></div>
+    </dl>
+    <section class="portal-content report-panel" aria-labelledby="account-reports">
+      <h2 id="account-reports">Account reports</h2>
+      <p id="report-empty" class="portal-note">No reports match these filters.</p>
+      <div class="ebay-table-scroll" id="report-table" tabindex="0" role="region" aria-label="Account reports table" hidden>
+        <table class="ebay-table">
+          <thead><tr><th scope="col">Account</th><th scope="col">Seller level</th><th scope="col">Forecast</th><th scope="col">Sales</th><th scope="col">Profit / loss</th><th scope="col">Open cases</th><th scope="col">Negative feedback</th><th scope="col">Updated</th><th scope="col">Actions</th></tr></thead>
+          <tbody id="report-rows"></tbody>
+        </table>
       </div>
     </section>
+    <dialog class="ebay-dialog" id="report-dialog" aria-labelledby="report-dialog-title">
+      <form id="report-form">
+        <h2 id="report-dialog-title">Add account report</h2>
+        <div class="ebay-fields">
+          <label>Account name<input name="account" required maxlength="100"></label>
+          <label>Reporting month<input name="month" type="month" required></label>
+          <label>Currency<select name="currency"><option>GBP</option><option>USD</option><option>EUR</option><option>CAD</option><option>AUD</option></select></label>
+          <label>Seller level<select name="level"><option>Top Rated</option><option>Above Standard</option><option>Below Standard</option><option>Unknown</option></select></label>
+          <label>Forecast seller level<select name="forecast"><option>Unknown</option><option>Top Rated</option><option>Above Standard</option><option>Below Standard</option></select></label>
+          <label>Gross sales<input name="sales" type="number" min="0" max="999999999" step="0.01" required></label>
+          <label>Total costs<input name="costs" type="number" min="0" max="999999999" step="0.01" required></label>
+          <label>Open cases<input name="cases" type="number" min="0" max="999999999" step="1" required></label>
+          <label>Negative feedback<input name="feedback" type="number" min="0" max="999999999" step="1" required></label>
+        </div>
+        <p id="report-form-error" class="ebay-error" role="alert"></p>
+        <div class="ebay-actions">
+          <button type="button" class="tool-link" id="report-cancel">Cancel</button>
+          <button class="tool-link tool-link-primary" type="submit">Save report</button>
+        </div>
+      </form>
+    </dialog>
+    <noscript><p>Enable JavaScript to enter and review account reports.</p></noscript>
   </main>
 </body>
 </html>
