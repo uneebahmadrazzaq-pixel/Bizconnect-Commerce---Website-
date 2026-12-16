@@ -9,9 +9,9 @@
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
   <link rel="stylesheet" href="research-progress.css">
-  <script src="portal.js?v=hunting" defer></script>
-  <script src="research-workspace.js" defer></script>
-  <script src="research-progress.js?v=nightly-workspace" defer></script>
+  <script src="portal.js?v=sheet-controls" defer></script>
+  <script src="research-workspace.js?v=sheet-controls" defer></script>
+  <script src="research-progress.js?v=sheet-controls" defer></script>
 </head>
 <body class="portal research-dashboard">
   <svg width="0" height="0" class="research-icon-defs" aria-hidden="true" focusable="false">
@@ -104,6 +104,14 @@
         <div id="research-tool" hidden>
           <h2 id="research-tool-title"></h2>
           <p class="portal-note" id="research-tool-note"></p>
+          <div id="research-sheet-controls" hidden>
+            <p class="portal-note">Automatic sync runs daily at 8:00 p.m. Pakistan time.</p>
+            <div class="hero-actions">
+              <button class="tool-link tool-link-primary" id="research-sheet-run" type="button">Run sync now</button>
+              <a class="tool-link" id="research-sheet-link" hidden>Open spreadsheet controls ↗</a>
+            </div>
+            <p class="portal-note" id="research-sheet-message" role="status"></p>
+          </div>
         </div>
       </div>
     </section>

@@ -13,6 +13,10 @@
   const empty = document.getElementById('research-progress-empty');
   const list = document.getElementById('research-progress-list');
   const workspaceNote = document.getElementById('research-workspace-status');
+  const workspaceUnlock = document.getElementById('research-workspace-unlock');
+  const sheetRun = document.getElementById('research-sheet-run');
+  const sheetLink = document.getElementById('research-sheet-link');
+  const sheetMessage = document.getElementById('research-sheet-message');
   let workspaceRecords;
 
   const entered = value => String(value ?? '').trim() !== '';
@@ -95,17 +99,38 @@
   window.addEventListener('storage', event => {
     if (event.key === storeKey || event.key === null) render();
   });
-  window.researchWorkspace?.attach(document.getElementById('research-workspace-unlock'), async () => {
+  async function refreshWorkspace() {
     try {
       const remote = await window.researchWorkspace.read();
       workspaceRecords = remote.records.map(({ id, data }) => ({ id, values: data }));
       const auditTime = remote.audit?.completed_at;
       const format = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Karachi' });
-      workspaceNote.textContent = auditTime ? 'Last successful nightly audit · ' + format.format(new Date(auditTime)) + ' PKT'
+      workspaceNote.textContent = auditTime ? 'Last successful audit · ' + format.format(new Date(auditTime)) + ' PKT'
         : 'Private workspace connected. No nightly audit has run yet.';
+      sheetLink.href = remote.sheetControls;
+      sheetLink.hidden = !remote.sheetControls;
+      sheetMessage.textContent = workspaceNote.textContent;
       render();
     } catch (error) {
       workspaceNote.textContent = error.message;
+      sheetMessage.textContent = error.message;
+    }
+  }
+  window.researchWorkspace.attach(workspaceUnlock, refreshWorkspace);
+  sheetRun.addEventListener('click', async () => {
+    if (!window.researchWorkspace.connected()) {
+      workspaceUnlock.click();
+      return;
+    }
+    sheetRun.disabled = true;
+    sheetMessage.textContent = 'Syncing website and spreadsheet data…';
+    try {
+      await window.researchWorkspace.sync();
+      await refreshWorkspace();
+    } catch (error) {
+      sheetMessage.textContent = error.message;
+    } finally {
+      sheetRun.disabled = false;
     }
   });
 })();

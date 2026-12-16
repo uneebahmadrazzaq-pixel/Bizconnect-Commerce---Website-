@@ -14,7 +14,7 @@ const toolNotes = {
   '#validation': 'No products are awaiting validation.',
   '#investment': 'Investment data is unavailable.',
   '#approved-products': 'No approved product records are available yet.',
-  '#google-sheets': 'No Google Sheet is linked to this portal.',
+  '#google-sheets': '',
   '#criteria-settings': 'No research criteria have been configured.'
 };
 
@@ -29,10 +29,13 @@ if (researchLinks.length) {
     const showTool = Object.hasOwn(toolNotes, selection);
     overview.hidden = showTool;
     tool.hidden = !showTool;
+    const sheetControls = document.querySelector('#research-sheet-controls');
+    if (sheetControls) sheetControls.hidden = selection !== '#google-sheets';
 
     if (showTool) {
       toolTitle.textContent = currentLink.textContent;
       toolNote.textContent = toolNotes[selection];
+      toolNote.hidden = selection === '#google-sheets';
     }
 
     researchLinks.forEach(link => {

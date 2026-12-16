@@ -12,7 +12,7 @@
     const response = await fetch(endpoint, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, token, ...body }),
-      signal: AbortSignal.timeout(15000)
+      signal: AbortSignal.timeout(action === 'sync' ? 120000 : 15000)
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'The private research workspace could not be reached.');
@@ -62,6 +62,7 @@
     attach,
     connected,
     read: () => request('read'),
+    sync: () => request('sync'),
     save: record => request('save', {
       id: record.id, revision: record.workspaceRevision, data: record.values
     })
