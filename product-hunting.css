@@ -45,6 +45,8 @@
 .hunt-groups details { padding: 10px 12px; border: 1px solid var(--workspace-line); border-radius: 8px; background: var(--workspace-panel); }
 .hunt-groups details[open] > summary { margin-bottom: 10px; }
 .hunt-add-entry { width: 100%; border-radius: 8px; }
+.hunt-entry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.hunt-entry-actions p { margin: 0; color: var(--workspace-muted); }
 .hunt-groups summary { font-size: .8125rem; }
 .hunt-main .tool-link { min-height: 34px; padding: 5px 12px; font-size: .8125rem; }
 .hunt-calculation table { width: 100%; border-collapse: collapse; }

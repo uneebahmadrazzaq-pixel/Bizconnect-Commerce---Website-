@@ -259,6 +259,20 @@ const sheetStatus = document.querySelector('#hunt-sheet-status');
 const connect = document.querySelector('#hunt-connect');
 const stageContext = document.querySelector('#hunt-context');
 const saveButton = document.querySelector('#hunt-save');
+const competitorStatuses = competitorGroups.map(({ group }, offset) => {
+  const controls = document.createElement('div');
+  controls.className = 'hunt-entry-actions';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'tool-link tool-link-primary';
+  button.textContent = 'Save competitor';
+  const note = document.createElement('p');
+  note.setAttribute('role', 'status');
+  controls.append(button, note);
+  group.append(controls);
+  button.addEventListener('click', () => saveCompetitor(offset + 1, note));
+  return { button, note };
+});
 try {
   records = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
   if (!Array.isArray(records) || !records.every(record => typeof record?.id === 'string'
@@ -305,7 +319,8 @@ function renderStage() {
     : blocked ? 'Select a saved product, or use the Research Portal to open Product Hunting.' : '';
   stageContext.hidden = !stageContext.textContent;
   stockForm.hidden = blocked;
-  saveButton.disabled = !canSave;
+  saveButton.hidden = stage.id === 'competitors';
+  saveButton.disabled = !canSave || saveButton.hidden;
   saveButton.textContent = stage.save;
   for (const link of document.querySelectorAll('.hunt-page-link')) {
     link.href = stageHref(link.dataset.page, selectedId);
@@ -481,6 +496,10 @@ function loadProduct(id, updateUrl = true) {
   }
   visibleCompetitors = restoreGroups(competitorGroups, 'competitor-', competitorFields);
   visibleSuppliers = restoreGroups(supplierGroups, 'supplier-', supplierFields);
+  competitorStatuses.forEach(({ button, note }) => {
+    button.disabled = !canSave;
+    note.textContent = '';
+  });
   displayCompetitors();
   displaySuppliers();
   dirty = false;
@@ -519,19 +538,46 @@ stockForm.addEventListener('invalid', event => {
     panel = panel.parentElement.closest('details');
   }
 }, true);
-stockForm.addEventListener('submit', async event => {
-  event.preventDefault();
-  if (!canSave || (stage.id !== 'product' && !selectedId)) return;
-  const values = Object.fromEntries(Array.from(stockForm.elements)
+function formValues() {
+  return Object.fromEntries(Array.from(stockForm.elements)
     .filter(input => input.name).map(input => [input.name, input.value]));
+}
+
+function saveCompetitor(index, note) {
+  const existing = records.find(record => record.id === selectedId);
+  if (!canSave || !existing) return;
+  const prefix = 'competitor-' + index + '-';
+  for (const [key] of competitorFields) {
+    if (!stockForm.elements[prefix + key].reportValidity()) return;
+  }
+  const draft = formValues();
+  if (!competitorFields.some(([key]) => draft[prefix + key].trim())) {
+    note.textContent = 'Enter competitor details before saving.';
+    return;
+  }
+  const values = Object.fromEntries(Object.keys(draft).map(key =>
+    [key, key.startsWith(prefix) ? draft[key] : existing.values[key] ?? '']
+  ));
+  saveRecord(values, note, 'Competitor saved in this browser.', true);
+}
+
+stockForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (!canSave || stage.id === 'competitors' || (stage.id !== 'product' && !selectedId)) return;
+  const values = formValues();
   values['product-keyword'] = values['product-keyword'].trim();
   if (!values['product-keyword']) {
     const input = stockForm.elements['product-keyword'];
-    input.closest('details').open = true;
+    const panel = input.closest('details');
+    if (panel) panel.open = true;
     input.focus();
     statusLine.textContent = 'Enter a main keyword or product name.';
     return;
   }
+  saveRecord(values, statusLine, 'Product saved in this browser.');
+});
+
+async function saveRecord(values, note, confirmation, partial = false) {
   const id = selectedId || crypto.randomUUID();
   const existing = records.find(record => record.id === id);
   const unchanged = existing?.revision && JSON.stringify(existing.values) === JSON.stringify(values);
@@ -540,17 +586,19 @@ stockForm.addEventListener('submit', async event => {
   try {
     localStorage.setItem(storageKey, JSON.stringify(updated));
   } catch {
-    statusLine.textContent = 'This browser could not save the product.';
+    note.textContent = 'This browser could not save the product.';
     return;
   }
   records = updated;
   selectedId = id;
   rememberProduct();
-  dirty = false;
+  dirty = partial && Object.entries(formValues()).some(([key, value]) =>
+    key.startsWith('competitor-') && values[key] !== value
+  );
   refreshProducts();
   window.history.replaceState(null, '', stageHref(stage.id, selectedId));
   renderStage();
-  statusLine.textContent = 'Product saved in this browser.';
+  note.textContent = confirmation;
   const analysis = updateAnalysis();
   renderAudit(record, analysis);
   if (window.productHuntingSheets?.connected()) {
@@ -564,7 +612,7 @@ stockForm.addEventListener('submit', async event => {
   } else if (window.productHuntingSheets?.configured) {
     sheetStatus.textContent = 'Connect Google Sheets to upload the saved product.';
   }
-});
+}
 if (window.productHuntingSheets?.configured) {
   connect.hidden = false;
   connect.addEventListener('click', async () => {
@@ -583,6 +631,7 @@ marketFilter.addEventListener('change', renderProductList);
 if (stage.id === 'competitors') {
   document.querySelector('#product-list').hidden = true;
   document.querySelector('#hunt-list-link').hidden = true;
+  if (canSave && !window.productHuntingSheets?.configured) statusLine.closest('.hunt-actions').hidden = true;
 }
 refreshProducts();
 if (stage.id === 'analysis') document.querySelector('#product-list').before(audit);
