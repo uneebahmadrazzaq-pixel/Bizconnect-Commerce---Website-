@@ -31,15 +31,17 @@
       } catch {}
     }
     const unavailable = document.createElement('span');
-    unavailable.textContent = label + ' unavailable';
+    unavailable.textContent = '—';
+    unavailable.setAttribute('aria-label', label + ' unavailable');
     return unavailable;
   }
 
-  function card(data) {
-    const article = document.createElement('article');
-    article.className = 'approved-card';
-    const heading = document.createElement('h2');
+  function productRow(data) {
+    const row = document.createElement('tr');
+    const heading = document.createElement('th');
+    heading.scope = 'row';
     heading.textContent = data['product-keyword'] || 'Untitled product';
+    row.append(heading);
     const value = key => data['analysis-' + key];
     const calculation = window.researchProfitability(value);
     const currency = value('currency');
@@ -49,37 +51,35 @@
     const selling = Number(recordedPrice);
     const price = format && recordedPrice && Number.isFinite(selling) && selling >= 0
       ? format.format(selling) : '—';
-    const metrics = document.createElement('dl');
-    for (const [label, amount] of [
-      ['Price', price],
-      ['ROI', calculation?.roi != null ? percent.format(calculation.roi) : '—'],
-      ['Expected shipment profit', calculation && format ? format.format(calculation.profit / 100) : '—']
-    ]) {
-      const term = document.createElement('dt');
-      term.textContent = label;
-      const detail = document.createElement('dd');
-      detail.textContent = amount;
-      if (label === 'ROI') detail.dataset.roi = '';
-      const metric = document.createElement('div');
-      metric.append(term, detail);
-      metrics.append(metric);
-    }
-    const links = document.createElement('div');
-    links.className = 'approved-links';
-    links.append(
-      link('eBay listing', [value('ebayLink'), ...[1, 2, 3].map(index => data['competitor-' + index + '-link'])]),
-      link('Source link', [value('sourceLink')])
-    );
-    article.append(heading, metrics, links);
-    return article;
+    const roi = calculation?.roi != null ? percent.format(calculation.roi) : '—';
+    const profit = calculation && format ? format.format(calculation.profit / 100) : '—';
+    const competitorLinks = [1, 2, 3].map(index => data['competitor-' + index + '-link']);
+    row.insertCell().textContent = price;
+    row.insertCell().textContent = roi;
+    row.insertCell().textContent = profit;
+    row.insertCell().append(link('eBay listing', [value('ebayLink'), ...competitorLinks]));
+    row.insertCell().append(link('Supplier source', [value('sourceLink')]));
+    return row;
+  }
+
+  function showTableMessage(message) {
+    const row = document.createElement('tr');
+    const cell = row.insertCell();
+    cell.colSpan = 6;
+    cell.className = 'approved-table-message';
+    cell.textContent = message;
+    results.replaceChildren(row);
   }
 
   function render() {
     const approved = records.filter(data => data['analysis-approval'] === 'Approved' && data['product-marketplace'] === market);
-    results.replaceChildren(...approved.map(card));
-    status.textContent = [source, approved.length
-      ? approved.length + ' approved ' + (approved.length === 1 ? 'product' : 'products') + ' · ' + marketName
-      : 'No approved products for ' + marketName + ' yet.'].filter(Boolean).join(' ');
+    const count = approved.length + ' approved ' + (approved.length === 1 ? 'product' : 'products');
+    status.textContent = [count, source].filter(Boolean).join(' · ');
+    if (approved.length) {
+      results.replaceChildren(...approved.map(productRow));
+    } else {
+      showTableMessage('No approved products for ' + marketName + ' yet.');
+    }
   }
 
   async function refresh() {
@@ -91,7 +91,7 @@
       return;
     }
     records = [];
-    results.replaceChildren();
+    showTableMessage('Loading approved products…');
     status.textContent = 'Loading approved products…';
     try {
       const result = await workspace.read();

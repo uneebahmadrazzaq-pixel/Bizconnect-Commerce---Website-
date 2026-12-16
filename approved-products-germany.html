@@ -8,10 +8,10 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="approved-products.css?v=market-pages">
+  <link rel="stylesheet" href="approved-products.css?v=market-tables">
   <script src="research-workspace.js" defer></script>
   <script src="research-profitability.js" defer></script>
-  <script src="approved-products.js?v=market-pages" defer></script>
+  <script src="approved-products.js?v=market-tables" defer></script>
 </head>
 <body class="portal portal-welcome approved-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -22,12 +22,29 @@
     </div>
   </header>
   <main class="container portal-main" id="main" data-market="eBay Germany" data-market-name="Germany">
-    <h1>Germany <span>Approved Products</span></h1>
+    <div class="approved-market-heading">
+      <img class="approved-flag" src="assets/flag-de.png" alt="" width="48" height="32">
+      <h1>Germany <span>Approved Stock Products</span></h1>
+    </div>
     <div class="approved-workspace">
       <p class="portal-note" id="approved-status" role="status"></p>
       <button class="tool-link" id="approved-unlock" type="button">Unlock research sync</button>
     </div>
-    <section class="approved-grid" id="approved-results" aria-label="Approved products"></section>
+    <div class="approved-table-scroll" role="region" aria-label="Approved products table" tabindex="0">
+      <table class="approved-table">
+        <thead>
+          <tr>
+            <th scope="col">Product title</th>
+            <th scope="col">Price</th>
+            <th scope="col">ROI</th>
+            <th scope="col">Expected shipment profit</th>
+            <th scope="col">eBay listing</th>
+            <th scope="col">Supplier source</th>
+          </tr>
+        </thead>
+        <tbody id="approved-results"></tbody>
+      </table>
+    </div>
   </main>
 </body>
 </html>
