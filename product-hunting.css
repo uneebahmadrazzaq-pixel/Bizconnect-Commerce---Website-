@@ -45,17 +45,21 @@
 .hunt-summary dd { margin: 3px 0 0; color: var(--workspace-lime); font-weight: 800; }
 .hunt-actions { align-items: center; }
 .hunt-actions p { margin: 0; }
-.hunt-heading { text-align: center; padding-block: clamp(18px, 4vw, 44px) 18px; }
+.hunt-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hunt-header .brand { width: auto; padding: 0; border: 0; justify-content: flex-start; }
+.hunt-header .brand-mark { width: 32px; height: 32px; }
+.hunt-heading { text-align: center; padding-block: clamp(18px, 3vw, 34px) 14px; }
 .research-dashboard .hunt-main .hunt-heading h1 {
   max-width: none;
   margin: 0 auto 14px;
-  font-size: clamp(3.25rem, 9vw, 7.5rem);
+  font-size: clamp(1.6rem, 5vw, 3.75rem);
   font-weight: 800;
-  line-height: .94;
+  line-height: 1.05;
+  white-space: nowrap;
   letter-spacing: -.055em;
 }
-.hunt-heading h1 span { display: block; color: var(--workspace-lime); }
-.hunt-back { display: inline-flex; gap: 6px; align-items: center; color: var(--workspace-muted); font-weight: 700; }
+.hunt-heading h1 span { color: var(--workspace-lime); }
+.hunt-back { display: inline-flex; gap: 6px; align-items: center; color: var(--workspace-muted); font-weight: 700; white-space: nowrap; }
 .hunt-back:hover { color: var(--workspace-text); text-decoration: underline; text-underline-offset: 3px; }
 .hunt-actions, .hunt-list-panel {
   width: 100%;
