@@ -21,7 +21,11 @@ const toolNotes = {
 if (researchLinks.length) {
   function displayResearchTool() {
     const selection = window.location.hash;
-    const currentLink = Array.from(researchLinks).find(link => link.hash === selection) ?? researchLinks[0];
+    if (selection === '#product-hunting') {
+      window.location.replace('product-hunting.html');
+      return;
+    }
+    const currentLink = Array.from(researchLinks).find(link => selection && link.hash === selection) ?? researchLinks[0];
     const showTool = Object.hasOwn(toolNotes, selection);
     overview.hidden = showTool;
     tool.hidden = !showTool;

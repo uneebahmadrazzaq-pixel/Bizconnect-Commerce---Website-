@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>Product Hunting | Bizconnect Commerce</title>
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="styles.css?v=lime">
+  <link rel="stylesheet" href="portal.css?v=research-dashboard">
+  <link rel="stylesheet" href="product-hunting.css">
+  <script src="product-hunting.js" defer></script>
+</head>
+<body class="portal research-dashboard">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="portal-header">
+    <div class="container">
+      <div class="brand"><img class="brand-mark" src="assets/bizconnect-mark.png" width="40" height="40" alt=""><span>Bizconnect <b>Commerce</b></span></div>
+      <div class="research-return"><a class="tool-link tool-link-primary" href="stock-product-research.html">← Back to research</a></div>
+    </div>
+  </header>
+  <main class="container portal-main" id="main">
+    <h1>Product Hunting</h1>
+    <p class="research-intro">Screen products, compare competitors and suppliers, and calculate profitability.</p>
+    <div class="hunt-toolbar">
+      <label>Saved products<select id="hunt-products"><option value="">New product</option></select></label>
+      <button type="button" id="hunt-new" class="tool-link">New product</button>
+    </div>
+    <p class="portal-note">Product records are saved in this browser.</p>
+    <form id="hunt-form" class="hunt-form">
+      <details open>
+        <summary>Product Selection</summary>
+        <div class="hunt-fields" id="hunt-selection"></div>
+      </details>
+      <details>
+        <summary>Competitor Selection</summary>
+        <div class="hunt-groups" id="hunt-competitors"></div>
+      </details>
+      <details>
+        <summary>Sourcing</summary>
+        <p class="portal-note">Compare up to five supplier quotes. Enter supplier prices and shipping rates in USD.</p>
+        <div class="hunt-groups" id="hunt-suppliers"></div>
+      </details>
+      <details>
+        <summary>Final Analysis</summary>
+        <p class="portal-note">Convert quote costs to the selected selling currency before entering them. Enter expenses per unit. Tax is applied to positive gross profit.</p>
+        <div class="hunt-fields" id="hunt-analysis"></div>
+        <p class="portal-note" id="hunt-calc-note">Enter a selling price, product cost, and quantity to calculate the analysis.</p>
+        <div class="hunt-calculation" id="hunt-results" hidden>
+          <table>
+            <thead><tr><th scope="col">Metric</th><th scope="col">Per unit</th><th scope="col">Shipment</th></tr></thead>
+            <tbody id="hunt-totals"></tbody>
+          </table>
+          <dl class="hunt-summary" id="hunt-summary"></dl>
+        </div>
+      </details>
+      <div class="hunt-actions">
+        <button class="tool-link tool-link-primary" type="submit">Save product</button>
+        <p id="hunt-status" role="status"></p>
+      </div>
+    </form>
+    <noscript><p>Enable JavaScript to use the Product Hunting workspace.</p></noscript>
+  </main>
+</body>
+</html>
