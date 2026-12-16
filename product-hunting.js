@@ -2,6 +2,7 @@ const stockForm = document.querySelector('#hunt-form');
 const products = document.querySelector('#hunt-products');
 const statusLine = document.querySelector('#hunt-status');
 const storageKey = 'bizconnect-product-hunting-v1';
+const selectionKey = 'bizconnect-active-research-product';
 const stages = [
   { id: 'product', title: 'Product Hunting', save: 'Save product', intro: 'Capture the product, screen for risk, and record evidence of demand.' },
   { id: 'competitors', title: 'Competitor Analysis', save: 'Save competitors', intro: 'Compare eBay listings, sales, prices, and variations for this product.' },
@@ -187,10 +188,8 @@ const auditTitle = document.querySelector('#hunt-audit-title');
 const auditBody = document.querySelector('#hunt-audit-body');
 const sheetStatus = document.querySelector('#hunt-sheet-status');
 const connect = document.querySelector('#hunt-connect');
-const stageNav = document.querySelector('#hunt-stage-nav');
 const stageContext = document.querySelector('#hunt-context');
 const saveButton = document.querySelector('#hunt-save');
-const nextLink = document.querySelector('#hunt-next');
 try {
   records = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
   if (!Array.isArray(records) || !records.every(record => typeof record?.id === 'string'
@@ -209,6 +208,23 @@ function stageHref(id, productId) {
   return 'product-hunting.html' + (params.size ? '?' + params : '');
 }
 
+function rememberedProduct() {
+  try {
+    return window.sessionStorage.getItem(selectionKey) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function rememberProduct() {
+  try {
+    if (selectedId) window.sessionStorage.setItem(selectionKey, selectedId);
+    else window.sessionStorage.removeItem(selectionKey);
+  } catch {
+    // Explicit product links still work when session storage is unavailable.
+  }
+}
+
 function renderStage() {
   const record = records.find(item => item.id === selectedId);
   const blocked = stage.id !== 'product' && !record;
@@ -217,7 +233,7 @@ function renderStage() {
   document.title = stage.title + ' | Bizconnect Commerce';
   document.querySelector('#hunt-intro').textContent = stage.intro;
   stageContext.textContent = record ? 'Product · ' + record.values['product-keyword']
-    : blocked ? 'Select a saved product, or start in Product Hunting.' : '';
+    : blocked ? 'Select a saved product, or use the Research Portal to open Product Hunting.' : '';
   stageContext.hidden = !stageContext.textContent;
   stockForm.hidden = blocked;
   saveButton.disabled = !canSave;
@@ -226,23 +242,6 @@ function renderStage() {
   for (const section of stockForm.querySelectorAll('[data-stage]')) {
     section.hidden = section.dataset.stage !== stage.id;
     for (const input of section.querySelectorAll('input, select')) input.disabled = section.hidden;
-  }
-  stageNav.replaceChildren();
-  for (const item of stages) {
-    const available = item.id === 'product' || Boolean(record);
-    const link = document.createElement(available ? 'a' : 'span');
-    link.textContent = item.title;
-    if (available) link.href = stageHref(item.id, selectedId);
-    else link.setAttribute('aria-disabled', 'true');
-    if (item.id === stage.id) link.setAttribute('aria-current', 'page');
-    stageNav.append(link);
-  }
-  stageNav.hidden = false;
-  const next = stages[stages.indexOf(stage) + 1];
-  nextLink.hidden = !record || !next;
-  if (next) {
-    nextLink.href = stageHref(next.id, selectedId);
-    nextLink.textContent = 'Next: ' + next.title + ' →';
   }
 }
 
@@ -351,6 +350,7 @@ function loadProduct(id, updateUrl = true) {
   stockForm.reset();
   const record = records.find(item => item.id === id);
   selectedId = record?.id ?? '';
+  rememberProduct();
   if (record) {
     for (const input of stockForm.elements) {
       if (Object.hasOwn(record.values, input.name)) input.value = record.values[input.name];
@@ -370,7 +370,7 @@ products.addEventListener('change', () => {
 });
 document.querySelector('#hunt-new').addEventListener('click', () => {
   if (stage.id === 'product') loadProduct('');
-  else window.location.href = stageHref('product', '');
+  else window.location.href = 'product-hunting.html?new=1';
 });
 window.addEventListener('beforeunload', event => {
   if (dirty) event.preventDefault();
@@ -412,6 +412,7 @@ stockForm.addEventListener('submit', async event => {
   }
   records = updated;
   selectedId = id;
+  rememberProduct();
   dirty = false;
   refreshProducts();
   window.history.replaceState(null, '', stageHref(stage.id, selectedId));
@@ -446,4 +447,4 @@ if (window.productHuntingSheets?.configured) {
   });
 }
 refreshProducts();
-loadProduct(route.get('product') ?? '', false);
+loadProduct(route.has('new') ? '' : route.get('product') ?? rememberedProduct(), false);

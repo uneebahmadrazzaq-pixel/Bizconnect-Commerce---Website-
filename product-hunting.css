@@ -29,11 +29,6 @@
   border-radius: 6px;
   background: #121214;
 }
-.hunt-stage-nav { display: flex; flex-wrap: wrap; gap: 7px; margin-block: 16px 10px; }
-.hunt-stage-nav > * { padding: 8px 11px; border: 1px solid var(--workspace-line); border-radius: 8px; color: var(--workspace-muted); }
-.hunt-stage-nav [aria-current] { background: #252e18; border-color: #526632; color: var(--workspace-lime); }
-.hunt-stage-nav a:hover { border-color: var(--workspace-lime); color: var(--workspace-text); }
-.hunt-stage-nav [aria-disabled] { opacity: .65; }
 .hunt-context { margin: 8px 0 12px; color: var(--workspace-muted); }
 .hunt-stage { display: grid; gap: 12px; margin-bottom: 12px; }
 .hunt-stage fieldset { margin: 0; min-width: 0; padding: 12px; border: 1px solid var(--workspace-line); border-radius: 10px; background: #18181b; }

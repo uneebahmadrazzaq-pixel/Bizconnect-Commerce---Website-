@@ -9,9 +9,9 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=lime">
   <link rel="stylesheet" href="portal.css?v=research-dashboard">
-  <link rel="stylesheet" href="product-hunting.css?v=stages">
+  <link rel="stylesheet" href="product-hunting.css?v=research-menu">
   <script src="product-hunting-sheets.js" defer></script>
-  <script src="product-hunting.js?v=stages" defer></script>
+  <script src="product-hunting.js?v=research-menu" defer></script>
 </head>
 <body class="portal research-dashboard hunt-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -29,7 +29,6 @@
       <button type="button" id="hunt-new" class="tool-link">New product</button>
     </div>
     <p class="portal-note" id="hunt-sheet-status">Product records are saved in this browser. Google Sheets sync needs authorization.</p>
-    <nav class="hunt-stage-nav" id="hunt-stage-nav" aria-label="Research stages" hidden></nav>
     <p class="hunt-context" id="hunt-context" hidden></p>
     <form id="hunt-form" class="hunt-form" hidden>
       <section class="hunt-stage" data-stage="product" aria-label="Product Hunting">
@@ -60,7 +59,6 @@
       </section>
       <div class="hunt-actions">
         <button class="tool-link tool-link-primary" type="submit" id="hunt-save">Save product</button>
-        <a class="tool-link" id="hunt-next" hidden></a>
         <a class="tool-link" href="#product-list">View product list <span aria-hidden="true">↓</span></a>
         <button class="tool-link" type="button" id="hunt-connect" hidden>Connect Google Sheets</button>
         <p id="hunt-status" role="status"></p>
