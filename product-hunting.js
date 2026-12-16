@@ -102,12 +102,19 @@ const calcNote = document.querySelector('#hunt-calc-note');
 const totals = document.querySelector('#hunt-totals');
 const summary = document.querySelector('#hunt-summary');
 const supplierSummary = document.querySelector('#hunt-supplier-summary');
+const linkedEvidence = document.querySelector('#hunt-linked-evidence');
 
 function updateAnalysis() {
   const value = key => stockForm.elements['analysis-' + key].value;
   const number = key => Number(value(key));
   const supplierNumber = /^Supplier ([1-5])$/.exec(value('supplier'))?.[1];
   const supplier = key => supplierNumber ? stockForm.elements['supplier-' + supplierNumber + '-' + key].value : '';
+  for (const option of stockForm.elements['analysis-supplier'].options) {
+    const index = /^Supplier ([1-5])$/.exec(option.value)?.[1];
+    if (!index) continue;
+    const name = stockForm.elements['supplier-' + index + '-name'].value.trim();
+    option.textContent = name ? option.value + ' · ' + name : option.value;
+  }
   const supplierDetails = [
     supplier('name') || value('supplier'),
     supplier('negotiated') !== '' ? 'Negotiated pack price USD ' + supplier('negotiated') : '',
@@ -291,15 +298,40 @@ function addAuditFields(target, title, values, prefix, fields) {
   target.append(section);
 }
 
+function renderResearchEvidence(target, values, showEmptyGroups = false) {
+  addAuditFields(target, 'Product details and demand', values, 'product-', selectionFields);
+  const groups = [
+    ['Competitor analysis', 'Competitor', 'competitor-', 3, competitorFields],
+    ['Sourcing quotes', 'Supplier', 'supplier-', 5, supplierFields]
+  ];
+  for (const [title, label, prefix, count, fields] of groups) {
+    const group = document.createElement('details');
+    group.className = 'hunt-linked-group';
+    group.open = true;
+    const heading = document.createElement('summary');
+    heading.textContent = title;
+    group.append(heading);
+    for (let index = 1; index <= count; index++) {
+      addAuditFields(group, label + ' ' + index, values, prefix + index + '-', fields);
+    }
+    if (group.childElementCount === 1) {
+      if (!showEmptyGroups) continue;
+      const note = document.createElement('p');
+      note.className = 'portal-note';
+      note.textContent = 'No ' + label.toLowerCase() + ' details have been saved for this product.';
+      group.append(note);
+    }
+    target.append(group);
+  }
+}
+
 function renderAudit(record, analysis) {
   audit.hidden = !record;
   auditBody.replaceChildren();
   if (!record) return;
-  auditTitle.textContent = 'Product audit · ' + record.values['product-keyword'];
+  const finalView = stage.id === 'analysis';
+  auditTitle.textContent = (finalView ? 'Profitability report · ' : 'Product audit · ') + record.values['product-keyword'];
   if (analysis) {
-    const calculation = results.cloneNode(true);
-    calculation.removeAttribute('id');
-    calculation.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
     if (analysis.roi !== null) {
       const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
       const chart = document.createElement('figure');
@@ -325,21 +357,26 @@ function renderAudit(record, analysis) {
       }
       chart.append(caption, track, axis);
       auditBody.append(chart);
+    } else if (finalView) {
+      const note = document.createElement('p');
+      note.textContent = 'ROI requires a positive investment.';
+      auditBody.append(note);
     }
-    auditBody.append(calculation);
+    if (!finalView) {
+      const calculation = results.cloneNode(true);
+      calculation.removeAttribute('id');
+      calculation.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+      auditBody.append(calculation);
+    }
   } else {
     const note = document.createElement('p');
     note.textContent = 'Complete Final Analysis and save the product to see profitability and ROI here.';
     auditBody.append(note);
   }
-  addAuditFields(auditBody, 'Product selection', record.values, 'product-', selectionFields);
-  for (let index = 1; index <= 3; index++) {
-    addAuditFields(auditBody, 'Competitor ' + index, record.values, 'competitor-' + index + '-', competitorFields);
+  if (!finalView) {
+    renderResearchEvidence(auditBody, record.values);
+    addAuditFields(auditBody, 'Final analysis inputs', record.values, 'analysis-', analysisFields);
   }
-  for (let index = 1; index <= 5; index++) {
-    addAuditFields(auditBody, 'Supplier ' + index, record.values, 'supplier-' + index + '-', supplierFields);
-  }
-  addAuditFields(auditBody, 'Final analysis inputs', record.values, 'analysis-', analysisFields);
 }
 
 function loadProduct(id, updateUrl = true) {
@@ -361,6 +398,10 @@ function loadProduct(id, updateUrl = true) {
   if (canSave) statusLine.textContent = '';
   if (updateUrl) window.history.replaceState(null, '', stageHref(stage.id, selectedId));
   renderStage();
+  if (stage.id === 'analysis') {
+    linkedEvidence.replaceChildren();
+    if (record) renderResearchEvidence(linkedEvidence, record.values, true);
+  }
   renderAudit(record, updateAnalysis());
   return true;
 }
@@ -377,7 +418,8 @@ window.addEventListener('beforeunload', event => {
 });
 stockForm.addEventListener('input', () => {
   dirty = true;
-  updateAnalysis();
+  const analysis = updateAnalysis();
+  if (stage.id === 'analysis') renderAudit(records.find(record => record.id === selectedId), analysis);
 });
 stockForm.addEventListener('invalid', event => {
   let panel = event.target.closest('details');
@@ -447,4 +489,5 @@ if (window.productHuntingSheets?.configured) {
   });
 }
 refreshProducts();
+if (stage.id === 'analysis') document.querySelector('#product-list').before(audit);
 loadProduct(route.has('new') ? '' : route.get('product') ?? rememberedProduct(), false);

@@ -9,9 +9,9 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=lime">
   <link rel="stylesheet" href="portal.css?v=research-dashboard">
-  <link rel="stylesheet" href="product-hunting.css?v=research-menu">
+  <link rel="stylesheet" href="product-hunting.css?v=final-report">
   <script src="product-hunting-sheets.js" defer></script>
-  <script src="product-hunting.js?v=research-menu" defer></script>
+  <script src="product-hunting.js?v=final-report" defer></script>
 </head>
 <body class="portal research-dashboard hunt-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -45,17 +45,25 @@
         <div class="hunt-groups" id="hunt-suppliers"></div>
       </section>
       <section class="hunt-stage" data-stage="analysis" aria-label="Final Analysis" hidden>
-        <p class="portal-note" id="hunt-supplier-summary" hidden></p>
-        <p class="portal-note">Convert quote costs to the selected selling currency before entering them. Enter expenses per unit. Tax is applied to positive gross profit.</p>
-        <div class="hunt-fields" id="hunt-analysis"></div>
-        <p class="portal-note" id="hunt-calc-note">Enter a selling price, product cost, and quantity to calculate the analysis.</p>
-        <div class="hunt-calculation" id="hunt-results" hidden>
-          <table>
-            <thead><tr><th scope="col">Metric</th><th scope="col">Per unit</th><th scope="col">Shipment</th></tr></thead>
-            <tbody id="hunt-totals"></tbody>
-          </table>
-          <dl class="hunt-summary" id="hunt-summary"></dl>
-        </div>
+        <section class="hunt-list-panel hunt-linked-report" aria-labelledby="hunt-linked-title">
+          <h2 id="hunt-linked-title">Linked product research</h2>
+          <p class="portal-note">Saved product details, competitor listings, and supplier quotes for this product.</p>
+          <div id="hunt-linked-evidence"></div>
+        </section>
+        <fieldset>
+          <legend>Cost and profit inputs</legend>
+          <p class="portal-note" id="hunt-supplier-summary" hidden></p>
+          <p class="portal-note">Enter costs per unit in the selected selling currency. Tax is applied to positive gross profit.</p>
+          <div class="hunt-fields" id="hunt-analysis"></div>
+          <p class="portal-note" id="hunt-calc-note">Enter a selling price, product cost, and quantity to calculate the analysis.</p>
+          <div class="hunt-calculation" id="hunt-results" hidden>
+            <table>
+              <thead><tr><th scope="col">Metric</th><th scope="col">Per unit</th><th scope="col">Shipment</th></tr></thead>
+              <tbody id="hunt-totals"></tbody>
+            </table>
+            <dl class="hunt-summary" id="hunt-summary"></dl>
+          </div>
+        </fieldset>
       </section>
       <div class="hunt-actions">
         <button class="tool-link tool-link-primary" type="submit" id="hunt-save">Save product</button>
