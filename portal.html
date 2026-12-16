@@ -7,7 +7,7 @@
   <title>Team Portal | Bizconnect Commerce</title>
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="stylesheet" href="styles.css?v=lime">
-  <link rel="stylesheet" href="portal.css?v=welcome">
+  <link rel="stylesheet" href="portal.css?v=cards">
   <script src="portal.js?v=welcome" defer></script>
 </head>
 <body class="portal portal-welcome">
@@ -27,9 +27,25 @@
     </div>
     <nav class="welcome-tools" aria-labelledby="tool-heading">
       <h2 id="tool-heading">Explore tools</h2>
-      <ul id="tool-list">
-        <li><a class="tool-link tool-link-primary" href="stock-product-research.html"><span aria-hidden="true">▥</span> Stock Product Research</a></li>
-        <li><a class="tool-link" href="ebay-reports.html"><span aria-hidden="true">▤</span> eBay Reports</a></li>
+      <ul id="tool-list" class="tool-cards">
+        <li>
+          <a class="tool-card" href="stock-product-research.html" aria-labelledby="stock-tool-title">
+            <span class="tool-card-icon tool-card-chart" aria-hidden="true"><i></i><i></i><i></i></span>
+            <h3 id="stock-tool-title">Stock Product Research</h3>
+            <p>Review stores and track products from discovery through validation and sourcing.</p>
+            <span class="tool-card-tags"><span>Store audits</span><span>Product hunting</span><span>Sourcing</span></span>
+            <span class="tool-card-action">Open tool <span aria-hidden="true">↗</span></span>
+          </a>
+        </li>
+        <li>
+          <a class="tool-card" href="ebay-reports.html" aria-labelledby="ebay-tool-title">
+            <span class="tool-card-icon"><img src="assets/ebay.svg" alt="" width="38" height="38"></span>
+            <h3 id="ebay-tool-title">eBay Reports</h3>
+            <p>Find reporting categories for sales, listing performance, and account health.</p>
+            <span class="tool-card-tags"><span>Sales</span><span>Listings</span><span>Seller health</span></span>
+            <span class="tool-card-action">Open tool <span aria-hidden="true">↗</span></span>
+          </a>
+        </li>
       </ul>
       <p id="tool-results" role="status" hidden>No tools match your search.</p>
     </nav>
