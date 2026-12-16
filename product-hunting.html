@@ -9,9 +9,9 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=lime">
   <link rel="stylesheet" href="portal.css?v=research-dashboard">
-  <link rel="stylesheet" href="product-hunting.css?v=marketplaces">
+  <link rel="stylesheet" href="product-hunting.css?v=competitors">
   <script src="product-hunting-sheets.js" defer></script>
-  <script src="product-hunting.js?v=marketplaces" defer></script>
+  <script src="product-hunting.js?v=competitors" defer></script>
 </head>
 <body class="portal research-dashboard hunt-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -45,6 +45,7 @@
       <section class="hunt-stage" data-stage="competitors" aria-label="Competitor Analysis" hidden>
         <p class="portal-note">Compare up to three eBay listings for the selected product.</p>
         <div class="hunt-groups" id="hunt-competitors"></div>
+        <button class="tool-link hunt-add-competitor" type="button" id="hunt-add-competitor">+ Add competitor 2</button>
       </section>
       <section class="hunt-stage" data-stage="sourcing" aria-label="Sourcing" hidden>
         <p class="portal-note">Compare up to five supplier quotes. Enter supplier prices and shipping rates in USD.</p>
@@ -73,7 +74,7 @@
       </section>
       <div class="hunt-actions">
         <button class="tool-link tool-link-primary" type="submit" id="hunt-save">Save product</button>
-        <a class="tool-link" href="#product-list">View product list <span aria-hidden="true">↓</span></a>
+        <a class="tool-link" id="hunt-list-link" href="#product-list">View product list <span aria-hidden="true">↓</span></a>
         <button class="tool-link" type="button" id="hunt-connect" hidden>Connect Google Sheets</button>
         <p id="hunt-status" role="status"></p>
       </div>
