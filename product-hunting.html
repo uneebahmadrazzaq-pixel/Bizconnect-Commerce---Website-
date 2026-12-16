@@ -9,9 +9,9 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=lime">
   <link rel="stylesheet" href="portal.css?v=research-dashboard">
-  <link rel="stylesheet" href="product-hunting.css?v=header">
+  <link rel="stylesheet" href="product-hunting.css?v=stages">
   <script src="product-hunting-sheets.js" defer></script>
-  <script src="product-hunting.js?v=audit" defer></script>
+  <script src="product-hunting.js?v=stages" defer></script>
 </head>
 <body class="portal research-dashboard hunt-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -21,30 +21,32 @@
       <a class="hunt-back" href="stock-product-research.html"><span aria-hidden="true">←</span> Back to research</a>
     </header>
     <div class="hunt-heading">
-      <h1>Product <span>Hunting</span></h1>
-      <p class="research-intro">Screen products, compare competitors and suppliers, and calculate profitability.</p>
+      <h1 id="hunt-title">Product <span>Hunting</span></h1>
+      <p class="research-intro" id="hunt-intro">Capture the product, screen for risk, and record evidence of demand.</p>
     </div>
     <div class="hunt-toolbar">
       <label>Saved products<select id="hunt-products"><option value="">New product</option></select></label>
       <button type="button" id="hunt-new" class="tool-link">New product</button>
     </div>
     <p class="portal-note" id="hunt-sheet-status">Product records are saved in this browser. Google Sheets sync needs authorization.</p>
-    <form id="hunt-form" class="hunt-form">
-      <details open>
-        <summary>Product Selection</summary>
-        <div class="hunt-fields" id="hunt-selection"></div>
-      </details>
-      <details>
-        <summary>Competitor Selection</summary>
+    <nav class="hunt-stage-nav" id="hunt-stage-nav" aria-label="Research stages" hidden></nav>
+    <p class="hunt-context" id="hunt-context" hidden></p>
+    <form id="hunt-form" class="hunt-form" hidden>
+      <section class="hunt-stage" data-stage="product" aria-label="Product Hunting">
+        <fieldset><legend>Product details</legend><div class="hunt-fields" id="hunt-details"></div></fieldset>
+        <fieldset><legend>Screening criteria</legend><div class="hunt-fields" id="hunt-screening"></div></fieldset>
+        <fieldset><legend>Sales and demand</legend><div class="hunt-fields" id="hunt-demand"></div></fieldset>
+      </section>
+      <section class="hunt-stage" data-stage="competitors" aria-label="Competitor Analysis" hidden>
+        <p class="portal-note">Compare up to three eBay listings for the selected product.</p>
         <div class="hunt-groups" id="hunt-competitors"></div>
-      </details>
-      <details>
-        <summary>Sourcing</summary>
+      </section>
+      <section class="hunt-stage" data-stage="sourcing" aria-label="Sourcing" hidden>
         <p class="portal-note">Compare up to five supplier quotes. Enter supplier prices and shipping rates in USD.</p>
         <div class="hunt-groups" id="hunt-suppliers"></div>
-      </details>
-      <details>
-        <summary>Final Analysis</summary>
+      </section>
+      <section class="hunt-stage" data-stage="analysis" aria-label="Final Analysis" hidden>
+        <p class="portal-note" id="hunt-supplier-summary" hidden></p>
         <p class="portal-note">Convert quote costs to the selected selling currency before entering them. Enter expenses per unit. Tax is applied to positive gross profit.</p>
         <div class="hunt-fields" id="hunt-analysis"></div>
         <p class="portal-note" id="hunt-calc-note">Enter a selling price, product cost, and quantity to calculate the analysis.</p>
@@ -55,9 +57,10 @@
           </table>
           <dl class="hunt-summary" id="hunt-summary"></dl>
         </div>
-      </details>
+      </section>
       <div class="hunt-actions">
-        <button class="tool-link tool-link-primary" type="submit">Save product</button>
+        <button class="tool-link tool-link-primary" type="submit" id="hunt-save">Save product</button>
+        <a class="tool-link" id="hunt-next" hidden></a>
         <a class="tool-link" href="#product-list">View product list <span aria-hidden="true">↓</span></a>
         <button class="tool-link" type="button" id="hunt-connect" hidden>Connect Google Sheets</button>
         <p id="hunt-status" role="status"></p>

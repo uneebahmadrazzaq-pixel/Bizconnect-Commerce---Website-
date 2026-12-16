@@ -2,6 +2,14 @@ const stockForm = document.querySelector('#hunt-form');
 const products = document.querySelector('#hunt-products');
 const statusLine = document.querySelector('#hunt-status');
 const storageKey = 'bizconnect-product-hunting-v1';
+const stages = [
+  { id: 'product', title: 'Product Hunting', save: 'Save product', intro: 'Capture the product, screen for risk, and record evidence of demand.' },
+  { id: 'competitors', title: 'Competitor Analysis', save: 'Save competitors', intro: 'Compare eBay listings, sales, prices, and variations for this product.' },
+  { id: 'sourcing', title: 'Sourcing', save: 'Save sourcing', intro: 'Compare supplier quotes, packing, reliability, and shipping times.' },
+  { id: 'analysis', title: 'Final Analysis', save: 'Save analysis', intro: 'Review the costs, net profit, and ROI for your planned shipment.' }
+];
+const route = new URLSearchParams(window.location.search);
+const stage = stages.find(item => item.id === route.get('stage')) ?? stages[0];
 const yesNo = ['', 'Yes', 'No'];
 const selectionFields = [
   ['keyword', 'Main keyword / product name', 'required'], ['hunter', 'Hunt by'],
@@ -70,6 +78,7 @@ function addGroups(id, prefix, label, count, fields) {
   const target = document.querySelector(id);
   for (let index = 1; index <= count; index++) {
     const group = document.createElement('details');
+    group.open = index === 1;
     const summary = document.createElement('summary');
     summary.textContent = label + ' ' + index;
     const groupFields = document.createElement('div');
@@ -80,7 +89,9 @@ function addGroups(id, prefix, label, count, fields) {
   }
 }
 
-addFields(document.querySelector('#hunt-selection'), 'product-', selectionFields);
+addFields(document.querySelector('#hunt-details'), 'product-', selectionFields.slice(0, 2));
+addFields(document.querySelector('#hunt-screening'), 'product-', selectionFields.slice(2, 6));
+addFields(document.querySelector('#hunt-demand'), 'product-', selectionFields.slice(6));
 addGroups('#hunt-competitors', 'competitor-', 'Competitor', 3, competitorFields);
 addGroups('#hunt-suppliers', 'supplier-', 'Supplier', 5, supplierFields);
 addFields(document.querySelector('#hunt-analysis'), 'analysis-', analysisFields);
@@ -89,10 +100,20 @@ const results = document.querySelector('#hunt-results');
 const calcNote = document.querySelector('#hunt-calc-note');
 const totals = document.querySelector('#hunt-totals');
 const summary = document.querySelector('#hunt-summary');
+const supplierSummary = document.querySelector('#hunt-supplier-summary');
 
 function updateAnalysis() {
   const value = key => stockForm.elements['analysis-' + key].value;
   const number = key => Number(value(key));
+  const supplierNumber = /^Supplier ([1-5])$/.exec(value('supplier'))?.[1];
+  const supplier = key => supplierNumber ? stockForm.elements['supplier-' + supplierNumber + '-' + key].value : '';
+  const supplierDetails = [
+    supplier('name') || value('supplier'),
+    supplier('negotiated') !== '' ? 'Negotiated pack price USD ' + supplier('negotiated') : '',
+    supplier('ddp') !== '' ? 'Sea freight USD ' + supplier('ddp') + '/kg' : ''
+  ].filter(Boolean);
+  supplierSummary.textContent = supplierDetails.join(' · ');
+  supplierSummary.hidden = supplierDetails.length === 0;
   const quantity = number('quantity');
   const hasInputs = value('selling') !== '' && value('cost') !== '' && Number.isSafeInteger(quantity) && quantity > 0
     && ['selling', 'cost', 'shipping', 'domestic', 'fulfilment', 'ebay', 'finance', 'tax', 'misc', 'weight', 'quantity']
@@ -166,6 +187,10 @@ const auditTitle = document.querySelector('#hunt-audit-title');
 const auditBody = document.querySelector('#hunt-audit-body');
 const sheetStatus = document.querySelector('#hunt-sheet-status');
 const connect = document.querySelector('#hunt-connect');
+const stageNav = document.querySelector('#hunt-stage-nav');
+const stageContext = document.querySelector('#hunt-context');
+const saveButton = document.querySelector('#hunt-save');
+const nextLink = document.querySelector('#hunt-next');
 try {
   records = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
   if (!Array.isArray(records) || !records.every(record => typeof record?.id === 'string'
@@ -175,6 +200,50 @@ try {
   records = [];
   stockForm.querySelector('[type=submit]').disabled = true;
   statusLine.textContent = 'Saved products could not be loaded. Saving is unavailable in this browser.';
+}
+
+function stageHref(id, productId) {
+  const params = new URLSearchParams();
+  if (id !== 'product') params.set('stage', id);
+  if (productId) params.set('product', productId);
+  return 'product-hunting.html' + (params.size ? '?' + params : '');
+}
+
+function renderStage() {
+  const record = records.find(item => item.id === selectedId);
+  const blocked = stage.id !== 'product' && !record;
+  const heading = document.querySelector('#hunt-title');
+  if (stage.id !== 'product') heading.textContent = stage.title;
+  document.title = stage.title + ' | Bizconnect Commerce';
+  document.querySelector('#hunt-intro').textContent = stage.intro;
+  stageContext.textContent = record ? 'Product · ' + record.values['product-keyword']
+    : blocked ? 'Select a saved product, or start in Product Hunting.' : '';
+  stageContext.hidden = !stageContext.textContent;
+  stockForm.hidden = blocked;
+  saveButton.disabled = !canSave;
+  saveButton.textContent = stage.save;
+  document.querySelector('#hunt-new').textContent = 'New product';
+  for (const section of stockForm.querySelectorAll('[data-stage]')) {
+    section.hidden = section.dataset.stage !== stage.id;
+    for (const input of section.querySelectorAll('input, select')) input.disabled = section.hidden;
+  }
+  stageNav.replaceChildren();
+  for (const item of stages) {
+    const available = item.id === 'product' || Boolean(record);
+    const link = document.createElement(available ? 'a' : 'span');
+    link.textContent = item.title;
+    if (available) link.href = stageHref(item.id, selectedId);
+    else link.setAttribute('aria-disabled', 'true');
+    if (item.id === stage.id) link.setAttribute('aria-current', 'page');
+    stageNav.append(link);
+  }
+  stageNav.hidden = false;
+  const next = stages[stages.indexOf(stage) + 1];
+  nextLink.hidden = !record || !next;
+  if (next) {
+    nextLink.href = stageHref(next.id, selectedId);
+    nextLink.textContent = 'Next: ' + next.title + ' →';
+  }
 }
 
 function refreshProducts() {
@@ -274,14 +343,14 @@ function renderAudit(record, analysis) {
   addAuditFields(auditBody, 'Final analysis inputs', record.values, 'analysis-', analysisFields);
 }
 
-function loadProduct(id) {
+function loadProduct(id, updateUrl = true) {
   if (dirty && !window.confirm('Discard unsaved changes to this product?')) {
     products.value = selectedId;
     return false;
   }
   stockForm.reset();
-  selectedId = id;
   const record = records.find(item => item.id === id);
+  selectedId = record?.id ?? '';
   if (record) {
     for (const input of stockForm.elements) {
       if (Object.hasOwn(record.values, input.name)) input.value = record.values[input.name];
@@ -290,6 +359,8 @@ function loadProduct(id) {
   dirty = false;
   products.value = selectedId;
   if (canSave) statusLine.textContent = '';
+  if (updateUrl) window.history.replaceState(null, '', stageHref(stage.id, selectedId));
+  renderStage();
   renderAudit(record, updateAnalysis());
   return true;
 }
@@ -297,7 +368,13 @@ function loadProduct(id) {
 products.addEventListener('change', () => {
   if (loadProduct(products.value) && selectedId) auditTitle.focus();
 });
-document.querySelector('#hunt-new').addEventListener('click', () => loadProduct(''));
+document.querySelector('#hunt-new').addEventListener('click', () => {
+  if (stage.id === 'product') loadProduct('');
+  else window.location.href = stageHref('product', '');
+});
+window.addEventListener('beforeunload', event => {
+  if (dirty) event.preventDefault();
+});
 stockForm.addEventListener('input', () => {
   dirty = true;
   updateAnalysis();
@@ -311,8 +388,9 @@ stockForm.addEventListener('invalid', event => {
 }, true);
 stockForm.addEventListener('submit', async event => {
   event.preventDefault();
-  if (!canSave) return;
-  const values = Object.fromEntries(new FormData(stockForm));
+  if (!canSave || (stage.id !== 'product' && !selectedId)) return;
+  const values = Object.fromEntries(Array.from(stockForm.elements)
+    .filter(input => input.name).map(input => [input.name, input.value]));
   values['product-keyword'] = values['product-keyword'].trim();
   if (!values['product-keyword']) {
     const input = stockForm.elements['product-keyword'];
@@ -336,6 +414,8 @@ stockForm.addEventListener('submit', async event => {
   selectedId = id;
   dirty = false;
   refreshProducts();
+  window.history.replaceState(null, '', stageHref(stage.id, selectedId));
+  renderStage();
   statusLine.textContent = 'Product saved in this browser.';
   const analysis = updateAnalysis();
   renderAudit(record, analysis);
@@ -366,4 +446,4 @@ if (window.productHuntingSheets?.configured) {
   });
 }
 refreshProducts();
-updateAnalysis();
+loadProduct(route.get('product') ?? '', false);
