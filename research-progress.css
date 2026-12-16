@@ -1,0 +1,18 @@
+.research-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.research-progress-section { margin-top: 24px; }
+.research-progress-section h3 { margin-bottom: 8px; font-size: 1.1rem; }
+.research-progress-table { width: 100%; border-collapse: collapse; text-align: left; }
+.research-progress-table th, .research-progress-table td { padding: 8px; border-bottom: 1px solid var(--workspace-line); overflow-wrap: anywhere; }
+.research-progress-table thead { color: var(--workspace-muted); font-size: .84rem; }
+.research-progress-table tbody th { font-weight: 700; }
+.research-progress-table a { text-decoration: underline; text-underline-offset: 3px; }
+.research-progress-table a:hover, .research-status-complete { color: var(--workspace-lime); }
+.research-status-pending { color: #f5d69c; }
+.research-table-scroll { overflow-x: auto; }
+.research-table-scroll table { min-width: 420px; }
+.research-completion-rules { margin-top: 14px; color: var(--workspace-muted); font-size: .85rem; }
+.research-completion-rules summary { cursor: pointer; }
+@media (max-width: 520px) {
+  .research-totals { grid-template-columns: 1fr; }
+  .research-progress-table th, .research-progress-table td { padding-inline: 4px; }
+}

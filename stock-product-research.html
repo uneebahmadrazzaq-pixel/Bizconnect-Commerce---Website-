@@ -8,7 +8,9 @@
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="stylesheet" href="styles.css?v=lime">
   <link rel="stylesheet" href="portal.css?v=research-dashboard">
+  <link rel="stylesheet" href="research-progress.css">
   <script src="portal.js?v=hunting" defer></script>
+  <script src="research-progress.js" defer></script>
 </head>
 <body class="portal research-dashboard">
   <svg width="0" height="0" class="research-icon-defs" aria-hidden="true" focusable="false">
@@ -67,22 +69,34 @@
           <section class="research-overview-card" aria-labelledby="overview-heading">
           <div class="research-overview-heading">
             <svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg>
-            <div><h2 id="overview-heading">Research overview</h2><p class="portal-note">Sample dashboard data</p></div>
+            <div><h2 id="overview-heading">Research overview</h2><p class="portal-note">Based on products saved in this browser.</p></div>
           </div>
-          <dl class="research-stats">
-            <div><dt><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg> Stores</dt><dd>125</dd></div>
-            <div><dt><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-box"></use></svg> Products</dt><dd>86</dd></div>
-            <div><dt><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-shield"></use></svg> Approved</dt><dd>24</dd></div>
-            <div><dt><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-truck"></use></svg> In sourcing</dt><dd>18</dd></div>
+          <dl class="research-stats research-totals">
+            <div><dt><svg class="research-icon" aria-hidden="true"><use href="#icon-box"></use></svg> Saved products</dt><dd id="research-total">—</dd></div>
+            <div><dt><svg class="research-icon" aria-hidden="true"><use href="#icon-shield"></use></svg> Data complete</dt><dd id="research-complete">—</dd></div>
+            <div><dt><svg class="research-icon" aria-hidden="true"><use href="#icon-audit"></use></svg> In progress</dt><dd id="research-in-progress">—</dd></div>
           </dl>
-          <h3>Product pipeline</h3>
-          <ul class="pipeline">
-            <li><label for="hunting-progress">Hunting <span>86</span></label><progress id="hunting-progress" max="100" value="86">86</progress></li>
-            <li><label for="validation-progress">Validation <span>54</span></label><progress id="validation-progress" max="100" value="54">54</progress></li>
-            <li><label for="sourcing-progress">Sourcing <span>18</span></label><progress id="sourcing-progress" max="100" value="18">18</progress></li>
-            <li><label for="approved-progress">Approved <span>24</span></label><progress id="approved-progress" max="100" value="24">24</progress></li>
-          </ul>
-          <div class="investment-summary"><h3>Required investment</h3><p class="portal-note">Investment data is unavailable.</p></div>
+          <div class="research-progress-section">
+            <h3>Products by marketplace</h3>
+            <table class="research-progress-table">
+              <thead><tr><th scope="col">Marketplace</th><th scope="col">Total</th><th scope="col">Complete</th><th scope="col">In progress</th></tr></thead>
+              <tbody id="research-market-counts"></tbody>
+            </table>
+          </div>
+          <div class="research-progress-section">
+            <h3>Product data status</h3>
+            <p class="portal-note" id="research-progress-empty">No product data is available yet.</p>
+            <div class="research-table-scroll" id="research-progress-list" hidden>
+              <table class="research-progress-table">
+                <thead><tr><th scope="col">Product</th><th scope="col">Marketplace</th><th scope="col">Data status</th><th scope="col">Next step</th></tr></thead>
+                <tbody id="research-product-status"></tbody>
+              </table>
+            </div>
+            <details class="research-completion-rules">
+              <summary>How data completion is counted</summary>
+              <p>A product needs a marketplace and at least one Terapeak sales figure, a competitor link and price, a named supplier with a quote, and a Final Analysis with selling price, product cost, and a positive shipment quantity.</p>
+            </details>
+          </div>
           </section>
         </div>
         <div id="research-tool" hidden>
