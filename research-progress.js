@@ -12,6 +12,8 @@
   const productsBody = document.getElementById('research-product-status');
   const empty = document.getElementById('research-progress-empty');
   const list = document.getElementById('research-progress-list');
+  const workspaceNote = document.getElementById('research-workspace-status');
+  let workspaceRecords;
 
   const entered = value => String(value ?? '').trim() !== '';
   const number = value => entered(value) && Number.isFinite(Number(value)) && Number(value) >= 0;
@@ -51,7 +53,7 @@
     productsBody.replaceChildren();
     let records;
     try {
-      records = JSON.parse(localStorage.getItem(storeKey) ?? '[]');
+      records = workspaceRecords ?? JSON.parse(localStorage.getItem(storeKey) ?? '[]');
       if (!Array.isArray(records)) throw new Error('Unexpected product store');
     } catch {
       totals.forEach(target => { target.textContent = '—'; });
@@ -92,5 +94,18 @@
   window.addEventListener('pageshow', render);
   window.addEventListener('storage', event => {
     if (event.key === storeKey || event.key === null) render();
+  });
+  window.researchWorkspace?.attach(document.getElementById('research-workspace-unlock'), async () => {
+    try {
+      const remote = await window.researchWorkspace.read();
+      workspaceRecords = remote.records.map(({ id, data }) => ({ id, values: data }));
+      const auditTime = remote.audit?.completed_at;
+      const format = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Karachi' });
+      workspaceNote.textContent = auditTime ? 'Last successful nightly audit · ' + format.format(new Date(auditTime)) + ' PKT'
+        : 'Private workspace connected. No nightly audit has run yet.';
+      render();
+    } catch (error) {
+      workspaceNote.textContent = error.message;
+    }
   });
 })();

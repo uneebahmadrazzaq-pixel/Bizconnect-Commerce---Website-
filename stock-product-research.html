@@ -7,10 +7,11 @@
   <title>Stock Product Research | Bizconnect Commerce</title>
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
-  <link rel="stylesheet" href="portal.css?v=research-dashboard">
+  <link rel="stylesheet" href="portal.css?v=research-workspace">
   <link rel="stylesheet" href="research-progress.css">
   <script src="portal.js?v=hunting" defer></script>
-  <script src="research-progress.js" defer></script>
+  <script src="research-workspace.js" defer></script>
+  <script src="research-progress.js?v=nightly-workspace" defer></script>
 </head>
 <body class="portal research-dashboard">
   <svg width="0" height="0" class="research-icon-defs" aria-hidden="true" focusable="false">
@@ -69,8 +70,9 @@
           <section class="research-overview-card" aria-labelledby="overview-heading">
           <div class="research-overview-heading">
             <svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg>
-            <div><h2 id="overview-heading">Research overview</h2><p class="portal-note">Based on products saved in this browser.</p></div>
+            <div><h2 id="overview-heading">Research overview</h2><p class="portal-note" id="research-workspace-status" role="status">Unlock research sync to see private workspace records and the latest nightly audit.</p></div>
           </div>
+          <button class="tool-link" id="research-workspace-unlock" type="button">Unlock research sync</button>
           <dl class="research-stats research-totals">
             <div><dt><svg class="research-icon" aria-hidden="true"><use href="#icon-box"></use></svg> Saved products</dt><dd id="research-total">—</dd></div>
             <div><dt><svg class="research-icon" aria-hidden="true"><use href="#icon-shield"></use></svg> Data complete</dt><dd id="research-complete">—</dd></div>

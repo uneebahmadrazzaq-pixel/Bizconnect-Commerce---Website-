@@ -8,10 +8,11 @@
   <title>Product Hunting | Bizconnect Commerce</title>
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
-  <link rel="stylesheet" href="portal.css?v=research-dashboard">
+  <link rel="stylesheet" href="portal.css?v=research-workspace">
   <link rel="stylesheet" href="product-hunting.css?v=raised-heading">
   <script src="product-hunting-sheets.js?v=two-way" defer></script>
-  <script src="product-hunting.js?v=two-way" defer></script>
+  <script src="research-workspace.js" defer></script>
+  <script src="product-hunting.js?v=nightly-workspace" defer></script>
 </head>
 <body class="portal research-dashboard hunt-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -33,9 +34,10 @@
     <div class="hunt-toolbar">
       <label>Saved products<select id="hunt-products"><option value="">New product</option></select></label>
       <button type="button" id="hunt-new" class="tool-link">New product</button>
+      <button type="button" id="hunt-workspace" class="tool-link">Unlock research sync</button>
       <button class="tool-link" type="button" id="hunt-connect" hidden>Connect Google Sheets</button>
     </div>
-    <p class="portal-note" id="hunt-sheet-status" role="status">Product records are saved in this browser. Google Sheets sync needs authorization.</p>
+    <p class="portal-note" id="hunt-sheet-status" role="status">Unlock research sync to save products to the private workspace for the nightly Google Sheets audit.</p>
     <p class="hunt-context" id="hunt-context" hidden></p>
     <form id="hunt-form" class="hunt-form" hidden>
       <section class="hunt-stage" data-stage="product" aria-label="Product Hunting">

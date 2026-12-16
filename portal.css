@@ -13,6 +13,11 @@
   color-scheme: dark;
 }
 .portal a:focus-visible { outline-color: var(--workspace-lime); }
+.research-unlock-dialog { width: min(420px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--workspace-line); border-radius: 14px; color: var(--workspace-text); background: var(--workspace-panel); }
+.research-unlock-dialog::backdrop { background: #000a; }
+.research-unlock-dialog h2 { margin: 0 0 12px; font-size: 1.35rem; }
+.research-unlock-dialog label { display: grid; gap: 6px; }
+.research-unlock-dialog input { width: 100%; padding: 8px; border: 1px solid var(--workspace-line); border-radius: 6px; color: inherit; background: #121214; }
 .portal-header {
   align-self: start;
   position: sticky;

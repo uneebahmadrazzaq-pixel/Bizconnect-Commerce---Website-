@@ -652,7 +652,7 @@ async function saveRecord(values, note, confirmation, partial = false) {
   const unchanged = existing?.revision && JSON.stringify(existing.values) === JSON.stringify(values);
   const record = unchanged ? existing : {
     ...existing, id, values, revision: crypto.randomUUID(), updated: new Date().toISOString(),
-    syncPending: Boolean(window.productHuntingSheets?.configured)
+    syncPending: Boolean(window.productHuntingSheets?.configured), workspacePending: true
   };
   const updated = [...records.filter(item => item.id !== id), record];
   try {
@@ -673,11 +673,59 @@ async function saveRecord(values, note, confirmation, partial = false) {
   note.textContent = confirmation;
   const analysis = updateAnalysis();
   renderAudit(record, analysis);
+  if (window.researchWorkspace?.connected()) queueWorkspaceRefresh();
   if (window.productHuntingSheets?.connected()) {
     queuedSync([id]);
   } else if (window.productHuntingSheets?.configured) {
     sheetStatus.textContent = 'Connect Google Sheets, then save again to upload this product.';
   }
+}
+
+let workspaceQueue = Promise.resolve();
+function queueWorkspaceRefresh() {
+  workspaceQueue = workspaceQueue.then(async () => {
+    if (!canSave || !window.researchWorkspace.connected()) return;
+    const snapshot = records;
+    const remote = await window.researchWorkspace.read();
+    const server = new Map(remote.records.map(record => [record.id, record]));
+    const conflicts = [];
+    const updated = [];
+    for (const record of snapshot) {
+      const saved = server.get(record.id);
+      server.delete(record.id);
+      const matches = saved && Object.keys(saved.data).every(key => String(record.values[key] ?? '') === saved.data[key]);
+      if (saved && (matches || (!record.workspacePending && record.workspaceRevision))) {
+        updated.push({ ...record, values: saved.data, workspacePending: false, workspaceRevision: saved.revision });
+      } else if (saved && record.workspaceRevision !== saved.revision) {
+        conflicts.push(record.values['product-keyword']);
+        updated.push(record);
+      } else {
+        const result = await window.researchWorkspace.save(record);
+        updated.push({ ...record, workspacePending: false, workspaceRevision: result.revision });
+      }
+    }
+    for (const record of server.values()) {
+      updated.push({ id: record.id, values: record.data, workspaceRevision: record.revision });
+    }
+    if (records !== snapshot) return;
+    const selectedBefore = snapshot.find(record => record.id === selectedId);
+    const selectedAfter = updated.find(record => record.id === selectedId);
+    const changed = JSON.stringify(selectedBefore?.values) !== JSON.stringify(selectedAfter?.values);
+    if (changed && dirty) {
+      sheetStatus.textContent = 'This product changed in the workspace. Keep your draft open and review the saved version in another tab.';
+      return;
+    }
+    records = updated;
+    localStorage.setItem(storageKey, JSON.stringify(records));
+    refreshProducts();
+    if (changed) loadProduct(selectedId, false);
+    sheetStatus.textContent = conflicts.length
+      ? 'Workspace conflict: ' + conflicts.join(', ') + '. Your browser copy has been kept.'
+      : 'Private workspace connected. Saved products are included in the nightly Google Sheets sync.';
+  }).catch(error => {
+    sheetStatus.textContent = error.message;
+  });
+  return workspaceQueue;
 }
 
 let sheetQueue = Promise.resolve();
@@ -765,3 +813,4 @@ if (window.productHuntingSheets?.configured) {
 marketFilter.addEventListener('change', renderProductList);
 refreshProducts();
 loadProduct(route.has('new') ? '' : route.get('product') ?? rememberedProduct(), false);
+window.researchWorkspace?.attach(document.querySelector('#hunt-workspace'), queueWorkspaceRefresh);
