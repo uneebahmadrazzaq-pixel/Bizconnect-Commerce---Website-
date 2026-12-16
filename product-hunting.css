@@ -40,7 +40,7 @@
 .hunt-form summary::marker { color: var(--workspace-lime); }
 .hunt-fields, .hunt-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); gap: 9px 10px; margin-top: 10px; }
 .hunt-fields label:has(input[name="product-keyword"]) { grid-column: span 2; }
-#hunt-details { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+#hunt-details { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .hunt-groups { display: grid; gap: 6px; margin-top: 8px; }
 .hunt-groups details { padding: 10px 12px; border: 1px solid var(--workspace-line); border-radius: 8px; background: var(--workspace-panel); }
 .hunt-groups details[open] > summary { margin-bottom: 10px; }
@@ -95,6 +95,10 @@
 }
 .hunt-list-panel { margin-top: 12px; }
 .hunt-list-panel h2 { margin: 0 0 8px; font-size: 1.25rem; }
+.hunt-list-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.hunt-list-header h2 { margin: 0; }
+.hunt-list-header label { display: flex; align-items: center; gap: 8px; color: var(--workspace-muted); }
+.hunt-list-header select { max-width: 100%; padding: 5px 8px; color: var(--workspace-text); border: 1px solid #44444b; border-radius: 6px; background: #121214; }
 .hunt-linked-report { margin-top: 0; }
 .hunt-linked-group { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--workspace-line); border-radius: 8px; }
 .hunt-linked-group > summary { color: var(--workspace-lime); }
@@ -117,6 +121,8 @@
 }
 .hunt-list button:hover { border-color: var(--workspace-lime); }
 .hunt-list button span { color: var(--workspace-lime); flex: none; }
+.hunt-list button .hunt-market-label { color: var(--workspace-muted); font-size: .8rem; font-weight: 500; }
+.hunt-list button .hunt-list-product { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; color: inherit; }
 .hunt-audit-section { border-top: 1px solid var(--workspace-line); margin-top: 12px; padding-top: 10px; }
 .hunt-audit-section h3 { margin: 0 0 6px; }
 .hunt-audit-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px; }
@@ -130,9 +136,11 @@
 .hunt-roi-track span { position: absolute; height: 100%; background: var(--workspace-lime); }
 .hunt-roi-track span.hunt-roi-loss { background: #ff9d91; }
 .hunt-roi-axis { display: flex; justify-content: space-between; color: var(--workspace-muted); margin-top: 4px; }
+@media (max-width: 640px) {
+  #hunt-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 480px) {
   .hunt-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #hunt-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hunt-fields input, .hunt-fields select, .hunt-toolbar select { font-size: 1rem; }
   .hunt-toolbar label { max-width: none; }
 }

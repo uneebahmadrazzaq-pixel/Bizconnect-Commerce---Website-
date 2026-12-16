@@ -12,8 +12,10 @@ const stages = [
 const route = new URLSearchParams(window.location.search);
 const stage = stages.find(item => item.id === route.get('stage')) ?? stages[0];
 const yesNo = ['', 'Yes', 'No'];
+const marketplaces = ['eBay US', 'eBay UK', 'eBay Germany', 'eBay Australia'];
 const selectionFields = [
   ['keyword', 'Main keyword / product name', 'required'], ['hunter', 'Hunt by'],
+  ['marketplace', 'eBay marketplace', ['', ...marketplaces]],
   ['seasonal', 'Seasonal', yesNo], ['breakable', 'Breakable', yesNo],
   ['variation', 'High variation', yesNo], ['replica', 'Replica', yesNo],
   ['price', 'Price', 'number'], ['trend', 'Sales trend', ['', 'Incline', 'Stable', 'Decline']],
@@ -90,9 +92,9 @@ function addGroups(id, prefix, label, count, fields) {
   }
 }
 
-addFields(document.querySelector('#hunt-details'), 'product-', selectionFields.slice(0, 2));
-addFields(document.querySelector('#hunt-screening'), 'product-', selectionFields.slice(2, 6));
-addFields(document.querySelector('#hunt-demand'), 'product-', selectionFields.slice(6));
+addFields(document.querySelector('#hunt-details'), 'product-', selectionFields.slice(0, 3));
+addFields(document.querySelector('#hunt-screening'), 'product-', selectionFields.slice(3, 7));
+addFields(document.querySelector('#hunt-demand'), 'product-', selectionFields.slice(7));
 addGroups('#hunt-competitors', 'competitor-', 'Competitor', 3, competitorFields);
 addGroups('#hunt-suppliers', 'supplier-', 'Supplier', 5, supplierFields);
 addFields(document.querySelector('#hunt-analysis'), 'analysis-', analysisFields);
@@ -190,6 +192,8 @@ let selectedId = '';
 let dirty = false;
 let canSave = true;
 const savedList = document.querySelector('#hunt-list');
+const marketFilter = document.querySelector('#hunt-market-filter');
+for (const market of [...marketplaces, 'Unassigned']) marketFilter.add(new Option(market, market));
 const audit = document.querySelector('#hunt-audit');
 const auditTitle = document.querySelector('#hunt-audit-title');
 const auditBody = document.querySelector('#hunt-audit-body');
@@ -239,7 +243,7 @@ function renderStage() {
   if (stage.id !== 'product') heading.textContent = stage.title;
   document.title = stage.title + ' | Bizconnect Commerce';
   document.querySelector('#hunt-intro').textContent = stage.intro;
-  stageContext.textContent = record ? 'Product · ' + record.values['product-keyword']
+  stageContext.textContent = record ? 'Product · ' + record.values['product-keyword'] + ' · ' + productMarket(record)
     : blocked ? 'Select a saved product, or use the Research Portal to open Product Hunting.' : '';
   stageContext.hidden = !stageContext.textContent;
   stockForm.hidden = blocked;
@@ -257,27 +261,45 @@ function renderStage() {
   }
 }
 
-function refreshProducts() {
-  products.replaceChildren(new Option('New product', ''));
+function productMarket(record) {
+  return record.values['product-marketplace'] || 'Unassigned';
+}
+
+function renderProductList() {
   savedList.replaceChildren();
-  for (const record of records) {
-    const name = record.values['product-keyword'];
-    products.add(new Option(name, record.id));
+  const filtered = records.filter(record => !marketFilter.value || productMarket(record) === marketFilter.value);
+  for (const record of filtered) {
     const row = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = name;
+    const product = document.createElement('span');
+    product.className = 'hunt-list-product';
+    product.textContent = record.values['product-keyword'];
+    const market = document.createElement('small');
+    market.className = 'hunt-market-label';
+    market.textContent = productMarket(record);
+    product.append(market);
     const action = document.createElement('span');
     action.textContent = 'View audit →';
-    button.append(action);
+    button.append(product, action);
     button.addEventListener('click', () => {
       if (loadProduct(record.id)) auditTitle.focus();
     });
     row.append(button);
     savedList.append(row);
   }
-  document.querySelector('#hunt-list-empty').hidden = records.length > 0;
+  const empty = document.querySelector('#hunt-list-empty');
+  empty.textContent = records.length ? 'No saved products match this marketplace.' : 'Save a product to see it here.';
+  empty.hidden = filtered.length > 0;
+}
+
+function refreshProducts() {
+  products.replaceChildren(new Option('New product', ''));
+  for (const record of records) {
+    products.add(new Option(record.values['product-keyword'] + ' · ' + productMarket(record), record.id));
+  }
   products.value = selectedId;
+  renderProductList();
 }
 
 function addAuditFields(target, title, values, prefix, fields) {
@@ -493,6 +515,7 @@ if (window.productHuntingSheets?.configured) {
     }
   });
 }
+marketFilter.addEventListener('change', renderProductList);
 refreshProducts();
 if (stage.id === 'analysis') document.querySelector('#product-list').before(audit);
 loadProduct(route.has('new') ? '' : route.get('product') ?? rememberedProduct(), false);

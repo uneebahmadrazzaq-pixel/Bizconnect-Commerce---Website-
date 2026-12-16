@@ -9,9 +9,9 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=lime">
   <link rel="stylesheet" href="portal.css?v=research-dashboard">
-  <link rel="stylesheet" href="product-hunting.css?v=stage-bar">
+  <link rel="stylesheet" href="product-hunting.css?v=marketplaces">
   <script src="product-hunting-sheets.js" defer></script>
-  <script src="product-hunting.js?v=stage-bar" defer></script>
+  <script src="product-hunting.js?v=marketplaces" defer></script>
 </head>
 <body class="portal research-dashboard hunt-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -79,7 +79,10 @@
       </div>
     </form>
     <section class="hunt-list-panel" id="product-list" aria-labelledby="hunt-list-title">
-      <h2 id="hunt-list-title">Saved products</h2>
+      <div class="hunt-list-header">
+        <h2 id="hunt-list-title">Saved products</h2>
+        <label>Marketplace <select id="hunt-market-filter"><option value="">All marketplaces</option></select></label>
+      </div>
       <p class="portal-note" id="hunt-list-empty">Save a product to see it here.</p>
       <ul class="hunt-list" id="hunt-list"></ul>
     </section>
