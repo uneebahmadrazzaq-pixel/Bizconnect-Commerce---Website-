@@ -42,6 +42,33 @@ html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 THICCCBOI, sans-serif; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; }
+select {
+  color-scheme: dark;
+  color: #faf9f6;
+  background-color: #121214;
+  border: 1px solid #44444b;
+  border-radius: 6px;
+}
+select option { color: #faf9f6; background-color: #18181b; }
+select option:checked { color: var(--accent); background-color: #252c18; }
+@supports (appearance: base-select) and selector(::picker(select)) {
+  select:not([multiple]),
+  select:not([multiple])::picker(select) { appearance: base-select; }
+  select:not([multiple]):open { border-color: var(--accent); }
+  select:not([multiple])::picker-icon { color: #c3c3c9; }
+  select:not([multiple]):open::picker-icon { color: var(--accent); }
+  select:not([multiple])::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid #44444b;
+    border-radius: 8px;
+    background-color: #18181b;
+    box-shadow: 0 8px 22px #0009;
+  }
+  select:not([multiple]) option { padding: 7px 8px; border-radius: 5px; }
+  select:not([multiple]) option:hover, select:not([multiple]) option:focus-visible { background-color: #26262b; }
+  select:not([multiple]) option:checked { color: var(--accent); background-color: #252c18; }
+}
 button { cursor: pointer; }
 img { display: block; max-width: 100%; }
 :focus-visible { outline: 3px solid #c7ea54; outline-offset: 4px; }
