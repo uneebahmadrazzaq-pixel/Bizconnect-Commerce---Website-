@@ -245,6 +245,11 @@ function renderStage() {
   stockForm.hidden = blocked;
   saveButton.disabled = !canSave;
   saveButton.textContent = stage.save;
+  for (const link of document.querySelectorAll('.hunt-page-link')) {
+    link.href = stageHref(link.dataset.page, selectedId);
+    if (link.dataset.page === stage.id) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
   document.querySelector('#hunt-new').textContent = 'New product';
   for (const section of stockForm.querySelectorAll('[data-stage]')) {
     section.hidden = section.dataset.stage !== stage.id;

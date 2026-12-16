@@ -9,20 +9,26 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=lime">
   <link rel="stylesheet" href="portal.css?v=research-dashboard">
-  <link rel="stylesheet" href="product-hunting.css?v=final-report">
+  <link rel="stylesheet" href="product-hunting.css?v=stage-bar">
   <script src="product-hunting-sheets.js" defer></script>
-  <script src="product-hunting.js?v=final-report" defer></script>
+  <script src="product-hunting.js?v=stage-bar" defer></script>
 </head>
 <body class="portal research-dashboard hunt-page">
   <a class="skip-link" href="#main">Skip to content</a>
   <main class="container portal-main hunt-main" id="main">
     <header class="hunt-header">
-      <div class="brand"><img class="brand-mark" src="assets/bizconnect-mark.png" width="40" height="40" alt=""><span>Bizconnect <b>Commerce</b></span></div>
+      <div class="brand"><img class="brand-mark" src="assets/bizconnect-mark.png" width="48" height="48" alt=""><span>Bizconnect <b>Commerce</b></span></div>
       <a class="hunt-back" href="stock-product-research.html"><span aria-hidden="true">←</span> Back to research</a>
     </header>
     <div class="hunt-heading">
       <h1 id="hunt-title">Product <span>Hunting</span></h1>
       <p class="research-intro" id="hunt-intro">Capture the product, screen for risk, and record evidence of demand.</p>
+      <nav class="hunt-page-nav" aria-label="Product research pages">
+        <a class="hunt-page-link" data-page="product" href="product-hunting.html" aria-current="page">Product Hunting</a>
+        <a class="hunt-page-link" data-page="competitors" href="product-hunting.html?stage=competitors">Competitor Analysis</a>
+        <a class="hunt-page-link" data-page="sourcing" href="product-hunting.html?stage=sourcing">Sourcing</a>
+        <a class="hunt-page-link" data-page="analysis" href="product-hunting.html?stage=analysis">Final Analysis</a>
+      </nav>
     </div>
     <div class="hunt-toolbar">
       <label>Saved products<select id="hunt-products"><option value="">New product</option></select></label>
