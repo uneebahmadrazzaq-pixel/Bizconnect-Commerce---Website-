@@ -71,7 +71,7 @@ export async function searchEbay(body: Record<string, unknown>) {
         const legacyVariation = /^v1\|(\d{1,20})\|[1-9]\d*$/.exec(item.itemId)?.[1];
 
         return {
-          id: item.itemId, title: item.title, url: item.itemWebUrl, price: item.price,
+          id: item.itemId, title: item.title, url: item.itemWebUrl, price: item.price, imageUrl: item.image?.imageUrl,
           deliveryFrom: option?.minEstimatedDeliveryDate ?? null, deliveryTo: option?.maxEstimatedDeliveryDate ?? null,
           group: groupId ?? legacyVariation ?? null
         };

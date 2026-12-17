@@ -76,26 +76,97 @@
   }
 
   function appendZikMetrics(container, record) {
-    const periods = [30, 14, 7].map(days => ({
-      days,
-      fields: [
-        ['Sell-through rate', record['zikRate' + days], '%'],
-        ['Items sold', record['zikSold' + days], ''],
-        ['Revenue', record['zikRevenue' + days], '']
-      ]
-    })).filter(({ fields }) => fields.some(([, value]) => value != null && value !== ''));
-    if (!periods.length) return;
+    const periods = [30, 14, 7];
+    const filled = value => value != null && String(value).trim() !== '';
+    if (!periods.some(days => ['zikRate', 'zikSold', 'zikRevenue'].some(key => filled(record[key + days])))) return;
     const section = document.createElement('section');
     section.className = 'store-zik store-profile-zik';
     const heading = document.createElement('h2');
     heading.textContent = 'ZIK Analytics';
-    section.append(heading);
-    for (const { days, fields } of periods) {
-      const title = document.createElement('h3');
-      title.textContent = days + '-day data';
-      section.append(title, detailList(fields.map(([label, value, suffix]) =>
-        [label, value == null || value === '' ? '' : value + suffix])));
+    const wrapper = document.createElement('div');
+    wrapper.className = 'store-table-scroll';
+    const table = document.createElement('table');
+    table.className = 'store-table store-zik-table';
+    table.setAttribute('aria-label', 'ZIK Analytics by reporting period');
+    const headers = table.createTHead().insertRow();
+    for (const label of ['Period', 'Sell-through rate', 'Items sold', 'Revenue']) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = label;
+      headers.append(th);
     }
+    const body = table.createTBody();
+    const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+    const counts = new Map();
+    for (const days of periods) {
+      const row = body.insertRow();
+      const th = document.createElement('th');
+      th.scope = 'row';
+      th.textContent = 'Last ' + days + ' days';
+      row.append(th);
+      const [rate, sold, revenue] = ['zikRate', 'zikSold', 'zikRevenue'].map(key => record[key + days]);
+      for (const [value, suffix] of [[rate, '%'], [sold, ''], [revenue, '']]) {
+        row.insertCell().textContent = filled(value) && Number.isFinite(Number(value)) ? number.format(Number(value)) + suffix : '—';
+      }
+      if (filled(sold) && Number.isInteger(Number(sold)) && Number(sold) >= 0) counts.set(days, Number(sold));
+    }
+    wrapper.append(table);
+    section.append(heading, wrapper);
+    const comparisons = [
+      { recent: 7, total: 14, older: 'Previous 7 days' },
+      { recent: 14, total: 30, older: 'Previous 16 days' }
+    ];
+    const chart = document.createElement('div');
+    chart.className = 'store-trend';
+    const title = document.createElement('h3');
+    title.textContent = 'Sales pace · items sold per day';
+    chart.append(title);
+    const notes = [];
+    const valid = comparisons.flatMap(({ recent, total, older }) => {
+      if (!counts.has(recent) || !counts.has(total)) return [];
+      const current = counts.get(recent);
+      const whole = counts.get(total);
+      if (current > whole) {
+        notes.push('The ' + recent + '-day total exceeds the ' + total + '-day total. Check those ZIK figures before comparing them.');
+        return [];
+      }
+      return [{ recent, older, current, previous: whole - current, previousDays: total - recent }];
+    });
+    const max = Math.max(1, ...valid.flatMap(period => [period.current / period.recent, period.previous / period.previousDays]));
+    for (const period of valid) {
+      const { recent, older, current, previous, previousDays } = period;
+      const direction = Math.sign(current * previousDays - previous * recent);
+      const comparison = document.createElement('div');
+      comparison.className = 'store-trend-comparison';
+      const label = document.createElement('h4');
+      label.textContent = 'Last ' + recent + ' days · ' + (direction > 0 ? 'Increasing' : direction < 0 ? 'Decreasing' : 'Steady');
+      comparison.append(label);
+      for (const [name, pace] of [['Last ' + recent + ' days', current / recent], [older, previous / previousDays]]) {
+        const row = document.createElement('div');
+        row.className = 'store-trend-row';
+        const caption = document.createElement('span');
+        caption.textContent = name;
+        const track = document.createElement('span');
+        track.className = 'store-trend-track';
+        track.setAttribute('aria-hidden', 'true');
+        const bar = document.createElement('span');
+        bar.style.width = (pace / max * 100) + '%';
+        track.append(bar);
+        const value = document.createElement('strong');
+        value.textContent = number.format(pace);
+        row.append(caption, track, value);
+        comparison.append(row);
+      }
+      chart.append(comparison);
+    }
+    if (!valid.length && !notes.length) notes.push('Enter items sold for two matching reporting periods to see a comparison.');
+    for (const message of notes) {
+      const note = document.createElement('p');
+      note.className = 'portal-note';
+      note.textContent = message;
+      chart.append(note);
+    }
+    section.append(chart);
     container.append(section);
   }
 
@@ -212,7 +283,25 @@
       }
       function addListing(item) {
         const row = rows.insertRow();
-        row.insertCell().append(ebayLink(item.url, item.title || 'eBay listing'));
+        const listing = row.insertCell();
+        const entry = document.createElement('div');
+        entry.className = 'store-listing-title';
+        try {
+          const url = new URL(item.imageUrl);
+          if (url.protocol === 'https:' && (url.hostname === 'ebayimg.com' || url.hostname.endsWith('.ebayimg.com'))) {
+            const image = document.createElement('img');
+            image.src = url.href;
+            image.alt = '';
+            image.width = 48;
+            image.height = 48;
+            image.loading = 'lazy';
+            image.decoding = 'async';
+            image.addEventListener('error', () => image.remove(), { once: true });
+            entry.append(image);
+          }
+        } catch {}
+        entry.append(ebayLink(item.url, item.title || 'eBay listing'));
+        listing.append(entry);
         const days = deliveryDays(item);
         const estimate = row.insertCell();
         estimate.textContent = delivery(item);
