@@ -8,15 +8,15 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css?v=zik-store-form">
-  <script src="ebay-store.js?v=zik-store-form" defer></script>
+  <link rel="stylesheet" href="ebay-store.css?v=zik-seven-day">
+  <script src="ebay-store.js?v=zik-seven-day" defer></script>
 </head>
-<body class="portal portal-welcome store-page">
+<body class="portal portal-welcome store-page store-entry-page">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="portal-header">
     <div class="container">
       <a class="brand" href="stock-product-research.html"><img class="brand-mark" src="assets/bizconnect-mark.png" width="48" height="48" alt=""><span>Bizconnect <b>Commerce</b></span></a>
-      <a href="stock-product-research.html">&#8592; Back to research</a>
+      <a class="tool-link store-back-link" href="stock-product-research.html"><span aria-hidden="true">&#8592;</span> Back to research</a>
     </div>
   </header>
   <main class="container portal-main" id="main">
@@ -63,24 +63,19 @@
             <label>Revenue<input name="zikRevenue14" type="number" min="0" step="0.01"></label>
           </div>
         </fieldset>
+        <fieldset class="store-entry-section">
+          <legend>7-day data</legend>
+          <div class="store-fields">
+            <label>Sell-through rate (%)<input name="zikRate7" type="number" min="0" step="0.01" required></label>
+            <label>Items sold<input name="zikSold7" type="number" min="0" step="1" required></label>
+            <label>Revenue<input name="zikRevenue7" type="number" min="0" step="0.01" required></label>
+          </div>
+        </fieldset>
           </div>
         </section>
-        <details class="store-optional">
-          <summary>Additional store details</summary>
-          <div class="store-fields">
-            <label>eBay Store Name<input name="name" maxlength="160"></label>
-            <label>eBay Seller Username<input name="username" maxlength="64" autocomplete="off"></label>
-            <label>Shipping Days<input name="shipping" type="number" min="0" max="365"></label>
-            <label>Reviews / eBay Feedback Score<input name="reviews" type="number" max="999999999"></label>
-            <label>Total Active Listings<input name="listings" type="number" min="0" max="999999999"></label>
-            <label>Sales in Last 30 Days<input name="sales30" type="number" min="0" max="999999999"></label>
-            <label>Sales in Last 90 Days<input name="sales90" type="number" min="0" max="999999999"></label>
-          </div>
-        </details>
       </div>
       <p class="portal-note" id="store-lookup-status" role="status">Save store imports available eBay feedback and active listing totals.</p>
-      <div class="store-actions">
-        <a class="tool-link" href="ebay-product-search.html">Search eBay listings</a>
+      <div class="store-actions store-save-actions">
         <button class="tool-link tool-link-primary" type="submit">Save store</button>
         <a class="tool-link" id="store-market-link" href="ebay-store-data.html" hidden>View saved stores</a>
       </div>

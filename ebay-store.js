@@ -54,7 +54,7 @@
   }
 
   function appendZikMetrics(container, record) {
-    const periods = [30, 14].map(days => ({
+    const periods = [30, 14, 7].map(days => ({
       days,
       fields: [
         ['Sell-through rate', record['zikRate' + days], '%'],
@@ -354,14 +354,12 @@
     });
     form.addEventListener('input', () => {
       form.elements.link.setCustomValidity('');
-      form.elements.name.setCustomValidity('');
     });
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (saving) return;
       status.textContent = '';
       const values = Object.fromEntries(new FormData(form));
-      values.name = values.name.trim();
       const url = storeURL(values.link);
       if (!url) {
         form.elements.link.setCustomValidity('Enter a link on an eBay domain.');
@@ -369,11 +367,13 @@
         return;
       }
       if (!Object.hasOwn(countries, values.country)) return;
-      const seller = values.username.trim() || sellerFromLink(url);
-      values.name ||= seller || url.hostname;
+      const originalURL = storeURL(savedProfile.link);
+      const sameStore = originalURL?.hostname === url.hostname && originalURL.pathname === url.pathname;
+      const seller = (sameStore && savedProfile.username) || sellerFromLink(url);
+      values.name = (sameStore && savedProfile.name) || seller || url.hostname;
       let importNote;
       if (!seller || !/^[A-Za-z0-9_.-]{1,64}$/.test(seller)) {
-        importNote = 'Enter the exact eBay seller username to import store metrics.';
+        importNote = 'Use an eBay store or seller profile link to import store metrics.';
       } else {
         saving = true;
         submit.disabled = true;
@@ -390,7 +390,7 @@
             ? 'eBay did not return a feedback score. Verify the username and marketplace.'
             : 'Imported eBay feedback score and active listings.';
         } catch (error) {
-          importNote = 'eBay import did not complete. ' + error.message;
+          importNote = 'eBay import did not complete. Try the seller’s eBay profile link if the store link uses a different name.';
         } finally {
           saving = false;
           submit.disabled = false;
@@ -412,11 +412,7 @@
         marketLink.textContent = 'View saved store';
         marketLink.hidden = false;
         if (!id) form.reset();
-        else {
-          form.elements.username.value = values.username;
-          form.elements.reviews.value = values.reviews;
-          form.elements.listings.value = values.listings;
-        }
+        else savedProfile = record;
       } catch {
         status.textContent = 'This browser could not save the store.';
       }

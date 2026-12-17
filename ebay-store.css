@@ -65,3 +65,12 @@
 .store-profile-zik h3 { margin: 12px 0 4px; font-size: 1rem; color: var(--workspace-lime); }
 @media (max-width: 760px) { .store-zik-periods { grid-template-columns: 1fr; } }
 @media (max-width: 460px) { .store-required-fields, .store-zik-periods .store-fields { grid-template-columns: 1fr; } }
+.store-entry-page .portal-main { width: calc(100% - clamp(24px, 5vw, 72px)); max-width: none; padding-top: 12px; }
+.store-entry-page .portal-main h1 { margin-bottom: 8px; }
+.store-entry-page .portal-main > p { margin-top: 0; }
+.store-entry-page .store-back-link { display: inline-flex; align-items: center; gap: 8px; }
+.store-entry-page .store-zik-periods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.store-save-actions button { width: 100%; min-height: 48px; }
+@media (max-width: 1050px) {
+  .store-entry-page .store-zik-periods { grid-template-columns: 1fr; }
+}
