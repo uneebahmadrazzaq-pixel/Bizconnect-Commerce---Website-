@@ -65,7 +65,7 @@
 .store-profile-zik h3 { margin: 12px 0 4px; font-size: 1rem; color: var(--workspace-lime); }
 @media (max-width: 760px) { .store-zik-periods { grid-template-columns: 1fr; } }
 @media (max-width: 460px) { .store-required-fields, .store-zik-periods .store-fields { grid-template-columns: 1fr; } }
-.store-entry-page .portal-main { width: calc(100% - clamp(24px, 5vw, 72px)); max-width: none; padding-top: 0; }
+.store-entry-page .portal-main { width: calc(100% - clamp(24px, 5vw, 72px)); max-width: none; padding-top: clamp(24px, 3.5vw, 56px); }
 .store-entry-page .portal-header .container {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
