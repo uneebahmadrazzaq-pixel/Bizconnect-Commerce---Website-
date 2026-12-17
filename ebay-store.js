@@ -10,7 +10,11 @@
       signal: AbortSignal.timeout(15000)
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'eBay store lookup is unavailable.');
+    if (!response.ok) {
+      const error = new Error(data.error || 'eBay store lookup is unavailable.');
+      error.status = response.status;
+      throw error;
+    }
     return data;
   }
   const form = document.querySelector('#store-form');
@@ -99,7 +103,7 @@
     const title = document.querySelector('#store-profile-title');
     const status = document.querySelector('#store-profile-status');
     const rows = document.querySelector('#store-listing-rows');
-    const more = document.querySelector('#store-more');
+    const username = document.querySelector('#store-profile-username');
     let record;
     try {
       const id = new URLSearchParams(location.search).get('id');
@@ -113,7 +117,7 @@
       const seller = record.username || sellerFromLink(storeURL(record.link));
       const marketplace = marketplaces[record.country];
       let offset = 0;
-      let scanOffset = 0;
+      const variationJobs = new Map();
       const seen = new Set();
       let estimated = 0;
       let deliverySum = 0;
@@ -121,13 +125,14 @@
       const summary = document.querySelector('#store-delivery-average');
       const resume = document.querySelector('#store-delivery-resume');
       title.textContent = record.name || seller;
+      username.textContent = seller ? 'Seller · ' + seller : '';
       const edit = document.createElement('a');
       edit.className = 'tool-link';
       edit.href = 'ebay-store.html?id=' + encodeURIComponent(record.id);
       edit.textContent = 'Edit store';
       const renderProfile = (data = {}) => {
+        username.textContent = data.username || seller ? 'Seller · ' + (data.username || seller) : '';
         profile.replaceChildren(detailList([
-          ['Seller username', data.username ?? seller],
           ['Feedback score', data.feedbackScore ?? record.reviews],
           ['Positive feedback', percentage(data.feedbackPercentage ?? record.feedbackPercentage)],
           ['Seller type', sellerType(data.sellerType ?? record.sellerType)],
@@ -171,88 +176,87 @@
           variations.textContent = '—';
           return;
         }
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'tool-link';
-        button.textContent = 'Load variations';
-        variations.append(button);
-        button.addEventListener('click', async () => {
-          button.disabled = true;
-          try {
-            const data = await lookupEbayStore({ action: 'ebay-store-variations', group: item.group, marketplace });
-            variations.textContent = data.count ?? 'Unavailable';
-            if (data.min != null) price.textContent = money({ currency: data.currency, value: data.min }) +
-              (data.max !== data.min ? ' to ' + money({ currency: data.currency, value: data.max }) : '');
-          } catch {
-            button.textContent = 'Retry variations';
-            button.disabled = false;
-          }
-        });
+        variations.textContent = 'Checking…';
+        if (!variationJobs.has(item.group)) variationJobs.set(item.group, []);
+        variationJobs.get(item.group).push({ variations, price });
       }
-      async function loadListings() {
-        if (!seller || !marketplace) {
-          status.textContent = 'Edit the store to enter the exact eBay seller username and country.';
-          return;
-        }
-        more.disabled = true;
-        status.textContent = 'Loading active eBay listings…';
+
+      async function requestListings(filters, onWait) {
         try {
-          const data = await lookupEbayStore({ seller, marketplace, offset });
-          renderProfile(data);
-          data.items.forEach(addListing);
-          offset += 25;
-          more.hidden = data.items.length < 25 || offset >= Math.min(data.listings, 10000);
-          more.textContent = 'Load more listings';
-          status.textContent = rows.children.length
-            ? 'Showing ' + rows.children.length + ' of ' + data.listings + ' active listings' + (data.listings > 10000 ? ' (eBay returns up to 10,000 results).' : '.')
-            : 'eBay returned no active listings for this seller.';
+          return await lookupEbayStore(filters);
         } catch (error) {
-          status.textContent = error.message;
-          more.textContent = 'Retry listings';
-          more.hidden = false;
-        } finally {
-          more.disabled = false;
+          if (error.status !== 429) throw error;
+          onWait();
+          await new Promise(resolve => setTimeout(resolve, 60000));
+          return lookupEbayStore(filters);
         }
       }
+
+      async function fillVariations() {
+        for (const [group, cells] of variationJobs) {
+          try {
+            const data = await requestListings({ action: 'ebay-store-variations', group, marketplace }, () => {
+              cells.forEach(({ variations }) => { variations.textContent = 'Waiting for eBay…'; });
+            });
+            for (const { variations, price } of cells) {
+              variations.textContent = data.count ?? 'Unavailable';
+              if (data.min != null) price.textContent = money({ currency: data.currency, value: data.min }) +
+                (data.max !== data.min ? ' to ' + money({ currency: data.currency, value: data.max }) : '');
+            }
+          } catch {
+            cells.forEach(({ variations }) => { variations.textContent = 'Unavailable'; });
+          }
+        }
+      }
+
       function renderDelivery(note = '') {
         const average = estimated ? (deliverySum / estimated).toFixed(1) + ' days' : 'No usable estimates yet';
         summary.textContent = average + ' · ' + estimated + ' of ' + seen.size +
           ' checked listings had estimates. Uses the latest estimated delivery date. ' + note;
       }
 
-      async function scanDelivery() {
+      async function loadAllListings() {
         if (!seller || !marketplace) {
-          summary.textContent = 'Enter the exact eBay username and marketplace to calculate delivery.';
+          status.textContent = 'Edit the store to enter the exact eBay seller username and country.';
+          summary.textContent = 'No delivery estimates available.';
           return;
         }
         resume.hidden = true;
         try {
-          while (scanOffset < 10000) {
-            const data = await lookupEbayStore({ seller, marketplace, offset: scanOffset, scan: true });
+          while (offset < 10000) {
+            const data = await requestListings({ seller, marketplace, offset, scan: true }, () => {
+              status.textContent = 'eBay’s lookup limit was reached. Loading will resume automatically.';
+              renderDelivery('Waiting to continue…');
+            });
+            renderProfile(data);
             for (const item of data.items) {
-              const key = item.id || scanOffset + ':' + seen.size;
-              if (seen.has(key)) continue;
-              seen.add(key);
+              const key = item.id || item.url;
+              if (key && seen.has(key)) continue;
+              seen.add(key || Symbol());
+              addListing(item);
               const days = deliveryDays(item);
               if (days == null) continue;
               estimated++;
               deliverySum += days;
             }
-            scanOffset += 200;
-            const finished = data.items.length < 200 || scanOffset >= Math.min(data.listings, 10000);
+            offset += 200;
+            const finished = data.items.length < 200 || offset >= Math.min(data.listings, 10000);
             renderDelivery(finished ? (data.listings > 10000 ? 'Reached eBay’s 10,000-result limit.' : '') : 'Still checking…');
-            if (finished) return;
+            status.textContent = 'Showing ' + rows.children.length + ' of ' + data.listings + ' active listings.';
+            if (finished) break;
           }
-        } catch {
-          renderDelivery('Delivery check paused.');
+          await fillVariations();
+        } catch (error) {
+          status.textContent = error.message;
+          renderDelivery('Listing and delivery checks paused.');
           resume.hidden = false;
         }
       }
+
       renderProfile();
-      more.addEventListener('click', loadListings);
-      resume.addEventListener('click', scanDelivery);
-      loadListings();
-      scanDelivery();
+      resume.textContent = 'Retry listing and delivery check';
+      resume.addEventListener('click', loadAllListings);
+      loadAllListings();
     }
   }
 

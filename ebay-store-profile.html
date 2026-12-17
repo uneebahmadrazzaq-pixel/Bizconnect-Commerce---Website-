@@ -8,8 +8,8 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css?v=delivery-averages">
-  <script src="ebay-store.js?v=delivery-averages" defer></script>
+  <link rel="stylesheet" href="ebay-store.css?v=automatic-listings">
+  <script src="ebay-store.js?v=automatic-listings" defer></script>
 </head>
 <body class="portal portal-welcome store-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -21,6 +21,7 @@
   </header>
   <main class="container portal-main store-country-main" id="main">
     <h1 id="store-profile-title">eBay Store</h1>
+    <p class="store-seller-name" id="store-profile-username"></p>
     <section class="store-delivery-summary" aria-label="Average estimated delivery">
       <h2>Average estimated delivery</h2>
       <p id="store-delivery-average" role="status">Checking delivery estimates…</p>
@@ -36,7 +37,6 @@
           <tbody id="store-listing-rows"></tbody>
         </table>
       </div>
-      <button class="tool-link" type="button" id="store-more" hidden>Load more listings</button>
     </section>
   </main>
 </body>

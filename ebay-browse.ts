@@ -67,13 +67,12 @@ export async function searchEbay(body: Record<string, unknown>) {
         const option = options[0];
         const group = item.primaryItemGroup?.itemGroupHref ?? item.itemGroupHref;
         const groupId = typeof group === 'string' ? new URL(group, api).searchParams.get('item_group_id') : null;
-        const legacyId = /^v1\|(\d{1,20})\|/.exec(item.itemId)?.[1];
-        if (body.scan === true) return { id: item.itemId, deliveryFrom: option?.minEstimatedDeliveryDate, deliveryTo: option?.maxEstimatedDeliveryDate };
+        const legacyVariation = /^v1\|(\d{1,20})\|[1-9]\d*$/.exec(item.itemId)?.[1];
 
         return {
-          title: item.title, url: item.itemWebUrl, price: item.price,
+          id: item.itemId, title: item.title, url: item.itemWebUrl, price: item.price,
           deliveryFrom: option?.minEstimatedDeliveryDate ?? null, deliveryTo: option?.maxEstimatedDeliveryDate ?? null,
-          group: groupId ?? legacyId ?? null
+          group: groupId ?? legacyVariation ?? null
         };
       })
     } };
