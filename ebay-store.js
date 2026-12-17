@@ -153,16 +153,11 @@
     const unlock = document.querySelector('#store-lookup-unlock');
     const submit = form.querySelector('button[type="submit"]');
     const fields = form.querySelector('.store-fields');
-    let resumeSave = false;
     let saving = false;
 
     workspace.attach(unlock, () => {
-      if (resumeSave) {
-        resumeSave = false;
-        form.requestSubmit();
-      }
+      lookupStatus.textContent = 'eBay import is ready. Click Save store to import available metrics.';
     });
-    document.querySelector('.research-unlock-dialog').addEventListener('close', () => { resumeSave = false; });
 
     form.addEventListener('input', () => {
       form.elements.link.setCustomValidity('');
@@ -188,38 +183,31 @@
       if (!Object.hasOwn(countries, values.country)) return;
       const profile = /^\/usr\/([A-Za-z0-9_.-]+)\/?$/i.exec(url.pathname);
       const seller = values.username.trim() || profile?.[1];
+      let importNote = 'Unlock research sync to import the eBay feedback score and active listings.';
       if (!seller || !/^[A-Za-z0-9_.-]{1,64}$/.test(seller)) {
-        lookupStatus.textContent = 'Enter the exact eBay seller username before saving.';
-        form.elements.username.focus();
-        return;
+        importNote = 'Enter the exact eBay seller username to import store metrics.';
+      } else if (workspace.connected()) {
+        saving = true;
+        submit.disabled = true;
+        fields.inert = true;
+        lookupStatus.textContent = 'Importing store metrics from eBay…';
+        try {
+          const metrics = await workspace.lookupEbayStore({ seller, marketplace: marketplaces[values.country] });
+          if (metrics.feedbackScore != null) values.reviews = String(metrics.feedbackScore);
+          if (metrics.listings != null) values.listings = String(metrics.listings);
+          importNote = metrics.feedbackScore == null
+            ? 'eBay did not return a feedback score. Verify the username and marketplace.'
+            : 'Imported eBay feedback score and active listings.';
+        } catch (error) {
+          importNote = 'eBay import did not complete. ' + error.message;
+        } finally {
+          saving = false;
+          submit.disabled = false;
+          fields.inert = false;
+        }
       }
-      if (!workspace.connected()) {
-        resumeSave = true;
-        unlock.click();
-        return;
-      }
-
-      saving = true;
-      submit.disabled = true;
-      fields.inert = true;
-      lookupStatus.textContent = 'Importing store metrics from eBay…';
-      try {
-        const metrics = await workspace.lookupEbayStore({ seller, marketplace: marketplaces[values.country] });
-        if (metrics.feedbackScore != null) values.reviews = String(metrics.feedbackScore);
-        if (metrics.listings != null) values.listings = String(metrics.listings);
-        values.username = seller;
-        lookupStatus.textContent = metrics.feedbackScore == null
-          ? 'eBay did not return a feedback score. Verify the username and marketplace.'
-          : 'Imported eBay feedback score and active listings.';
-      } catch (error) {
-        lookupStatus.textContent = error.message;
-        status.textContent = 'Store changes are still in the form. Click Save store to retry.';
-        return;
-      } finally {
-        saving = false;
-        submit.disabled = false;
-        fields.inert = false;
-      }
+      values.username = seller || '';
+      lookupStatus.textContent = importNote;
       try {
         const records = readStores();
         if (id && !records.some(record => record?.id === id)) throw new Error('Store missing');
