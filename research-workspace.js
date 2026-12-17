@@ -62,6 +62,7 @@
     attach,
     connected,
     read: () => request('read'),
+    searchEbay: filters => request('ebay-search', filters),
     sync: () => request('sync'),
     save: record => request('save', {
       id: record.id, revision: record.workspaceRevision, data: record.values
