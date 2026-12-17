@@ -118,6 +118,10 @@
       const marketplace = marketplaces[record.country];
       let offset = 0;
       const variationJobs = new Map();
+      const pendingVariations = [];
+      let activeVariationRequests = 0;
+      let lookupCooldown;
+      const variationConcurrency = 4;
       const seen = new Set();
       let estimated = 0;
       let deliverySum = 0;
@@ -177,35 +181,64 @@
           return;
         }
         variations.textContent = 'Checking…';
-        if (!variationJobs.has(item.group)) variationJobs.set(item.group, []);
-        variationJobs.get(item.group).push({ variations, price });
+        let job = variationJobs.get(item.group);
+        if (!job) {
+          job = { group: item.group, cells: [], done: false };
+          variationJobs.set(item.group, job);
+          pendingVariations.push(job);
+        }
+        const cell = { variations, price };
+        if (job.done) renderVariation(cell, job.data);
+        else job.cells.push(cell);
+      }
+
+      function waitForLookupLimit() {
+        if (!lookupCooldown) {
+          lookupCooldown = new Promise(resolve => setTimeout(resolve, 60000)).finally(() => {
+            lookupCooldown = null;
+          });
+        }
+        return lookupCooldown;
       }
 
       async function requestListings(filters, onWait) {
+        if (lookupCooldown) {
+          onWait();
+          await lookupCooldown;
+        }
         try {
           return await lookupEbayStore(filters);
         } catch (error) {
           if (error.status !== 429) throw error;
           onWait();
-          await new Promise(resolve => setTimeout(resolve, 60000));
+          await waitForLookupLimit();
           return lookupEbayStore(filters);
         }
       }
 
-      async function fillVariations() {
-        for (const [group, cells] of variationJobs) {
-          try {
-            const data = await requestListings({ action: 'ebay-store-variations', group, marketplace }, () => {
-              cells.forEach(({ variations }) => { variations.textContent = 'Waiting for eBay…'; });
-            });
-            for (const { variations, price } of cells) {
-              variations.textContent = data.count ?? 'Unavailable';
-              if (data.min != null) price.textContent = money({ currency: data.currency, value: data.min }) +
-                (data.max !== data.min ? ' to ' + money({ currency: data.currency, value: data.max }) : '');
-            }
-          } catch {
-            cells.forEach(({ variations }) => { variations.textContent = 'Unavailable'; });
-          }
+      function renderVariation({ variations, price }, data) {
+        variations.textContent = data?.count ?? 'Unavailable';
+        if (data?.min != null) price.textContent = money({ currency: data.currency, value: data.min }) +
+          (data.max !== data.min ? ' to ' + money({ currency: data.currency, value: data.max }) : '');
+      }
+
+      function fillVariations() {
+        while (activeVariationRequests < variationConcurrency && pendingVariations.length) {
+          const job = pendingVariations.shift();
+          activeVariationRequests++;
+          requestListings({ action: 'ebay-store-variations', group: job.group, marketplace }, () => {
+            job.cells.forEach(({ variations }) => { variations.textContent = 'Waiting for eBay…'; });
+          }).then(data => {
+            job.data = data;
+          }).catch(() => {
+            job.data = null;
+          }).finally(() => {
+            job.done = true;
+            job.cells.forEach(cell => renderVariation(cell, job.data));
+            job.cells.length = 0;
+            activeVariationRequests--;
+            fillVariations();
+          });
         }
       }
 
@@ -243,9 +276,9 @@
             const finished = data.items.length < 200 || offset >= Math.min(data.listings, 10000);
             renderDelivery(finished ? (data.listings > 10000 ? 'Reached eBay’s 10,000-result limit.' : '') : 'Still checking…');
             status.textContent = 'Showing ' + rows.children.length + ' of ' + data.listings + ' active listings.';
+            fillVariations();
             if (finished) break;
           }
-          await fillVariations();
         } catch (error) {
           status.textContent = error.message;
           renderDelivery('Listing and delivery checks paused.');
