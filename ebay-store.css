@@ -72,7 +72,7 @@
   align-items: center;
   padding-block: 8px;
 }
-.store-entry-page .portal-header h1 { grid-column: 2; margin: 0; text-align: center; font-size: clamp(2.5rem, 5.6vw, 5rem); }
+.store-entry-page .portal-header h1 { grid-column: 2; margin: 0; transform: translateY(8px); text-align: center; font-size: clamp(2.5rem, 5.6vw, 5rem); }
 .store-entry-page .portal-header h1 span { display: inline; }
 .store-entry-page .store-back-link { grid-column: 3; grid-row: 1; justify-self: end; }
 .store-required-fields { align-items: start; }
