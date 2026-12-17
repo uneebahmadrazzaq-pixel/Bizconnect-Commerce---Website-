@@ -1,4 +1,4 @@
-import { ebayVariations, searchEbay } from './ebay-browse.ts';
+import { ebayVariations, resolveEbayListing, searchEbay } from './ebay-browse.ts';
 import fields from './research-sync-fields.json' with { type: 'json' };
 
 const endpoint = 'https://script.google.com/macros/s/AKfycbwhsXsyQnmdvvT8LbAUt_qrH2lHvWD9fPk3ouORNJnoK66UooRI7skudedackyPLTt9uw/exec';
@@ -165,12 +165,14 @@ Deno.serve(async request => {
   if (request.method !== 'POST') return respond({ error: 'Method not allowed.' }, 405);
   try {
     const body = await request.json();
-    if (body.action === 'ebay-store-lookup' || body.action === 'ebay-store-variations') {
+    if (['ebay-store-lookup', 'ebay-store-variations', 'ebay-resolve-seller'].includes(body.action)) {
       if (request.headers.get('origin') !== origin) return respond({ error: 'Use the Bizconnect Commerce store page.' }, 403);
-      const { seller, marketplace, offset, group } = body;
+      const { seller, marketplace, offset, group, item } = body;
+      const resolve = body.action === 'ebay-resolve-seller';
       const scan = body.scan === true;
       const variations = body.action === 'ebay-store-variations';
-      if ((variations ? typeof group !== 'string' || !/^\d{1,20}$/.test(group) :
+      if ((resolve ? typeof item !== 'string' || !/^\d{9,20}$/.test(item) :
+          variations ? typeof group !== 'string' || !/^\d{1,20}$/.test(group) :
           typeof seller !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(seller)) ||
           !['EBAY_GB', 'EBAY_US', 'EBAY_DE', 'EBAY_AU'].includes(marketplace) ||
           (offset !== undefined && (!Number.isInteger(offset) || offset < 0 || offset >= 10000 || offset % (scan ? 200 : 25) !== 0))) {
@@ -180,7 +182,8 @@ Deno.serve(async request => {
       if (!await rest('/rpc/acquire_ebay_store_lookup', 'POST', {})) {
         return respond({ error: 'Store lookup is temporarily busy. Please try again later.' }, 429);
       }
-      const { data, status } = variations ? await ebayVariations(group, marketplace) :
+      const { data, status } = resolve ? await resolveEbayListing(item, marketplace) :
+        variations ? await ebayVariations(group, marketplace) :
         await searchEbay({ action: body.action, seller, marketplace, offset, scan });
       return respond(data, status);
     }

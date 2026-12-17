@@ -43,8 +43,9 @@ export async function searchEbay(body: Record<string, unknown>) {
   if (!response.ok) {
     if (storeLookup && response.status === 400) {
       const payload = await response.json().catch(() => ({}));
-      const invalidSeller = Array.isArray(payload.errors) && payload.errors.some((error: { errorId?: number }) => error.errorId === 12003);
-      return { status: 422, data: { error: invalidSeller
+      const codes: number[] = Array.isArray(payload.errors) ? payload.errors.map((error: { errorId?: number }) => error.errorId).filter(Number.isInteger) : [];
+      const invalidSeller = codes.includes(12003);
+      return { status: 422, data: { codes, error: invalidSeller
         ? 'eBay did not recognize this seller username. Enter the account’s exact eBay username, which may differ from the store name.'
         : 'eBay could not look up this store. Check the seller username and marketplace.' } };
     }
@@ -112,4 +113,22 @@ export async function ebayVariations(group: string, marketplace: string) {
   const amounts = prices.every((price: any) => price.currency === currency) ? prices.map((price: any) => Number(price.value)) : [];
   return { status: 200, data: { count: items.length, currency,
     min: amounts.length ? Math.min(...amounts) : null, max: amounts.length ? Math.max(...amounts) : null } };
+}
+
+export async function resolveEbayListing(legacyId: string, marketplace: string) {
+  const params = new URLSearchParams({ legacy_item_id: legacyId });
+  const response = await fetch(api + '/buy/browse/v1/item/get_item_by_legacy_id?' + params, {
+    headers: { Authorization: 'Bearer ' + await applicationToken(), 'X-EBAY-C-MARKETPLACE-ID': marketplace },
+    signal: AbortSignal.timeout(7000)
+  });
+  if (response.status === 400 || response.status === 404) {
+    return { status: 422, data: { error: 'eBay could not resolve this listing. Use an active listing from the seller in the selected country.' } };
+  }
+  if (!response.ok) return { status: 502, data: { error: 'eBay could not verify the seller from this listing.' } };
+  const { seller } = await response.json();
+  if (!seller?.username) return { status: 422, data: { error: 'eBay did not return a seller username for this listing.' } };
+  return { status: 200, data: {
+    username: seller.username, feedbackScore: seller.feedbackScore ?? null,
+    feedbackPercentage: seller.feedbackPercentage ?? null, sellerType: seller.sellerAccountType ?? null
+  } };
 }
