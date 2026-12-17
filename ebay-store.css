@@ -48,3 +48,20 @@
 .store-delivery-summary p { margin-block: 8px; }
 .store-fast-delivery { background: #202914; color: #e3f3b3; }
 .store-seller-name { color: var(--workspace-lime); font-weight: 800; margin: -8px 0 18px; }
+.store-entry-fields { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.store-entry-section { margin: 0; min-width: 0; padding: 12px 16px 16px; border: 1px solid #37373d; border-radius: 12px; background: #18181a; }
+.store-entry-section legend { padding-inline: 6px; font-weight: 800; color: var(--workspace-lime); }
+.store-required-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.store-link-field { grid-column: 1 / -1; }
+.store-zik h2 { margin: 0; font-size: 1.25rem; }
+.store-zik > p { margin: 4px 0 12px; }
+.store-zik-periods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.store-zik-periods .store-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.store-zik-periods label { font-size: .875rem; }
+.store-optional { border-top: 1px solid #37373d; padding-top: 12px; }
+.store-optional summary { cursor: pointer; font-weight: 700; }
+.store-optional .store-fields { margin-top: 12px; }
+.store-profile-zik { margin-top: 18px; }
+.store-profile-zik h3 { margin: 12px 0 4px; font-size: 1rem; color: var(--workspace-lime); }
+@media (max-width: 760px) { .store-zik-periods { grid-template-columns: 1fr; } }
+@media (max-width: 460px) { .store-required-fields, .store-zik-periods .store-fields { grid-template-columns: 1fr; } }

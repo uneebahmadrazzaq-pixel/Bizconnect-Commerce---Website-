@@ -53,6 +53,30 @@
     return fields;
   }
 
+  function appendZikMetrics(container, record) {
+    const periods = [30, 14].map(days => ({
+      days,
+      fields: [
+        ['Sell-through rate', record['zikRate' + days], '%'],
+        ['Items sold', record['zikSold' + days], ''],
+        ['Revenue', record['zikRevenue' + days], '']
+      ]
+    })).filter(({ fields }) => fields.some(([, value]) => value != null && value !== ''));
+    if (!periods.length) return;
+    const section = document.createElement('section');
+    section.className = 'store-zik store-profile-zik';
+    const heading = document.createElement('h2');
+    heading.textContent = 'ZIK Analytics';
+    section.append(heading);
+    for (const { days, fields } of periods) {
+      const title = document.createElement('h3');
+      title.textContent = days + '-day data';
+      section.append(title, detailList(fields.map(([label, value, suffix]) =>
+        [label, value == null || value === '' ? '' : value + suffix])));
+    }
+    container.append(section);
+  }
+
   function ebayLink(value, label) {
     const url = storeURL(value);
     if (!url) return label;
@@ -147,6 +171,7 @@
           ['Label', record.label], ['Shipping days', record.shipping],
           ['Sales in last 30 days', record.sales30], ['Sales in last 90 days', record.sales90]
         ]), edit);
+        appendZikMetrics(profile, record);
       };
       function percentage(value) { return value == null || value === '' ? '' : value + '%'; }
       function sellerType(value) {
@@ -306,8 +331,8 @@
         const record = readStores().find(item => item?.id === id);
         if (!record) throw new Error('This store was not found in this browser.');
         savedProfile = record;
-        for (const key of ['name', 'username', 'link', 'shipping', 'reviews', 'listings', 'sales30', 'sales90', 'joined', 'country', 'label']) {
-          form.elements[key].value = record[key] ?? '';
+        for (const field of form.elements) {
+          if (field.name) field.value = record[field.name] ?? '';
         }
       } catch (error) {
         status.textContent = error.message;
