@@ -442,7 +442,6 @@
         if (index < 0) records.push(record);
         else records[index] = record;
         localStorage.setItem(storageKey, JSON.stringify(records));
-        status.textContent = 'Store saved in this browser.';
         marketLink.href = 'ebay-store-profile.html?id=' + encodeURIComponent(record.id);
         marketLink.textContent = 'View saved store';
         marketLink.hidden = false;

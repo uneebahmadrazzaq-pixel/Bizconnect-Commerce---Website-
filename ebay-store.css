@@ -84,7 +84,7 @@
 }
 .store-entry-page .store-back-link { display: inline-flex; align-items: center; gap: 8px; }
 .store-entry-page .store-zik-periods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.store-save-actions button { width: 100%; min-height: 48px; }
+.store-save-actions > .tool-link { width: 100%; min-height: 48px; justify-content: center; }
 @media (max-width: 1050px) {
   .store-entry-page .store-zik-periods { grid-template-columns: 1fr; }
 }
