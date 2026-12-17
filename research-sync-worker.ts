@@ -168,18 +168,20 @@ Deno.serve(async request => {
     if (body.action === 'ebay-store-lookup' || body.action === 'ebay-store-variations') {
       if (request.headers.get('origin') !== origin) return respond({ error: 'Use the Bizconnect Commerce store page.' }, 403);
       const { seller, marketplace, offset, group } = body;
+      const scan = body.scan === true;
       const variations = body.action === 'ebay-store-variations';
       if ((variations ? typeof group !== 'string' || !/^\d{1,20}$/.test(group) :
           typeof seller !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(seller)) ||
           !['EBAY_GB', 'EBAY_US', 'EBAY_DE', 'EBAY_AU'].includes(marketplace) ||
-          (offset !== undefined && (!Number.isInteger(offset) || offset < 0 || offset >= 10000 || offset % 25 !== 0))) {
+          (offset !== undefined && (!Number.isInteger(offset) || offset < 0 || offset >= 10000 || offset % (scan ? 200 : 25) !== 0))) {
         return respond({ error: 'Enter a valid eBay seller username and marketplace.' }, 400);
       }
+      if (scan && offset === undefined) return respond({ error: 'Set the delivery scan offset.' }, 400);
       if (!await rest('/rpc/acquire_ebay_store_lookup', 'POST', {})) {
         return respond({ error: 'Store lookup is temporarily busy. Please try again later.' }, 429);
       }
       const { data, status } = variations ? await ebayVariations(group, marketplace) :
-        await searchEbay({ action: body.action, seller, marketplace, offset });
+        await searchEbay({ action: body.action, seller, marketplace, offset, scan });
       return respond(data, status);
     }
     const key = await rest('/rpc/read_research_connection', 'POST', {});

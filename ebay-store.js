@@ -108,10 +108,18 @@
     if (!record) {
       status.textContent = 'This store is unavailable in this browser.';
       document.querySelector('.store-listings').hidden = true;
+      document.querySelector('.store-delivery-summary').hidden = true;
     } else {
       const seller = record.username || sellerFromLink(storeURL(record.link));
       const marketplace = marketplaces[record.country];
       let offset = 0;
+      let scanOffset = 0;
+      const seen = new Set();
+      let estimated = 0;
+      let deliverySum = 0;
+      const today = new Date().toISOString().slice(0, 10);
+      const summary = document.querySelector('#store-delivery-average');
+      const resume = document.querySelector('#store-delivery-resume');
       title.textContent = record.name || seller;
       const edit = document.createElement('a');
       edit.className = 'tool-link';
@@ -136,6 +144,12 @@
         return ({ BUSINESS: 'Business', INDIVIDUAL: 'Private' })[value] || '';
       }
       function money(price) { return price?.value == null ? '—' : [price.currency, price.value].filter(Boolean).join(' '); }
+      function deliveryDays(item) {
+        const latest = (item.deliveryTo || item.deliveryFrom)?.slice(0, 10);
+        if (!latest) return null;
+        const days = (Date.parse(latest) - Date.parse(today)) / 86400000;
+        return Number.isInteger(days) && days >= 0 ? days : null;
+      }
       function delivery(item) {
         const dates = [...new Set([item.deliveryFrom, item.deliveryTo].filter(Boolean).map(value => value.slice(0, 10)))];
         return dates.length ? dates.join(' to ') : '—';
@@ -143,8 +157,13 @@
       function addListing(item) {
         const row = rows.insertRow();
         row.insertCell().append(ebayLink(item.url, item.title || 'eBay listing'));
-        row.insertCell().textContent = item.postage ? money(item.postage) : item.postageType || '—';
-        row.insertCell().textContent = delivery(item);
+        const days = deliveryDays(item);
+        const estimate = row.insertCell();
+        estimate.textContent = delivery(item);
+        if (days != null && days < 5) {
+          row.classList.add('store-fast-delivery');
+          estimate.append(' · Under 5 days');
+        }
         const price = row.insertCell();
         price.textContent = money(item.price);
         const variations = row.insertCell();
@@ -161,7 +180,7 @@
           button.disabled = true;
           try {
             const data = await lookupEbayStore({ action: 'ebay-store-variations', group: item.group, marketplace });
-            variations.textContent = data.count || '—';
+            variations.textContent = data.count ?? 'Unavailable';
             if (data.min != null) price.textContent = money({ currency: data.currency, value: data.min }) +
               (data.max !== data.min ? ' to ' + money({ currency: data.currency, value: data.max }) : '');
           } catch {
@@ -195,9 +214,45 @@
           more.disabled = false;
         }
       }
+      function renderDelivery(note = '') {
+        const average = estimated ? (deliverySum / estimated).toFixed(1) + ' days' : 'No usable estimates yet';
+        summary.textContent = average + ' · ' + estimated + ' of ' + seen.size +
+          ' checked listings had estimates. Uses the latest estimated delivery date. ' + note;
+      }
+
+      async function scanDelivery() {
+        if (!seller || !marketplace) {
+          summary.textContent = 'Enter the exact eBay username and marketplace to calculate delivery.';
+          return;
+        }
+        resume.hidden = true;
+        try {
+          while (scanOffset < 10000) {
+            const data = await lookupEbayStore({ seller, marketplace, offset: scanOffset, scan: true });
+            for (const item of data.items) {
+              const key = item.id || scanOffset + ':' + seen.size;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              const days = deliveryDays(item);
+              if (days == null) continue;
+              estimated++;
+              deliverySum += days;
+            }
+            scanOffset += 200;
+            const finished = data.items.length < 200 || scanOffset >= Math.min(data.listings, 10000);
+            renderDelivery(finished ? (data.listings > 10000 ? 'Reached eBay’s 10,000-result limit.' : '') : 'Still checking…');
+            if (finished) return;
+          }
+        } catch {
+          renderDelivery('Delivery check paused.');
+          resume.hidden = false;
+        }
+      }
       renderProfile();
       more.addEventListener('click', loadListings);
+      resume.addEventListener('click', scanDelivery);
       loadListings();
+      scanDelivery();
     }
   }
 

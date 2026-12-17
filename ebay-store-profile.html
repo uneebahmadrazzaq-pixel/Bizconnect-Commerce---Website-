@@ -8,8 +8,8 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css?v=seller-profile">
-  <script src="ebay-store.js?v=seller-profile" defer></script>
+  <link rel="stylesheet" href="ebay-store.css?v=delivery-averages">
+  <script src="ebay-store.js?v=delivery-averages" defer></script>
 </head>
 <body class="portal portal-welcome store-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -21,13 +21,18 @@
   </header>
   <main class="container portal-main store-country-main" id="main">
     <h1 id="store-profile-title">eBay Store</h1>
+    <section class="store-delivery-summary" aria-label="Average estimated delivery">
+      <h2>Average estimated delivery</h2>
+      <p id="store-delivery-average" role="status">Checking delivery estimates…</p>
+      <button class="tool-link" type="button" id="store-delivery-resume" hidden>Continue delivery check</button>
+    </section>
     <p id="store-profile-status" class="portal-note" role="status"></p>
     <section class="store-record" id="store-profile" aria-label="Seller profile"></section>
     <section class="store-listings" aria-labelledby="store-listings-heading">
       <h2 id="store-listings-heading">Active listings</h2>
       <div class="store-table-scroll" role="region" aria-label="eBay listings" tabindex="0">
         <table class="store-table">
-          <thead><tr><th scope="col">Listing title and eBay link</th><th scope="col">Postage</th><th scope="col">Estimated delivery</th><th scope="col">Price</th><th scope="col">Variations</th></tr></thead>
+          <thead><tr><th scope="col">Listing title and eBay link</th><th scope="col">Estimated delivery</th><th scope="col">Price</th><th scope="col">Variations</th></tr></thead>
           <tbody id="store-listing-rows"></tbody>
         </table>
       </div>
