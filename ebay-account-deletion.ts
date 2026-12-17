@@ -1,5 +1,6 @@
-import { createHash, verify } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
+import elliptic from 'npm:elliptic@6.6.1';
 
 const endpoint = 'https://crcqdkpaofrvkbfmdsls.supabase.co/functions/v1/ebay-account-deletion';
 const api = 'https://api.ebay.com';
@@ -38,9 +39,28 @@ async function publicKey(id: string) {
   const { key } = await response.json();
   if (typeof key !== 'string') throw new Error('Invalid eBay public key');
   if (publicKeys.size >= 32) publicKeys.clear();
-  const pem = key.includes('BEGIN PUBLIC KEY') ? key : '-----BEGIN PUBLIC KEY-----\n' + key + '\n-----END PUBLIC KEY-----';
-  publicKeys.set(id, { key: pem, expiry: Date.now() + 3600000 });
-  return pem;
+  const encoded = key.replace(/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\\n|\s/g, '');
+  publicKeys.set(id, { key: encoded, expiry: Date.now() + 3600000 });
+  return encoded;
+}
+
+const curves = [
+  { name: 'p224', prefix: '304e301006072a8648ce3d020106052b81040021033a00', bytes: 57 },
+  { name: 'p256', prefix: '3059301306072a8648ce3d020106082a8648ce3d030107034200', bytes: 65 },
+  { name: 'secp256k1', prefix: '3056301006072a8648ce3d020106052b8104000a034200', bytes: 65 }
+];
+
+function verifySignature(encoded: string, body: Uint8Array, digest: string, signature: string) {
+  const spki = Buffer.from(encoded, 'base64');
+  const hex = spki.toString('hex');
+  const curve = curves.find(({ prefix, bytes }) => hex.startsWith(prefix) && spki.length === prefix.length / 2 + bytes);
+  if (!curve) throw new Error('Unsupported eBay signing public key format: ' + hex.slice(0, 54) + ' length ' + spki.length);
+  return new elliptic.ec(curve.name).verify(
+    createHash(digest.toLowerCase()).update(body).digest(),
+    Buffer.from(signature, 'base64'),
+    hex.slice(curve.prefix.length),
+    'hex'
+  );
 }
 
 Deno.serve(async request => {
@@ -81,11 +101,14 @@ Deno.serve(async request => {
     return new Response(null, { status: 400 });
   }
 
+  let phase = "public key";
   try {
     const key = await publicKey(signature.kid);
-    if (!key || !verify(signature.digest, body, key, Buffer.from(signature.signature, 'base64'))) {
+    phase = "signature";
+    if (!key || !verifySignature(key, body, signature.digest, signature.signature)) {
       return new Response(null, { status: 412 });
     }
+    phase = 'payload';
     const event = JSON.parse(body.toString('utf8'));
     if (event.metadata?.topic !== 'MARKETPLACE_ACCOUNT_DELETION') return new Response(null, { status: 400 });
 
@@ -94,7 +117,7 @@ Deno.serve(async request => {
     return new Response(null, { status: 204 });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    console.warn(/^eBay (token|public key) service HTTP [0-9]{3}$/.test(message) ? message : 'eBay webhook verification unavailable');
+    console.warn(/^eBay (token|public key) service HTTP [0-9]{3}$|^Unsupported eBay signing public key format: [a-f0-9]* length [0-9]+$/.test(message) ? message : 'eBay webhook verification unavailable at ' + phase + ' (' + (error instanceof Error ? error.name : 'unknown') + ')');
     return new Response(null, { status: 503 });
   }
 });
