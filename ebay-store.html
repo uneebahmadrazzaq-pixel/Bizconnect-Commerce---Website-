@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
   <link rel="stylesheet" href="ebay-store.css?v=centered-store-heading">
-  <script src="ebay-store.js?v=zik-seven-day" defer></script>
+  <script src="ebay-store.js?v=joined-month" defer></script>
 </head>
 <body class="portal portal-welcome store-page store-entry-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -27,7 +27,7 @@
           <legend>Required store data</legend>
           <div class="store-fields store-required-fields">
             <label class="store-link-field">eBay Store Link<input name="link" type="url" maxlength="2048" placeholder="https://www.ebay.co.uk/str/your-store" required></label>
-            <label>eBay Joined Date<input name="joined" type="date" required></label>
+            <label>eBay Joined Date<input name="joined" type="month" required><output id="store-joined-preview"></output></label>
             <label>Store Country<select name="country" required>
               <option value="">Select country</option>
               <option value="uk">UK</option>

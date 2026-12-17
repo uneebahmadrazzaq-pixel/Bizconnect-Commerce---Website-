@@ -39,6 +39,17 @@
     return /^\/(?:usr|str)\/([A-Za-z0-9_.-]+)\/?$/i.exec(url?.pathname ?? '')?.[1] || '';
   }
 
+  function joinedMonth(value) {
+    const input = /^(\d{4}-(?:0[1-9]|1[0-2]))(?:-\d{2})?$/.exec(value ?? '');
+    return input?.[1] ?? '';
+  }
+
+  function displayJoined(value) {
+    const month = joinedMonth(value);
+    return month ? new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+      .format(new Date(month + '-01T00:00:00Z')) : '';
+  }
+
   function detailList(entries) {
     const fields = document.createElement('dl');
     for (const [label, value] of entries) {
@@ -95,7 +106,7 @@
     const heading = document.createElement('h2');
     heading.textContent = record.username || record.name;
     card.append(heading, detailList([
-      ['Feedback score', record.reviews], ['Joined', record.joined], ['Active listings', record.listings]
+      ['Feedback score', record.reviews], ['Joined', displayJoined(record.joined)], ['Active listings', record.listings]
     ]));
     return card;
   }
@@ -164,7 +175,7 @@
           ['Feedback score', data.feedbackScore ?? record.reviews],
           ['Positive feedback', percentage(data.feedbackPercentage ?? record.feedbackPercentage)],
           ['Seller type', sellerType(data.sellerType ?? record.sellerType)],
-          ['Joined date', record.joined],
+          ['Joined date', displayJoined(record.joined)],
           ['Active listings', data.listings ?? record.listings],
           ['Country', countries[record.country]],
           ['Store link', ebayLink(record.link, 'Open eBay store')],
@@ -332,7 +343,7 @@
         if (!record) throw new Error('This store was not found in this browser.');
         savedProfile = record;
         for (const field of form.elements) {
-          if (field.name) field.value = record[field.name] ?? '';
+          if (field.name) field.value = field.name === 'joined' ? joinedMonth(record.joined) : (record[field.name] ?? '');
         }
       } catch (error) {
         status.textContent = error.message;
@@ -344,6 +355,10 @@
     const submit = form.querySelector('button[type="submit"]');
     const fields = form.querySelector('.store-fields');
     let saving = false;
+    const joinedPreview = document.querySelector('#store-joined-preview');
+    const showJoined = () => { joinedPreview.textContent = displayJoined(form.elements.joined.value); };
+    form.elements.joined.addEventListener('input', showJoined);
+    showJoined();
 
     form.elements.link.addEventListener('change', () => {
       const url = storeURL(form.elements.link.value);
@@ -360,6 +375,7 @@
       if (saving) return;
       status.textContent = '';
       const values = Object.fromEntries(new FormData(form));
+      if (values.joined === joinedMonth(savedProfile.joined)) values.joined = savedProfile.joined;
       const url = storeURL(values.link);
       if (!url) {
         form.elements.link.setCustomValidity('Enter a link on an eBay domain.');
@@ -411,7 +427,10 @@
         marketLink.href = 'ebay-store-profile.html?id=' + encodeURIComponent(record.id);
         marketLink.textContent = 'View saved store';
         marketLink.hidden = false;
-        if (!id) form.reset();
+        if (!id) {
+          form.reset();
+          showJoined();
+        }
         else savedProfile = record;
       } catch {
         status.textContent = 'This browser could not save the store.';
