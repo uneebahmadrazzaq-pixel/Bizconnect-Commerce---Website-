@@ -29,10 +29,12 @@ export async function searchEbay(body: Record<string, unknown>) {
       (seller && !/^[A-Za-z0-9_.-]{1,64}$/.test(seller))) {
     return { status: 400, data: { error: 'Enter a product keyword, valid marketplace, and optional eBay seller username.' } };
   }
+  const pageSize = typeof body.offset === 'number' ? 25 : 1;
   const filters = storeLookup ? [] : ['buyingOptions:{FIXED_PRICE}'];
   if (seller) filters.push('sellers:{' + seller + '}');
-  const params = new URLSearchParams({ limit: storeLookup ? '1' : '25', filter: filters.join(',') });
+  const params = new URLSearchParams({ limit: storeLookup ? String(pageSize) : '25', filter: filters.join(',') });
   if (keyword) params.set('q', keyword);
+  if (storeLookup && typeof body.offset === 'number') params.set('offset', String(body.offset));
   if (storeLookup && !keyword) params.set('category_ids', '0');
   const response = await fetch(api + '/buy/browse/v1/item_summary/search?' + params, {
     headers: { Authorization: 'Bearer ' + await applicationToken(), 'X-EBAY-C-MARKETPLACE-ID': marketplace },
@@ -53,7 +55,23 @@ export async function searchEbay(body: Record<string, unknown>) {
   const result = await response.json();
   if (storeLookup) {
     const sellerInfo = result.itemSummaries?.[0]?.seller;
-    return { status: 200, data: { listings: result.total ?? null, feedbackScore: sellerInfo?.feedbackScore ?? null } };
+    return { status: 200, data: {
+      listings: result.total ?? null,
+      feedbackScore: sellerInfo?.feedbackScore ?? null,
+      feedbackPercentage: sellerInfo?.feedbackPercentage ?? null,
+      sellerType: sellerInfo?.sellerAccountType ?? null,
+      username: sellerInfo?.username ?? null,
+      items: pageSize === 1 ? [] : (result.itemSummaries ?? []).map((item: Record<string, any>) => {
+        const option = item.shippingOptions?.[0];
+        const group = item.primaryItemGroup?.itemGroupHref;
+        return {
+          title: item.title, url: item.itemWebUrl, price: item.price,
+          postage: option?.shippingCost ?? null, postageType: option?.shippingCostType ?? null,
+          deliveryFrom: option?.minEstimatedDeliveryDate ?? null, deliveryTo: option?.maxEstimatedDeliveryDate ?? null,
+          group: typeof group === 'string' ? new URL(group, api).searchParams.get('item_group_id') : null
+        };
+      })
+    } };
   }
   return { status: 200, data: {
     total: Number(result.total) || 0,
@@ -62,4 +80,21 @@ export async function searchEbay(body: Record<string, unknown>) {
       seller: item.seller?.username, feedback: item.seller?.feedbackPercentage
     }))
   } };
+}
+
+export async function ebayVariations(group: string, marketplace: string) {
+  const params = new URLSearchParams({ item_group_id: group });
+  const response = await fetch(api + '/buy/browse/v1/item/get_items_by_item_group?' + params, {
+    headers: { Authorization: 'Bearer ' + await applicationToken(), 'X-EBAY-C-MARKETPLACE-ID': marketplace },
+    signal: AbortSignal.timeout(7000)
+  });
+  if (!response.ok) return { status: 502, data: { error: 'eBay did not return variation details for this listing.' } };
+  const result = await response.json();
+  const items = Array.isArray(result.items) ? result.items : [];
+  const prices = items.map((item: Record<string, any>) => item.price).filter((price: any) =>
+    price?.currency && price.value != null && Number.isFinite(Number(price.value)));
+  const currency = prices[0]?.currency;
+  const amounts = prices.every((price: any) => price.currency === currency) ? prices.map((price: any) => Number(price.value)) : [];
+  return { status: 200, data: { count: items.length, currency,
+    min: amounts.length ? Math.min(...amounts) : null, max: amounts.length ? Math.max(...amounts) : null } };
 }

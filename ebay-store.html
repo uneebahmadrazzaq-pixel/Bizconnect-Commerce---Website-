@@ -8,8 +8,8 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css">
-  <script src="ebay-store.js?v=public-store-metrics" defer></script>
+  <link rel="stylesheet" href="ebay-store.css?v=seller-profile">
+  <script src="ebay-store.js?v=seller-profile" defer></script>
 </head>
 <body class="portal portal-welcome store-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -24,9 +24,9 @@
     <p>Store records are saved in this browser. <a href="ebay-store-data.html">View Store Data</a></p>
     <form class="store-form" id="store-form">
       <div class="store-fields">
-        <label>eBay Store Name<input name="name" maxlength="160" required></label>
-        <label>eBay Seller Username<input name="username" maxlength="64" autocomplete="off"></label>
         <label>eBay Store Link<input name="link" type="url" maxlength="2048" required></label>
+        <label>eBay Store Name<input name="name" maxlength="160"></label>
+        <label>eBay Seller Username<input name="username" maxlength="64" autocomplete="off"></label>
         <label>Shipping Days<input name="shipping" type="number" min="0" max="365"></label>
         <label>Reviews / eBay Feedback Score<input name="reviews" type="number" max="999999999"></label>
         <label>Total Active Listings<input name="listings" type="number" min="0" max="999999999"></label>

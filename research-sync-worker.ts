@@ -1,4 +1,4 @@
-import { searchEbay } from './ebay-browse.ts';
+import { ebayVariations, searchEbay } from './ebay-browse.ts';
 import fields from './research-sync-fields.json' with { type: 'json' };
 
 const endpoint = 'https://script.google.com/macros/s/AKfycbwhsXsyQnmdvvT8LbAUt_qrH2lHvWD9fPk3ouORNJnoK66UooRI7skudedackyPLTt9uw/exec';
@@ -165,17 +165,21 @@ Deno.serve(async request => {
   if (request.method !== 'POST') return respond({ error: 'Method not allowed.' }, 405);
   try {
     const body = await request.json();
-    if (body.action === 'ebay-store-lookup') {
+    if (body.action === 'ebay-store-lookup' || body.action === 'ebay-store-variations') {
       if (request.headers.get('origin') !== origin) return respond({ error: 'Use the Bizconnect Commerce store page.' }, 403);
-      const { seller, marketplace } = body;
-      if (typeof seller !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(seller) ||
-          !['EBAY_GB', 'EBAY_US', 'EBAY_DE', 'EBAY_AU'].includes(marketplace)) {
+      const { seller, marketplace, offset, group } = body;
+      const variations = body.action === 'ebay-store-variations';
+      if ((variations ? typeof group !== 'string' || !/^\d{1,20}$/.test(group) :
+          typeof seller !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(seller)) ||
+          !['EBAY_GB', 'EBAY_US', 'EBAY_DE', 'EBAY_AU'].includes(marketplace) ||
+          (offset !== undefined && (!Number.isInteger(offset) || offset < 0 || offset >= 10000 || offset % 25 !== 0))) {
         return respond({ error: 'Enter a valid eBay seller username and marketplace.' }, 400);
       }
       if (!await rest('/rpc/acquire_ebay_store_lookup', 'POST', {})) {
         return respond({ error: 'Store lookup is temporarily busy. Please try again later.' }, 429);
       }
-      const { data, status } = await searchEbay({ action: body.action, seller, marketplace });
+      const { data, status } = variations ? await ebayVariations(group, marketplace) :
+        await searchEbay({ action: body.action, seller, marketplace, offset });
       return respond(data, status);
     }
     const key = await rest('/rpc/read_research_connection', 'POST', {});

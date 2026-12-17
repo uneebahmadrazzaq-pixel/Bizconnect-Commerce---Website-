@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>eBay Store Profile | Bizconnect Commerce</title>
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="styles.css?v=dropdown-theme">
+  <link rel="stylesheet" href="portal.css?v=research-workspace">
+  <link rel="stylesheet" href="ebay-store.css?v=seller-profile">
+  <script src="ebay-store.js?v=seller-profile" defer></script>
+</head>
+<body class="portal portal-welcome store-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="portal-header">
+    <div class="container">
+      <a class="brand" href="stock-product-research.html"><img class="brand-mark" src="assets/bizconnect-mark.png" width="48" height="48" alt=""><span>Bizconnect <b>Commerce</b></span></a>
+      <a href="ebay-store-data.html">&#8592; All countries</a>
+    </div>
+  </header>
+  <main class="container portal-main store-country-main" id="main">
+    <h1 id="store-profile-title">eBay Store</h1>
+    <p id="store-profile-status" class="portal-note" role="status"></p>
+    <section class="store-record" id="store-profile" aria-label="Seller profile"></section>
+    <section class="store-listings" aria-labelledby="store-listings-heading">
+      <h2 id="store-listings-heading">Active listings</h2>
+      <div class="store-table-scroll" role="region" aria-label="eBay listings" tabindex="0">
+        <table class="store-table">
+          <thead><tr><th scope="col">Listing title and eBay link</th><th scope="col">Postage</th><th scope="col">Estimated delivery</th><th scope="col">Price</th><th scope="col">Variations</th></tr></thead>
+          <tbody id="store-listing-rows"></tbody>
+        </table>
+      </div>
+      <button class="tool-link" type="button" id="store-more" hidden>Load more listings</button>
+    </section>
+  </main>
+</body>
+</html>

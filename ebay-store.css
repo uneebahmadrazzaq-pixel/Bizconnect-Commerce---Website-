@@ -30,3 +30,16 @@
 .store-market-heading img { vertical-align: middle; }
 
 .store-empty { grid-column: 1 / -1; margin: 0; }
+.store-summary-card { display: block; color: inherit; text-decoration: none; }
+.store-summary-card:hover { border-color: var(--workspace-lime); }
+.store-summary-card h2 { margin: 0; font-size: 1rem; }
+.store-summary-card dl { grid-template-columns: 1fr; font-size: .84rem; }
+.store-record dt { color: var(--workspace-muted); }
+.store-listings { margin-block: 24px; text-align: left; }
+.store-table-scroll { overflow: auto; border: 1px solid #303034; border-radius: 14px; }
+.store-table { width: 100%; min-width: 660px; border-collapse: collapse; text-align: left; }
+.store-table th, .store-table td { padding: 12px; }
+.store-table thead { background: #202024; }
+.store-table tbody tr { border-top: 1px solid #303034; }
+.store-table tbody a { color: var(--workspace-lime); text-decoration: underline; }
+.store-listings > button { margin-top: 12px; }

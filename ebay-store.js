@@ -2,11 +2,11 @@
   const storageKey = 'bizconnect-ebay-stores-v1';
   const countries = { uk: 'UK', usa: 'USA', germany: 'Germany', australia: 'Australia' };
   const marketplaces = { uk: 'EBAY_GB', usa: 'EBAY_US', germany: 'EBAY_DE', australia: 'EBAY_AU' };
-  async function lookupEbayStore(seller, marketplace) {
+  async function lookupEbayStore(filters) {
     const response = await fetch('https://crcqdkpaofrvkbfmdsls.supabase.co/functions/v1/research-nightly-sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'ebay-store-lookup', seller, marketplace }),
+      body: JSON.stringify({ action: 'ebay-store-lookup', ...filters }),
       signal: AbortSignal.timeout(15000)
     });
     const data = await response.json();
@@ -31,82 +31,45 @@
     return null;
   }
 
-  function display(record) {
-    const details = document.createElement('details');
-    details.className = 'store-record';
-    const summary = document.createElement('summary');
-    for (const text of [record.name, record.label, record.joined ? 'Joined ' + record.joined : 'Joined date unavailable']) {
-      const item = document.createElement('span');
-      item.textContent = text;
-      summary.append(item);
-    }
+  function sellerFromLink(url) {
+    return /^\/(?:usr|str)\/([A-Za-z0-9_.-]+)\/?$/i.exec(url?.pathname ?? '')?.[1] || '';
+  }
 
+  function detailList(entries) {
     const fields = document.createElement('dl');
-    const metrics = {};
-    const url = storeURL(record.link);
-    const link = document.createElement('a');
-    if (url) {
-      link.href = url.href;
-      link.textContent = 'Open eBay store ↗';
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-    }
-    for (const [label, value] of [
-      ['Seller username', record.username],
-      ['Store link', url ? link : 'Unavailable'],
-      ['Country', countries[record.country]],
-      ['Shipping days', record.shipping],
-      ['Reviews / eBay Feedback Score', record.reviews],
-      ['Total Active Listings', record.listings],
-      ['Sales in Last 30 Days', record.sales30],
-      ['Sales in Last 90 Days', record.sales90]
-    ]) {
+    for (const [label, value] of entries) {
       const part = document.createElement('div');
       const term = document.createElement('dt');
-      const data = document.createElement('dd');
+      const detail = document.createElement('dd');
       term.textContent = label;
-      data.append(value || '—');
-      if (label === 'Reviews / eBay Feedback Score') metrics.reviews = data;
-      if (label === 'Total Active Listings') metrics.listings = data;
-      part.append(term, data);
+      detail.append(value == null || value === '' ? '—' : typeof value === 'number' ? String(value) : value);
+      part.append(term, detail);
       fields.append(part);
     }
-    const edit = document.createElement('a');
-    edit.className = 'tool-link';
-    edit.href = 'ebay-store.html?id=' + encodeURIComponent(record.id);
-    edit.textContent = 'Edit store';
-    const status = document.createElement('p');
-    status.className = 'portal-note';
-    status.setAttribute('role', 'status');
-    let loading = false;
-    let loaded = false;
-    async function loadMetrics() {
-      if (!details.open || loading || loaded || (record.reviews && record.listings)) return;
-      const profile = /^\/usr\/([A-Za-z0-9_.-]+)\/?$/i.exec(url?.pathname ?? '');
-      const seller = String(record.username ?? '').trim() || profile?.[1];
-      if (!seller || !/^[A-Za-z0-9_.-]{1,64}$/.test(seller)) {
-        status.textContent = 'Edit this store and enter its eBay seller username to retrieve missing metrics.';
-        return;
-      }
-      loading = true;
-      status.textContent = 'Retrieving eBay store metrics…';
-      try {
-        const result = await lookupEbayStore(seller, marketplaces[record.country]);
-        if (!record.reviews && result.feedbackScore != null) metrics.reviews.textContent = result.feedbackScore;
-        if (!record.listings && result.listings != null) metrics.listings.textContent = result.listings;
-        loaded = true;
-        status.textContent = !record.reviews && result.feedbackScore == null
-          ? 'eBay did not return a feedback score. Check the seller username and marketplace.'
-          : 'Missing metrics retrieved from eBay.';
-      } catch (error) {
-        status.textContent = error.message;
-      } finally {
-        loading = false;
-      }
-    }
-    details.addEventListener('toggle', loadMetrics);
-    details.append(summary, fields, status, edit);
-    return details;
+    return fields;
+  }
+
+  function ebayLink(value, label) {
+    const url = storeURL(value);
+    if (!url) return label;
+    const link = document.createElement('a');
+    link.href = url.href;
+    link.textContent = label;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    return link;
+  }
+
+  function display(record) {
+    const card = document.createElement('a');
+    card.className = 'store-record store-summary-card';
+    card.href = 'ebay-store-profile.html?id=' + encodeURIComponent(record.id);
+    const heading = document.createElement('h2');
+    heading.textContent = record.username || record.name;
+    card.append(heading, detailList([
+      ['Feedback score', record.reviews], ['Joined', record.joined], ['Active listings', record.listings]
+    ]));
+    return card;
   }
 
   if (list) {
@@ -131,9 +94,117 @@
     window.addEventListener('storage', event => { if (event.key === storageKey) render(); });
   }
 
+  const profile = document.querySelector('#store-profile');
+  if (profile) {
+    const title = document.querySelector('#store-profile-title');
+    const status = document.querySelector('#store-profile-status');
+    const rows = document.querySelector('#store-listing-rows');
+    const more = document.querySelector('#store-more');
+    let record;
+    try {
+      const id = new URLSearchParams(location.search).get('id');
+      record = readStores().find(item => item?.id === id);
+    } catch {}
+    if (!record) {
+      status.textContent = 'This store is unavailable in this browser.';
+      document.querySelector('.store-listings').hidden = true;
+    } else {
+      const seller = record.username || sellerFromLink(storeURL(record.link));
+      const marketplace = marketplaces[record.country];
+      let offset = 0;
+      title.textContent = record.name || seller;
+      const edit = document.createElement('a');
+      edit.className = 'tool-link';
+      edit.href = 'ebay-store.html?id=' + encodeURIComponent(record.id);
+      edit.textContent = 'Edit store';
+      const renderProfile = (data = {}) => {
+        profile.replaceChildren(detailList([
+          ['Seller username', data.username ?? seller],
+          ['Feedback score', data.feedbackScore ?? record.reviews],
+          ['Positive feedback', percentage(data.feedbackPercentage ?? record.feedbackPercentage)],
+          ['Seller type', sellerType(data.sellerType ?? record.sellerType)],
+          ['Joined date', record.joined],
+          ['Active listings', data.listings ?? record.listings],
+          ['Country', countries[record.country]],
+          ['Store link', ebayLink(record.link, 'Open eBay store')],
+          ['Label', record.label], ['Shipping days', record.shipping],
+          ['Sales in last 30 days', record.sales30], ['Sales in last 90 days', record.sales90]
+        ]), edit);
+      };
+      function percentage(value) { return value == null || value === '' ? '' : value + '%'; }
+      function sellerType(value) {
+        return ({ BUSINESS: 'Business', INDIVIDUAL: 'Private' })[value] || '';
+      }
+      function money(price) { return price?.value == null ? '—' : [price.currency, price.value].filter(Boolean).join(' '); }
+      function delivery(item) {
+        const dates = [...new Set([item.deliveryFrom, item.deliveryTo].filter(Boolean).map(value => value.slice(0, 10)))];
+        return dates.length ? dates.join(' to ') : '—';
+      }
+      function addListing(item) {
+        const row = rows.insertRow();
+        row.insertCell().append(ebayLink(item.url, item.title || 'eBay listing'));
+        row.insertCell().textContent = item.postage ? money(item.postage) : item.postageType || '—';
+        row.insertCell().textContent = delivery(item);
+        const price = row.insertCell();
+        price.textContent = money(item.price);
+        const variations = row.insertCell();
+        if (!item.group) {
+          variations.textContent = '—';
+          return;
+        }
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'tool-link';
+        button.textContent = 'Load variations';
+        variations.append(button);
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          try {
+            const data = await lookupEbayStore({ action: 'ebay-store-variations', group: item.group, marketplace });
+            variations.textContent = data.count || '—';
+            if (data.min != null) price.textContent = money({ currency: data.currency, value: data.min }) +
+              (data.max !== data.min ? ' to ' + money({ currency: data.currency, value: data.max }) : '');
+          } catch {
+            button.textContent = 'Retry variations';
+            button.disabled = false;
+          }
+        });
+      }
+      async function loadListings() {
+        if (!seller || !marketplace) {
+          status.textContent = 'Edit the store to enter the exact eBay seller username and country.';
+          return;
+        }
+        more.disabled = true;
+        status.textContent = 'Loading active eBay listings…';
+        try {
+          const data = await lookupEbayStore({ seller, marketplace, offset });
+          renderProfile(data);
+          data.items.forEach(addListing);
+          offset += 25;
+          more.hidden = data.items.length < 25 || offset >= Math.min(data.listings, 10000);
+          more.textContent = 'Load more listings';
+          status.textContent = rows.children.length
+            ? 'Showing ' + rows.children.length + ' of ' + data.listings + ' active listings' + (data.listings > 10000 ? ' (eBay returns up to 10,000 results).' : '.')
+            : 'eBay returned no active listings for this seller.';
+        } catch (error) {
+          status.textContent = error.message;
+          more.textContent = 'Retry listings';
+          more.hidden = false;
+        } finally {
+          more.disabled = false;
+        }
+      }
+      renderProfile();
+      more.addEventListener('click', loadListings);
+      loadListings();
+    }
+  }
+
   if (form) {
     const params = new URLSearchParams(location.search);
     const id = params.get('id');
+    let savedProfile = {};
     const status = document.querySelector('#store-status');
     const marketLink = document.querySelector('#store-market-link');
     const country = params.get('country');
@@ -142,6 +213,7 @@
       try {
         const record = readStores().find(item => item?.id === id);
         if (!record) throw new Error('This store was not found in this browser.');
+        savedProfile = record;
         for (const key of ['name', 'username', 'link', 'shipping', 'reviews', 'listings', 'sales30', 'sales90', 'joined', 'country', 'label']) {
           form.elements[key].value = record[key] ?? '';
         }
@@ -156,6 +228,13 @@
     const fields = form.querySelector('.store-fields');
     let saving = false;
 
+    form.elements.link.addEventListener('change', () => {
+      const url = storeURL(form.elements.link.value);
+      if (!url) return;
+      const host = url.hostname;
+      if (!form.elements.country.value) form.elements.country.value =
+        host.endsWith('.co.uk') ? 'uk' : host.endsWith('.com.au') ? 'australia' : host.endsWith('.de') ? 'germany' : 'usa';
+    });
     form.addEventListener('input', () => {
       form.elements.link.setCustomValidity('');
       form.elements.name.setCustomValidity('');
@@ -167,19 +246,14 @@
       const values = Object.fromEntries(new FormData(form));
       values.name = values.name.trim();
       const url = storeURL(values.link);
-      if (!values.name) {
-        form.elements.name.setCustomValidity('Enter a store name.');
-        form.elements.name.reportValidity();
-        return;
-      }
       if (!url) {
         form.elements.link.setCustomValidity('Enter a link on an eBay domain.');
         form.elements.link.reportValidity();
         return;
       }
       if (!Object.hasOwn(countries, values.country)) return;
-      const profile = /^\/usr\/([A-Za-z0-9_.-]+)\/?$/i.exec(url.pathname);
-      const seller = values.username.trim() || profile?.[1];
+      const seller = values.username.trim() || sellerFromLink(url);
+      values.name ||= seller || url.hostname;
       let importNote;
       if (!seller || !/^[A-Za-z0-9_.-]{1,64}$/.test(seller)) {
         importNote = 'Enter the exact eBay seller username to import store metrics.';
@@ -189,7 +263,10 @@
         fields.inert = true;
         lookupStatus.textContent = 'Importing store metrics from eBay…';
         try {
-          const metrics = await lookupEbayStore(seller, marketplaces[values.country]);
+          const metrics = await lookupEbayStore({ seller, marketplace: marketplaces[values.country] });
+          values.username = metrics.username || seller;
+          values.feedbackPercentage = metrics.feedbackPercentage;
+          values.sellerType = metrics.sellerType;
           if (metrics.feedbackScore != null) values.reviews = String(metrics.feedbackScore);
           if (metrics.listings != null) values.listings = String(metrics.listings);
           importNote = metrics.feedbackScore == null
@@ -203,18 +280,19 @@
           fields.inert = false;
         }
       }
-      values.username = seller || '';
+      values.username ||= seller;
       lookupStatus.textContent = importNote;
       try {
         const records = readStores();
         if (id && !records.some(record => record?.id === id)) throw new Error('Store missing');
-        const record = { ...values, id: id ?? crypto.randomUUID(), link: url.href };
+        const record = { ...savedProfile, ...values, id: id ?? crypto.randomUUID(), link: url.href };
         const index = records.findIndex(item => item?.id === record.id);
         if (index < 0) records.push(record);
         else records[index] = record;
         localStorage.setItem(storageKey, JSON.stringify(records));
         status.textContent = 'Store saved in this browser.';
-        marketLink.href = 'ebay-store-data-' + record.country + '.html';
+        marketLink.href = 'ebay-store-profile.html?id=' + encodeURIComponent(record.id);
+        marketLink.textContent = 'View saved store';
         marketLink.hidden = false;
         if (!id) form.reset();
         else {
