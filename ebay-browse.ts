@@ -39,6 +39,13 @@ export async function searchEbay(body: Record<string, unknown>) {
     signal: AbortSignal.timeout(7000)
   });
   if (!response.ok) {
+    if (storeLookup && response.status === 400) {
+      const payload = await response.json().catch(() => ({}));
+      const invalidSeller = Array.isArray(payload.errors) && payload.errors.some((error: { errorId?: number }) => error.errorId === 12003);
+      return { status: 422, data: { error: invalidSeller
+        ? 'eBay did not recognize this seller username. Enter the account’s exact eBay username, which may differ from the store name.'
+        : 'eBay could not look up this store. Check the seller username and marketplace.' } };
+    }
     const error = response.status === 403 ? 'eBay has not granted this application live Browse API access.'
       : 'eBay listing search returned HTTP ' + response.status + '.';
     return { status: 502, data: { error } };

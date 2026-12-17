@@ -165,7 +165,21 @@ Deno.serve(async request => {
   if (request.method !== 'POST') return respond({ error: 'Method not allowed.' }, 405);
   try {
     const body = await request.json();
+    if (body.action === 'ebay-store-lookup') {
+      if (request.headers.get('origin') !== origin) return respond({ error: 'Use the Bizconnect Commerce store page.' }, 403);
+      const { seller, marketplace } = body;
+      if (typeof seller !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(seller) ||
+          !['EBAY_GB', 'EBAY_US', 'EBAY_DE', 'EBAY_AU'].includes(marketplace)) {
+        return respond({ error: 'Enter a valid eBay seller username and marketplace.' }, 400);
+      }
+      if (!await rest('/rpc/acquire_ebay_store_lookup', 'POST', {})) {
+        return respond({ error: 'Store lookup is temporarily busy. Please try again later.' }, 429);
+      }
+      const { data, status } = await searchEbay({ action: body.action, seller, marketplace });
+      return respond(data, status);
+    }
     const key = await rest('/rpc/read_research_connection', 'POST', {});
+
     if (typeof key !== 'string') return respond({ error: 'Research workspace is awaiting configuration.' }, 503);
     if (body.action === 'login') {
       if (!matchesKey(key, body.key)) return respond({ error: 'Invalid connection key.' }, 403);
@@ -187,7 +201,7 @@ Deno.serve(async request => {
       }
     }
     if (!await authorized(body.token, key)) return respond({ error: 'Unlock the private research workspace first.' }, 403);
-    if (['ebay-search', 'ebay-store-lookup'].includes(body.action)) {
+    if (body.action === 'ebay-search') {
       const { data, status } = await searchEbay(body);
       return respond(data, status);
     }

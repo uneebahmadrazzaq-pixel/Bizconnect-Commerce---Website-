@@ -2,7 +2,17 @@
   const storageKey = 'bizconnect-ebay-stores-v1';
   const countries = { uk: 'UK', usa: 'USA', germany: 'Germany', australia: 'Australia' };
   const marketplaces = { uk: 'EBAY_GB', usa: 'EBAY_US', germany: 'EBAY_DE', australia: 'EBAY_AU' };
-  const workspace = window.researchWorkspace;
+  async function lookupEbayStore(seller, marketplace) {
+    const response = await fetch('https://crcqdkpaofrvkbfmdsls.supabase.co/functions/v1/research-nightly-sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'ebay-store-lookup', seller, marketplace }),
+      signal: AbortSignal.timeout(15000)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'eBay store lookup is unavailable.');
+    return data;
+  }
   const form = document.querySelector('#store-form');
   const list = document.querySelector('#store-records');
 
@@ -78,14 +88,10 @@
         status.textContent = 'Edit this store and enter its eBay seller username to retrieve missing metrics.';
         return;
       }
-      if (!workspace?.connected()) {
-        status.textContent = 'Unlock research sync above to retrieve missing metrics.';
-        return;
-      }
       loading = true;
       status.textContent = 'Retrieving eBay store metrics…';
       try {
-        const result = await workspace.lookupEbayStore({ seller, marketplace: marketplaces[record.country] });
+        const result = await lookupEbayStore(seller, marketplaces[record.country]);
         if (!record.reviews && result.feedbackScore != null) metrics.reviews.textContent = result.feedbackScore;
         if (!record.listings && result.listings != null) metrics.listings.textContent = result.listings;
         loaded = true;
@@ -99,15 +105,11 @@
       }
     }
     details.addEventListener('toggle', loadMetrics);
-    details.addEventListener('research-unlocked', loadMetrics);
     details.append(summary, fields, status, edit);
     return details;
   }
 
   if (list) {
-    workspace?.attach(document.querySelector('#store-card-unlock'), () => {
-      for (const card of list.querySelectorAll('details[open]')) card.dispatchEvent(new Event('research-unlocked'));
-    });
     function empty(message) {
       const note = document.createElement('p');
       note.className = 'store-empty';
@@ -150,14 +152,9 @@
     }
 
     const lookupStatus = document.querySelector('#store-lookup-status');
-    const unlock = document.querySelector('#store-lookup-unlock');
     const submit = form.querySelector('button[type="submit"]');
     const fields = form.querySelector('.store-fields');
     let saving = false;
-
-    workspace.attach(unlock, () => {
-      lookupStatus.textContent = 'eBay import is ready. Click Save store to import available metrics.';
-    });
 
     form.addEventListener('input', () => {
       form.elements.link.setCustomValidity('');
@@ -183,16 +180,16 @@
       if (!Object.hasOwn(countries, values.country)) return;
       const profile = /^\/usr\/([A-Za-z0-9_.-]+)\/?$/i.exec(url.pathname);
       const seller = values.username.trim() || profile?.[1];
-      let importNote = 'Unlock research sync to import the eBay feedback score and active listings.';
+      let importNote;
       if (!seller || !/^[A-Za-z0-9_.-]{1,64}$/.test(seller)) {
         importNote = 'Enter the exact eBay seller username to import store metrics.';
-      } else if (workspace.connected()) {
+      } else {
         saving = true;
         submit.disabled = true;
         fields.inert = true;
         lookupStatus.textContent = 'Importing store metrics from eBay…';
         try {
-          const metrics = await workspace.lookupEbayStore({ seller, marketplace: marketplaces[values.country] });
+          const metrics = await lookupEbayStore(seller, marketplaces[values.country]);
           if (metrics.feedbackScore != null) values.reviews = String(metrics.feedbackScore);
           if (metrics.listings != null) values.listings = String(metrics.listings);
           importNote = metrics.feedbackScore == null
