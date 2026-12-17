@@ -88,12 +88,22 @@ export async function searchEbay(body: Record<string, unknown>) {
 }
 
 export async function ebayVariations(group: string, marketplace: string) {
-  const params = new URLSearchParams({ item_group_id: group });
-  const response = await fetch(api + '/buy/browse/v1/item/get_items_by_item_group?' + params, {
-    headers: { Authorization: 'Bearer ' + await applicationToken(), 'X-EBAY-C-MARKETPLACE-ID': marketplace },
-    signal: AbortSignal.timeout(7000)
+  const headers = { Authorization: 'Bearer ' + await applicationToken(), 'X-EBAY-C-MARKETPLACE-ID': marketplace };
+  const getItem = (path: string, params: URLSearchParams) => fetch(api + '/buy/browse/v1/item/' + path + '?' + params, {
+    headers, signal: AbortSignal.timeout(5000)
   });
-  if (response.status === 404) return { status: 200, data: { count: null, min: null, max: null } };
+  const getGroup = (id: string) => getItem('get_items_by_item_group', new URLSearchParams({ item_group_id: id }));
+  let response = await getGroup(group);
+  if (response.status === 400 || response.status === 404) {
+    const single = await getItem('get_item_by_legacy_id', new URLSearchParams({ legacy_item_id: group }));
+    if (single.ok) {
+      const item = await single.json();
+      const href = item.primaryItemGroup?.itemGroupHref ?? item.itemGroupHref;
+      const actualGroup = typeof href === 'string' ? new URL(href, api).searchParams.get('item_group_id') : null;
+      if (!actualGroup) return { status: 200, data: { count: 0, min: null, max: null } };
+      if (/^\d{1,20}$/.test(actualGroup) && actualGroup !== group) response = await getGroup(actualGroup);
+    }
+  }
   if (!response.ok) return { status: 502, data: { error: 'eBay did not return variation details for this listing.' } };
   const result = await response.json();
   const items = Array.isArray(result.items) ? result.items : [];
