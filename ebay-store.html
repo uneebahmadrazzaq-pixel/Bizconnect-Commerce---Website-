@@ -8,26 +8,26 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css?v=centered-store-heading">
-  <script src="ebay-store.js?v=joined-month" defer></script>
+  <link rel="stylesheet" href="ebay-store.css?v=store-header-date">
+  <script src="ebay-store.js?v=store-header-date" defer></script>
 </head>
 <body class="portal portal-welcome store-page store-entry-page">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="portal-header">
     <div class="container">
       <a class="brand" href="stock-product-research.html"><img class="brand-mark" src="assets/bizconnect-mark.png" width="48" height="48" alt=""><span>Bizconnect <b>Commerce</b></span></a>
+      <h1>eBay <span>Store</span></h1>
       <a class="tool-link store-back-link" href="stock-product-research.html"><span aria-hidden="true">&#8592;</span> Back to research</a>
     </div>
   </header>
   <main class="container portal-main" id="main">
-    <h1>eBay <span>Store</span></h1>
     <form class="store-form" id="store-form">
       <div class="store-fields store-entry-fields">
         <fieldset class="store-entry-section">
           <legend>Required store data</legend>
           <div class="store-fields store-required-fields">
             <label class="store-link-field">eBay Store Link<input name="link" type="url" maxlength="2048" placeholder="https://www.ebay.co.uk/str/your-store" required></label>
-            <label>eBay Joined Date<input name="joined" type="month" required><output id="store-joined-preview"></output></label>
+            <label>eBay Joined Date<input name="joined" type="text" placeholder="Dec 2024" maxlength="20" required></label>
             <label>Store Country<select name="country" required>
               <option value="">Select country</option>
               <option value="uk">UK</option>

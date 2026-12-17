@@ -44,9 +44,20 @@
     return input?.[1] ?? '';
   }
 
+  function parseJoined(value) {
+    const month = joinedMonth(value);
+    if (month) return month;
+    const match = /^([a-z]+)\s+(\d{4})$/i.exec(value.trim());
+    if (!match) return '';
+    const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const name = match[1].toLowerCase();
+    const index = names.findIndex(entry => [entry.toLowerCase(), entry.slice(0, 3).toLowerCase()].includes(name));
+    return index < 0 ? '' : match[2] + '-' + String(index + 1).padStart(2, '0');
+  }
+
   function displayJoined(value) {
     const month = joinedMonth(value);
-    return month ? new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+    return month ? new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
       .format(new Date(month + '-01T00:00:00Z')) : '';
   }
 
@@ -343,7 +354,7 @@
         if (!record) throw new Error('This store was not found in this browser.');
         savedProfile = record;
         for (const field of form.elements) {
-          if (field.name) field.value = field.name === 'joined' ? joinedMonth(record.joined) : (record[field.name] ?? '');
+          if (field.name) field.value = field.name === 'joined' ? displayJoined(record.joined) : (record[field.name] ?? '');
         }
       } catch (error) {
         status.textContent = error.message;
@@ -355,10 +366,12 @@
     const submit = form.querySelector('button[type="submit"]');
     const fields = form.querySelector('.store-fields');
     let saving = false;
-    const joinedPreview = document.querySelector('#store-joined-preview');
-    const showJoined = () => { joinedPreview.textContent = displayJoined(form.elements.joined.value); };
-    form.elements.joined.addEventListener('input', showJoined);
-    showJoined();
+    const joinedField = form.elements.joined;
+    joinedField.addEventListener('input', () => joinedField.setCustomValidity(''));
+    joinedField.addEventListener('blur', () => {
+      const month = parseJoined(joinedField.value);
+      if (month) joinedField.value = displayJoined(month);
+    });
 
     form.elements.link.addEventListener('change', () => {
       const url = storeURL(form.elements.link.value);
@@ -375,7 +388,13 @@
       if (saving) return;
       status.textContent = '';
       const values = Object.fromEntries(new FormData(form));
-      if (values.joined === joinedMonth(savedProfile.joined)) values.joined = savedProfile.joined;
+      const month = parseJoined(values.joined);
+      if (!month) {
+        joinedField.setCustomValidity('Enter the joined month and year, for example Dec 2024.');
+        joinedField.reportValidity();
+        return;
+      }
+      values.joined = month === joinedMonth(savedProfile.joined) ? savedProfile.joined : month;
       const url = storeURL(values.link);
       if (!url) {
         form.elements.link.setCustomValidity('Enter a link on an eBay domain.');
@@ -429,7 +448,6 @@
         marketLink.hidden = false;
         if (!id) {
           form.reset();
-          showJoined();
         }
         else savedProfile = record;
       } catch {
