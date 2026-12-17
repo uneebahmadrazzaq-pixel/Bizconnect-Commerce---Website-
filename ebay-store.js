@@ -1,6 +1,8 @@
 (() => {
   const storageKey = 'bizconnect-ebay-stores-v1';
   const countries = { uk: 'UK', usa: 'USA', germany: 'Germany', australia: 'Australia' };
+  const marketplaces = { uk: 'EBAY_GB', usa: 'EBAY_US', germany: 'EBAY_DE', australia: 'EBAY_AU' };
+  const workspace = window.researchWorkspace;
   const form = document.querySelector('#store-form');
   const list = document.querySelector('#store-records');
 
@@ -30,6 +32,7 @@
     }
 
     const fields = document.createElement('dl');
+    const metrics = {};
     const url = storeURL(record.link);
     const link = document.createElement('a');
     if (url) {
@@ -53,6 +56,8 @@
       const data = document.createElement('dd');
       term.textContent = label;
       data.append(value || '—');
+      if (label === 'Reviews / eBay Feedback Score') metrics.reviews = data;
+      if (label === 'Total Active Listings') metrics.listings = data;
       part.append(term, data);
       fields.append(part);
     }
@@ -60,11 +65,49 @@
     edit.className = 'tool-link';
     edit.href = 'ebay-store.html?id=' + encodeURIComponent(record.id);
     edit.textContent = 'Edit store';
-    details.append(summary, fields, edit);
+    const status = document.createElement('p');
+    status.className = 'portal-note';
+    status.setAttribute('role', 'status');
+    let loading = false;
+    let loaded = false;
+    async function loadMetrics() {
+      if (!details.open || loading || loaded || (record.reviews && record.listings)) return;
+      const profile = /^\/usr\/([A-Za-z0-9_.-]+)\/?$/i.exec(url?.pathname ?? '');
+      const seller = String(record.username ?? '').trim() || profile?.[1];
+      if (!seller || !/^[A-Za-z0-9_.-]{1,64}$/.test(seller)) {
+        status.textContent = 'Edit this store and enter its eBay seller username to retrieve missing metrics.';
+        return;
+      }
+      if (!workspace?.connected()) {
+        status.textContent = 'Unlock research sync above to retrieve missing metrics.';
+        return;
+      }
+      loading = true;
+      status.textContent = 'Retrieving eBay store metrics…';
+      try {
+        const result = await workspace.lookupEbayStore({ seller, marketplace: marketplaces[record.country] });
+        if (!record.reviews && result.feedbackScore != null) metrics.reviews.textContent = result.feedbackScore;
+        if (!record.listings && result.listings != null) metrics.listings.textContent = result.listings;
+        loaded = true;
+        status.textContent = !record.reviews && result.feedbackScore == null
+          ? 'eBay did not return a feedback score. Check the seller username and marketplace.'
+          : 'Missing metrics retrieved from eBay.';
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        loading = false;
+      }
+    }
+    details.addEventListener('toggle', loadMetrics);
+    details.addEventListener('research-unlocked', loadMetrics);
+    details.append(summary, fields, status, edit);
     return details;
   }
 
   if (list) {
+    workspace?.attach(document.querySelector('#store-card-unlock'), () => {
+      for (const card of list.querySelectorAll('details[open]')) card.dispatchEvent(new Event('research-unlocked'));
+    });
     function empty(message) {
       const note = document.createElement('p');
       note.className = 'store-empty';
@@ -106,9 +149,7 @@
       }
     }
 
-    const workspace = window.researchWorkspace;
     const lookupStatus = document.querySelector('#store-lookup-status');
-    const marketplaces = { uk: 'EBAY_GB', usa: 'EBAY_US', germany: 'EBAY_DE', australia: 'EBAY_AU' };
     let timer;
     let lookupVersion = 0;
 
