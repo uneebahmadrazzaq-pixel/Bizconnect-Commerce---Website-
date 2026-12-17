@@ -39,11 +39,14 @@
       link.rel = 'noopener noreferrer';
     }
     for (const [label, value] of [
+      ['Seller username', record.username],
       ['Store link', url ? link : 'Unavailable'],
       ['Country', countries[record.country]],
       ['Shipping days', record.shipping],
-      ['Reviews', record.reviews],
-      ['Product listings', 'eBay API connection required']
+      ['Reviews / eBay Feedback Score', record.reviews],
+      ['Total Active Listings', record.listings],
+      ['Sales in Last 30 Days', record.sales30],
+      ['Sales in Last 90 Days', record.sales90]
     ]) {
       const part = document.createElement('div');
       const term = document.createElement('dt');
@@ -94,7 +97,7 @@
       try {
         const record = readStores().find(item => item?.id === id);
         if (!record) throw new Error('This store was not found in this browser.');
-        for (const key of ['name', 'link', 'shipping', 'reviews', 'joined', 'country', 'label']) {
+        for (const key of ['name', 'username', 'link', 'shipping', 'reviews', 'listings', 'sales30', 'sales90', 'joined', 'country', 'label']) {
           form.elements[key].value = record[key] ?? '';
         }
       } catch (error) {
@@ -102,6 +105,43 @@
         form.querySelector('button[type="submit"]').disabled = true;
       }
     }
+
+    const workspace = window.researchWorkspace;
+    const lookupStatus = document.querySelector('#store-lookup-status');
+    const marketplaces = { uk: 'EBAY_GB', usa: 'EBAY_US', germany: 'EBAY_DE', australia: 'EBAY_AU' };
+    let timer;
+    let lookupVersion = 0;
+
+    function scheduleLookup() {
+      clearTimeout(timer);
+      const version = ++lookupVersion;
+      if (!workspace.connected()) return;
+      const seller = form.elements.username.value.trim();
+      const marketplace = marketplaces[form.elements.country.value];
+      if (!/^[A-Za-z0-9_.-]{1,64}$/.test(seller) || !storeURL(form.elements.link.value) || !marketplace) {
+        lookupStatus.textContent = 'Enter the seller username, an eBay store link, and the country to look up store metrics.';
+        return;
+      }
+      lookupStatus.textContent = 'Looking up store metrics on eBay…';
+      timer = setTimeout(async () => {
+        const original = { reviews: form.elements.reviews.value, listings: form.elements.listings.value };
+        try {
+          const metrics = await workspace.lookupEbayStore({ seller, marketplace });
+          if (version !== lookupVersion) return;
+          for (const [name, value] of [['reviews', metrics.feedbackScore], ['listings', metrics.listings]]) {
+            if (value != null && form.elements[name].value === original[name]) form.elements[name].value = value;
+          }
+          lookupStatus.textContent = metrics.feedbackScore == null
+            ? 'eBay returned no feedback score for this seller in the selected country.'
+            : 'eBay feedback score and active listings retrieved.';
+        } catch (error) {
+          if (version === lookupVersion) lookupStatus.textContent = error.message;
+        }
+      }, 500);
+    }
+
+    workspace.attach(document.querySelector('#store-lookup-unlock'), scheduleLookup);
+    for (const name of ['username', 'link', 'country']) form.elements[name].addEventListener('input', scheduleLookup);
 
     form.addEventListener('input', () => {
       form.elements.link.setCustomValidity('');
@@ -134,7 +174,10 @@
         status.textContent = 'Store saved in this browser.';
         marketLink.href = 'ebay-store-data-' + record.country + '.html';
         marketLink.hidden = false;
-        if (!id) form.reset();
+        if (!id) {
+          form.reset();
+          scheduleLookup();
+        }
       } catch {
         status.textContent = 'This browser could not save the store.';
       }

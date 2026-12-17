@@ -62,6 +62,7 @@
     attach,
     connected,
     read: () => request('read'),
+    lookupEbayStore: filters => request('ebay-store-lookup', filters),
     searchEbay: filters => request('ebay-search', filters),
     sync: () => request('sync'),
     save: record => request('save', {

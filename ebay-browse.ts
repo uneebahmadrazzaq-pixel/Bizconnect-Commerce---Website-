@@ -21,16 +21,19 @@ async function applicationToken() {
 }
 
 export async function searchEbay(body: Record<string, unknown>) {
+  const storeLookup = body.action === 'ebay-store-lookup';
   const keyword = typeof body.keyword === 'string' ? body.keyword.trim() : '';
   const marketplace = typeof body.marketplace === 'string' ? body.marketplace : '';
   const seller = typeof body.seller === 'string' ? body.seller.trim() : '';
-  if (!keyword || keyword.length > 100 || !marketplaces.has(marketplace) ||
+  if ((!storeLookup && !keyword) || (storeLookup && !seller) || keyword.length > 100 || !marketplaces.has(marketplace) ||
       (seller && !/^[A-Za-z0-9_.-]{1,64}$/.test(seller))) {
     return { status: 400, data: { error: 'Enter a product keyword, valid marketplace, and optional eBay seller username.' } };
   }
-  const filters = ['buyingOptions:{FIXED_PRICE}'];
+  const filters = storeLookup ? [] : ['buyingOptions:{FIXED_PRICE}'];
   if (seller) filters.push('sellers:{' + seller + '}');
-  const params = new URLSearchParams({ q: keyword, limit: '25', filter: filters.join(',') });
+  const params = new URLSearchParams({ limit: storeLookup ? '1' : '25', filter: filters.join(',') });
+  if (keyword) params.set('q', keyword);
+  if (storeLookup && !keyword) params.set('category_ids', '0');
   const response = await fetch(api + '/buy/browse/v1/item_summary/search?' + params, {
     headers: { Authorization: 'Bearer ' + await applicationToken(), 'X-EBAY-C-MARKETPLACE-ID': marketplace },
     signal: AbortSignal.timeout(7000)
@@ -41,6 +44,10 @@ export async function searchEbay(body: Record<string, unknown>) {
     return { status: 502, data: { error } };
   }
   const result = await response.json();
+  if (storeLookup) {
+    const sellerInfo = result.itemSummaries?.[0]?.seller;
+    return { status: 200, data: { listings: result.total ?? null, feedbackScore: sellerInfo?.feedbackScore ?? null } };
+  }
   return { status: 200, data: {
     total: Number(result.total) || 0,
     items: (result.itemSummaries ?? []).map((item: Record<string, any>) => ({

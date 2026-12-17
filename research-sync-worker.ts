@@ -187,7 +187,7 @@ Deno.serve(async request => {
       }
     }
     if (!await authorized(body.token, key)) return respond({ error: 'Unlock the private research workspace first.' }, 403);
-    if (body.action === 'ebay-search') {
+    if (['ebay-search', 'ebay-store-lookup'].includes(body.action)) {
       const { data, status } = await searchEbay(body);
       return respond(data, status);
     }

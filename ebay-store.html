@@ -9,7 +9,8 @@
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
   <link rel="stylesheet" href="ebay-store.css">
-  <script src="ebay-store.js" defer></script>
+  <script src="research-workspace.js?v=store-lookup" defer></script>
+  <script src="ebay-store.js?v=store-lookup" defer></script>
 </head>
 <body class="portal portal-welcome store-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -25,9 +26,13 @@
     <form class="store-form" id="store-form">
       <div class="store-fields">
         <label>eBay Store Name<input name="name" maxlength="160" required></label>
+        <label>eBay Seller Username<input name="username" maxlength="64" autocomplete="off"></label>
         <label>eBay Store Link<input name="link" type="url" maxlength="2048" required></label>
         <label>Shipping Days<input name="shipping" type="number" min="0" max="365"></label>
-        <label>Reviews<input name="reviews" type="number" min="0" max="999999999"></label>
+        <label>Reviews / eBay Feedback Score<input name="reviews" type="number" max="999999999"></label>
+        <label>Total Active Listings<input name="listings" type="number" min="0" max="999999999"></label>
+        <label>Sales in Last 30 Days<input name="sales30" type="number" min="0" max="999999999"></label>
+        <label>Sales in Last 90 Days<input name="sales90" type="number" min="0" max="999999999"></label>
         <label>eBay Joined Date<input name="joined" type="date"></label>
         <label>Store Country<select name="country" required>
           <option value="">Select country</option>
@@ -41,9 +46,10 @@
           <option>Doing Stock</option>
           <option>Doing Stock + Dropshipping</option>
         </select></label>
-        <label>Product Listings<input placeholder="Use Search eBay listings" disabled></label>
       </div>
+      <p class="portal-note" id="store-lookup-status" role="status">Unlock research sync to fill in feedback score and active listings automatically.</p>
       <div class="store-actions">
+        <button class="tool-link" id="store-lookup-unlock" type="button">Unlock research sync</button>
         <a class="tool-link" href="ebay-product-search.html">Search eBay listings</a>
         <button class="tool-link tool-link-primary" type="submit">Save store</button>
         <a class="tool-link" id="store-market-link" href="ebay-store-data.html" hidden>View saved stores</a>
