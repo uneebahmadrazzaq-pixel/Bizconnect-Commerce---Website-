@@ -106,3 +106,4 @@
 .store-team-access input { padding: 8px; border-radius: 6px; color: inherit; background: #18181a; border: 1px solid #45454d; }
 .store-team-access p:empty { display: none; }
 .store-listings:has(#store-zik-import) .store-table { min-width: 1020px; }
+.store-sales-pending { color: #bcbcc1; font-size: .85em; }

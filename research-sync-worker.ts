@@ -171,7 +171,7 @@ Deno.serve(async request => {
           body.ids.some((id: unknown) => typeof id !== 'string' || !/^\d{9,20}$/.test(id))) {
         return respond({ error: 'Enter up to 200 eBay listing IDs.' }, 400);
       }
-      return respond({ sales: await rest('/rpc/ebay_uk_sales_read', 'POST', { p_ids: body.ids }) });
+      return respond({ sales: await rest('/rpc/ebay_uk_sales_progress', 'POST', { p_ids: body.ids }) });
     }
     if (['ebay-store-lookup', 'ebay-store-variations', 'ebay-resolve-seller'].includes(body.action)) {
       if (request.headers.get('origin') !== origin) return respond({ error: 'Use the Bizconnect Commerce store page.' }, 403);

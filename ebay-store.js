@@ -333,9 +333,24 @@
       const csv = window.storeZikImport;
       const importForm = document.querySelector('#store-zik-import');
       const salesStatus = importForm.querySelector('[role=status]');
-      const updateSales = (cells, metrics) => cells.forEach((cell, i) => {
-        cell.textContent = metrics?.[salesFields[i]]?.toLocaleString() ?? '—';
+      const trackingDate = new Intl.DateTimeFormat('en-GB', {
+        day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
       });
+      const updateSales = (cells, id) => {
+        const metrics = listingSales(id);
+        const tracked = trackedSales.get(id);
+        cells.forEach((cell, i) => {
+          const field = salesFields[i];
+          const value = metrics[field];
+          const date = tracked?.[field.replace('sales_', 'available_')];
+          cell.classList.toggle('store-sales-pending', value == null && marketplace === 'EBAY_GB');
+          cell.textContent = value != null ? value.toLocaleString() :
+            marketplace !== 'EBAY_GB' ? '—' :
+            date ? 'Earliest ' + trackingDate.format(new Date(date + 'T00:00:00Z')) :
+            tracked?.lifetime_sales != null ? 'Awaiting snapshot' :
+            tracked ? 'eBay count unavailable' : 'Awaiting first count';
+        });
+      };
       const salesStorageKey = 'bizconnect-zik-sales-v1:' + record.id;
       const readLocalSales = () => JSON.parse(localStorage.getItem(salesStorageKey) ?? '[]');
       function listingSales(id) {
@@ -349,7 +364,7 @@
         if (record.country === 'uk') {
           const available = [...trackedSales.values()].filter(item => item.lifetime_sales != null).length;
           salesCoverage.textContent = available + ' of ' + salesCells.size +
-            ' listings have an eBay sold-count estimate. The 7-, 14- and 30-day figures appear as daily samples become available.';
+            ' listings have an eBay sold-count estimate. Dates show the earliest possible results in Pakistan time, subject to eBay providing a count that day.';
           return;
         }
         if (!salesByItem.size) {
@@ -367,7 +382,7 @@
         salesByItem.clear();
         for (const item of sales) salesByItem.set(item.item_id, item);
         for (const [id, groups] of salesCells) {
-          groups.forEach(cells => updateSales(cells, listingSales(id)));
+          groups.forEach(cells => updateSales(cells, id));
         }
         renderSalesCoverage();
         salesStatus.textContent = sales.length ? sales.length + ' listing sales records loaded. Figures appear where item IDs match.' :
@@ -485,7 +500,7 @@
         const variations = row.insertCell();
         const itemId = csv.itemId(item.id) || csv.itemId(item.url);
         const cells = salesFields.map(() => row.insertCell());
-        updateSales(cells, listingSales(itemId));
+        updateSales(cells, itemId);
         if (itemId) {
           if (!salesCells.has(itemId)) salesCells.set(itemId, []);
           salesCells.get(itemId).push(cells);
@@ -613,7 +628,7 @@
               const { sales } = await lookupEbayStore({ action: 'ebay-uk-sales-read', ids: ids.slice(offset, offset + 200) });
               for (const item of sales) {
                 trackedSales.set(item.item_id, item);
-                salesCells.get(item.item_id)?.forEach(cells => updateSales(cells, listingSales(item.item_id)));
+                salesCells.get(item.item_id)?.forEach(cells => updateSales(cells, item.item_id));
               }
             }
             renderSalesCoverage();

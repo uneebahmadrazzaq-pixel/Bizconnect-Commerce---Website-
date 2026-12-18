@@ -115,3 +115,37 @@ returns boolean language sql security definer set search_path = '' as $$
 $$;
 revoke all on function public.acquire_ebay_uk_sales_budget() from public, anon, authenticated;
 grant execute on function public.acquire_ebay_uk_sales_budget() to service_role;
+
+create or replace function public.ebay_uk_sales_progress(p_ids text[])
+returns table (
+  item_id text, lifetime_sales integer, sales_7 integer, sales_14 integer, sales_30 integer,
+  sample_date date, available_7 date, available_14 date, available_30 date
+)
+language sql stable security definer set search_path = '' as $$
+  select r.*, dates.available_7, dates.available_14, dates.available_30
+  from public.ebay_uk_sales_read(p_ids) r
+  join private.ebay_uk_sales_snapshots latest using (item_id, sample_date)
+  cross join lateral (
+    select
+      min(history.sample_date + 7) filter (where history.sample_date + 7 >= today.date) as available_7,
+      min(history.sample_date + 14) filter (where history.sample_date + 14 >= today.date) as available_14,
+      min(history.sample_date + 30) filter (where history.sample_date + 30 >= today.date) as available_30
+    from (
+      select s.sample_date, s.sold, s.series,
+        max(s.sample_date) filter (where s.series is distinct from s.previous_series or s.sold < s.previous_sold)
+          over () as restarted
+      from (
+        select snap.*, lag(snap.sold) over timeline as previous_sold,
+          lag(snap.series) over timeline as previous_series
+        from private.ebay_uk_sales_snapshots snap
+        where snap.item_id = r.item_id and snap.sample_date >= (now() at time zone 'Asia/Karachi')::date - 30
+        window timeline as (order by snap.sample_date)
+      ) s
+    ) history
+    cross join (select (now() at time zone 'Asia/Karachi')::date as date) today
+    where history.sample_date >= history.restarted and latest.sold is not null
+      and history.sold is not null and history.series = latest.series
+  ) dates;
+$$;
+revoke all on function public.ebay_uk_sales_progress(text[]) from public, anon, authenticated;
+grant execute on function public.ebay_uk_sales_progress(text[]) to service_role;
