@@ -62,3 +62,18 @@
 .team-password-label a, .team-access-switch a { text-decoration: underline; text-underline-offset: 3px; }
 .team-password-label a { font-size: .86rem; }
 .team-access-switch { margin: 14px 0 0; text-align: center; font-size: .9rem; }
+.team-admin-panel {
+  width: min(100%, 680px);
+  padding: clamp(14px, 4vw, 24px);
+  background: #151414;
+  border: 1px solid #2f2d2e;
+  border-radius: 16px;
+}
+.team-admin-panel summary { cursor: pointer; font-weight: 750; }
+.team-admin-panel > p { color: #d0d3c9; }
+.team-admin-accounts { list-style: none; padding: 0; margin: 12px 0 0; }
+.team-admin-accounts li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #333; }
+.team-admin-account { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.team-admin-account span { display: block; color: #d0d3c9; font-size: .87em; }
+.team-admin-panel .tool-link { min-height: 36px; padding: 6px 12px; }
+.team-admin-panel .tool-link:disabled { opacity: .6; }

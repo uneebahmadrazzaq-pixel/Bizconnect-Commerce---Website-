@@ -37,6 +37,72 @@
     return data;
   }
 
+  async function setupAdmin() {
+    const panel = document.querySelector('#team-admin-panel');
+    if (!panel) return;
+    const { data: isAdmin, error } = await client.rpc('is_store_team_admin');
+    if (error || !isAdmin) return;
+    const list = panel.querySelector('ul');
+    const status = panel.querySelector('[role=status]');
+    const refresh = panel.querySelector('[data-admin-refresh]');
+    const labels = { admin: 'Admin', approved: 'Approved', pending: 'Pending', rejected: 'Rejected', removed: 'Access removed' };
+    let busy = false;
+
+    async function load() {
+      const accounts = await pageRows(() => client.rpc('list_store_team_accounts'));
+      list.replaceChildren(...accounts.map(account => {
+        const row = document.createElement('li');
+        const identity = document.createElement('div');
+        identity.className = 'team-admin-account';
+        const email = document.createElement('strong');
+        email.textContent = account.email;
+        const state = document.createElement('span');
+        state.textContent = labels[account.status] + (account.confirmed ? '' : ' · Email unconfirmed');
+        identity.append(email, state);
+        row.append(identity);
+        const options = account.status === 'approved' ? [['remove', 'Remove access']] : [];
+        if (account.status !== 'admin' && account.status !== 'approved') {
+          if (account.confirmed) options.push(['approve', 'Approve']);
+          if (account.status === 'pending') options.push(['reject', 'Reject']);
+        }
+        for (const [action, text] of options) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'tool-link' + (action === 'approve' ? ' tool-link-primary' : '');
+          button.textContent = text;
+          button.setAttribute('aria-label', text + ' for ' + account.email);
+          button.addEventListener('click', () => update(account.user_id, action));
+          row.append(button);
+        }
+        return row;
+      }));
+    }
+
+    async function update(userId, action) {
+      if (busy) return;
+      busy = true;
+      panel.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      status.textContent = '';
+      try {
+        if (userId) {
+          const { error } = await client.rpc('set_store_team_access', { p_user: userId, p_action: action });
+          fail(error);
+          status.textContent = { approve: 'Team access approved.', reject: 'Sign-up rejected.', remove: 'Team access removed.' }[action];
+        }
+        await load();
+      } catch (error) {
+        status.textContent += (status.textContent ? ' ' : '') + error.message;
+      } finally {
+        busy = false;
+        panel.querySelectorAll('button').forEach(button => { button.disabled = false; });
+      }
+    }
+
+    refresh.addEventListener('click', () => update());
+    panel.addEventListener('toggle', () => { if (panel.open) update(); });
+    panel.hidden = false;
+  }
+
   async function setup() {
     const form = host?.querySelector('form');
     const actions = host?.querySelector('.store-actions');
@@ -173,6 +239,7 @@
       const tools = host?.querySelector('[data-team-tools]');
       if (tools) tools.hidden = false;
       setStatus('Signed in to shared Store Data.');
+      setupAdmin().catch(console.error);
       if (country) {
         let refreshing = false;
         const refresh = async () => {

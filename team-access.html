@@ -8,9 +8,9 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=cards">
-  <link rel="stylesheet" href="team-access.css?v=account-options">
+  <link rel="stylesheet" href="team-access.css?v=team-admin">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" defer></script>
-  <script src="store-team.js?v=account-options" defer></script>
+  <script src="store-team.js?v=team-admin" defer></script>
 </head>
 <body class="team-access-page">
   <main class="team-access-main">
@@ -51,6 +51,13 @@
         <p class="team-access-status" role="status"></p>
       </div>
     </section>
+    <details class="team-admin-panel" id="team-admin-panel" hidden>
+      <summary>Team admin panel</summary>
+      <p>Review sign-ups and manage who can open shared Store Data.</p>
+      <button type="button" class="tool-link" data-admin-refresh>Refresh accounts</button>
+      <p class="team-access-status" role="status"></p>
+      <ul class="team-admin-accounts"></ul>
+    </details>
     <a class="team-access-back" href="index.html">← Back to website</a>
   </main>
 </body>
