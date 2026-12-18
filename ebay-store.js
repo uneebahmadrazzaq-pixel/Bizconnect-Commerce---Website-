@@ -504,9 +504,14 @@
 
       async function loadAllListings() {
         if (listingsLoading) return;
+        const showSellerLookup = () => {
+          resolver.hidden = false;
+          resolver.open = true;
+        };
         if (!seller || !marketplace) {
           status.textContent = 'Edit the store to enter the exact eBay seller username and country.';
           renderDelivery();
+          if (marketplace) showSellerLookup();
           return;
         }
         resume.hidden = true;
@@ -518,7 +523,10 @@
               renderDelivery('Waiting…');
             });
             renderProfile(data);
-            if (data.username || data.items.length) resolver.hidden = false;
+            if (offset === 0) {
+              if (data.username || data.items.length) resolver.hidden = true;
+              else showSellerLookup();
+            }
             for (const item of data.items) {
               const key = item.id || item.url;
               if (key && seen.has(key)) continue;
@@ -537,12 +545,12 @@
             if (finished) break;
           }
         } catch (error) {
-          status.textContent = error.status === 422 && !resolver.hidden
+          if (offset === 0) showSellerLookup();
+          status.textContent = error.status === 422 && offset === 0
             ? error.message + ' Use Seller lookup help below to verify the seller.'
             : error.message;
           renderDelivery('Paused');
           resume.hidden = error.status === 422;
-          if (error.status === 422 && !resolver.hidden) resolver.open = true;
         } finally {
           listingsLoading = false;
           fillVariations();
