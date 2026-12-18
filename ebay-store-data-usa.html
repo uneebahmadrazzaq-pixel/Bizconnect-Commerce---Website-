@@ -8,8 +8,8 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css?v=team-stores">
-  <script src="ebay-store.js?v=local-sales-import" defer></script>
+  <link rel="stylesheet" href="ebay-store.css?v=store-directory">
+  <script src="ebay-store.js?v=store-directory" defer></script>
 
 </head>
 <body class="portal portal-welcome store-page">
@@ -20,15 +20,22 @@
       <a href="ebay-store-data.html">&#8592; All countries</a>
     </div>
   </header>
-  <main class="container portal-main store-country-main" id="main">
-    <h1 class="store-market-heading"><img class="approved-flag" src="assets/flag-us.png" width="48" height="30" alt=""> USA <span>Store Data</span></h1>
-    <div class="store-actions"><a class="tool-link tool-link-primary" href="ebay-store.html?country=usa">Add eBay store</a></div>
+  <main class="container portal-main store-country-main store-directory" id="main">
+    <div class="store-directory-hero">
+      <img class="store-directory-flag" src="assets/flag-us.png" width="48" height="30" alt="">
+      <h1>USA <span>Store Data</span></h1>
+      <p>Save eBay sellers in this market and review their feedback, active listings, and estimated delivery times.</p>
+    </div>
+    <div class="store-actions store-directory-add">
+      <a class="tool-link tool-link-primary" href="ebay-store.html?country=usa"><span aria-hidden="true">+</span> Add eBay store</a>
+    </div>
     <form id="store-team-search" class="store-team-access" hidden>
       <label>eBay seller username <input name="seller" required maxlength="64"></label>
       <button class="tool-link tool-link-primary" type="submit">Find seller</button>
       <p role="status" class="portal-note"></p>
     </form>
-    <section class="store-records" id="store-records" data-country="usa" aria-label="USA eBay stores"></section>
+    <h2 class="store-directory-saved" id="saved-store-heading">Saved stores</h2>
+    <section class="store-records" id="store-records" data-country="usa" aria-labelledby="saved-store-heading"></section>
   </main>
 </body>
 </html>

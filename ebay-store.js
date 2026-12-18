@@ -198,6 +198,11 @@
     card.append(heading, detailList([
       ['Feedback score', record.reviews], ['Joined', displayJoined(record.joined)], ['Active listings', record.listings]
     ]));
+    const action = document.createElement('span');
+    action.className = 'store-summary-action';
+    action.setAttribute('aria-hidden', 'true');
+    action.textContent = 'View store →';
+    card.append(action);
     return card;
   }
 
