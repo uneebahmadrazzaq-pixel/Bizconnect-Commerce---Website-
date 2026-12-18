@@ -633,12 +633,11 @@
       event.preventDefault();
       if (saving) return;
       if (!team?.shared.connected) {
-        status.textContent = 'Sign in to Team Store Data before saving so your team can see the store.';
-        const access = document.querySelector('#store-team-access');
-        if (access) {
-          access.closest('details').open = true;
-          access.querySelector('input:not([disabled])')?.focus();
-        }
+        const link = document.createElement('a');
+        link.href = 'portal.html#team-store-sign-in';
+        link.className = 'text-link';
+        link.textContent = 'Sign in from Book a call';
+        status.replaceChildren(link, ' to save stores to the team workspace.');
         return;
       }
       status.textContent = '';

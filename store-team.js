@@ -38,17 +38,17 @@
   }
 
   async function setup() {
-    if (!host) return;
-    host.innerHTML = '<form><label>Team email <input type="email" name="email" autocomplete="username" required></label> <label>Password <input type="password" name="password" autocomplete="current-password" required></label> <button class="tool-link" type="submit">Team sign in</button></form><div class="store-actions" hidden><button class="tool-link" type="button" data-import>Import stores from this browser</button><button class="tool-link" type="button" data-signout>Sign out</button></div><p class="portal-note" role="status"></p>';
-    const form = host.querySelector('form');
-    const actions = host.querySelector('.store-actions');
-    const status = host.querySelector('[role=status]');
+    if (host) host.innerHTML = '<form><label>Team email <input type="email" name="email" autocomplete="username" required></label> <label>Password <input type="password" name="password" autocomplete="current-password" required></label> <button class="tool-link" type="submit">Team sign in</button></form><div class="store-actions" hidden><button class="tool-link" type="button" data-import>Import stores from this browser</button><button class="tool-link" type="button" data-signout>Sign out</button></div><p class="portal-note" role="status"></p>';
+    const form = host?.querySelector('form');
+    const actions = host?.querySelector('.store-actions');
+    const status = host?.querySelector('[role=status]');
+    const setStatus = message => { if (status) status.textContent = message; };
     if (!client) {
-      form.hidden = true;
-      status.textContent = 'Team connection unavailable. Browser records are still accessible.';
+      if (form) form.hidden = true;
+      setStatus('Team connection unavailable. Browser records are still accessible.');
       return;
     }
-    form.addEventListener('submit', async event => {
+    form?.addEventListener('submit', async event => {
       event.preventDefault();
       const button = form.querySelector('button');
       button.disabled = true;
@@ -63,7 +63,7 @@
         button.disabled = false;
       }
     });
-    host.querySelector('[data-signout]').addEventListener('click', async () => {
+    host?.querySelector('[data-signout]').addEventListener('click', async () => {
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) status.textContent = error.message;
       else location.reload();
@@ -72,15 +72,15 @@
       const { data: { session }, error } = await client.auth.getSession();
       fail(error);
       if (!session) return;
-      form.hidden = true;
-      actions.hidden = false;
+      if (form) form.hidden = true;
+      if (actions) actions.hidden = false;
       const { data: member, error: memberError } = await client.from('store_team_members')
         .select('user_id').eq('user_id', session.user.id).maybeSingle();
       fail(memberError);
-      const copy = host.querySelector('[data-import]');
-      copy.hidden = !member;
+      const copy = host?.querySelector('[data-import]');
+      if (copy) copy.hidden = !member;
       if (!member) {
-        status.textContent = 'This account is awaiting Store Data team access.';
+        setStatus('This account is awaiting Store Data team access.');
         return;
       }
       const country = document.querySelector('#store-records')?.dataset.country;
@@ -93,7 +93,7 @@
       })).map(row => ({ ...row.data, id: row.id, country: row.country }));
       shared.records = country || id ? await readRecords() : [];
       shared.connected = true;
-      status.textContent = 'Signed in to shared Store Data.';
+      setStatus('Signed in to shared Store Data.');
       if (country) {
         let refreshing = false;
         const refresh = async () => {
@@ -105,9 +105,9 @@
               shared.records = records;
               window.dispatchEvent(new Event('store-team-updated'));
             }
-            status.textContent = 'Signed in to shared Store Data.';
+            setStatus('Signed in to shared Store Data.');
           } catch {
-            status.textContent = 'Could not refresh shared stores. Trying again automatically.';
+            setStatus('Could not refresh shared stores. Trying again automatically.');
           } finally {
             refreshing = false;
           }
@@ -115,7 +115,7 @@
         window.addEventListener('focus', refresh);
         setInterval(refresh, 15000);
       }
-      copy.addEventListener('click', async () => {
+      copy?.addEventListener('click', async () => {
         copy.disabled = true;
         try {
           const rows = localRecords().filter(record => record &&
@@ -137,7 +137,7 @@
         }
       });
     } catch (error) {
-      status.textContent = 'Team Store Data unavailable. ' + error.message;
+      setStatus('Team Store Data unavailable. ' + error.message);
     }
   }
 
