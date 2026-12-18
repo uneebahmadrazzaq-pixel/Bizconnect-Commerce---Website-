@@ -1,29 +1,30 @@
 .team-access-page {
+  --workspace-lime: #c7ea54;
   min-height: 100dvh;
   color: #f7f7f4;
-  background: radial-gradient(ellipse at 15% 100%, #263d1d, transparent 56%), #101111;
+  background: radial-gradient(ellipse at 0 100%, #284b15 0%, #0a1607 34%, transparent 68%), #050505;
   color-scheme: dark;
 }
-.team-access-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px clamp(16px, 5vw, 64px);
+.team-access-main {
+  min-height: 100dvh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(18px, 3vh, 30px);
+  padding: 28px 16px;
 }
-.team-access-header .brand { display: inline-flex; align-items: center; gap: 8px; }
-.team-access-header > a:last-child { font-size: .9rem; color: #d0d3c9; }
-.team-access-main { display: grid; justify-items: center; padding: clamp(25px, 9vh, 88px) 16px 48px; }
+.team-access-brand { font-size: clamp(1rem, 4vw, 1.4rem); }
+.team-access-brand img { flex: none; }
+.team-access-back { font-size: .9rem; color: #d0d3c9; }
 .team-access-card {
-  width: min(100%, 460px);
-  padding: clamp(20px, 5vw, 36px);
-  border: 1px solid #34382f;
-  border-top: 3px solid var(--workspace-lime);
-  border-radius: 18px;
-  background: #191b18;
+  width: min(100%, 420px);
+  padding: clamp(20px, 5vw, 30px);
+  border: 1px solid #2f2d2e;
+  border-radius: 22px;
+  background: #151414;
   box-shadow: 0 24px 60px #0006;
 }
-.team-access-card h1 { margin: 0; font-size: clamp(2rem, 6vw, 2.6rem); }
+.team-access-card h1 { margin: 0; font-size: clamp(1.55rem, 5vw, 1.9rem); }
 .team-access-card h1 + p { margin: 8px 0 24px; color: #c3c8bd; }
 .team-access-card label { display: block; margin: 0 0 5px; font-weight: 650; }
 .team-access-card input {
@@ -33,21 +34,27 @@
   padding: 11px 12px;
   color: inherit;
   font: inherit;
-  background: #111310;
-  border: 1px solid #4c5246;
-  border-radius: 8px;
+  background: #100f10;
+  border: 1px solid #444144;
+  border-radius: 999px;
 }
-.team-password-field { display: flex; gap: 6px; align-items: start; }
+.team-password-field { position: relative; }
+.team-password-field input { padding-inline-end: 76px; }
 .team-password-field button {
-  padding: 11px 12px;
-  background: #303828;
-  color: #f7f7f4;
-  border: 1px solid #4c5246;
-  border-radius: 8px;
+  position: absolute;
+  inset: 4px 4px auto auto;
+  padding: 6px 11px;
+  background: var(--workspace-lime);
+  color: #101012;
+  border: 0;
+  border-radius: 999px;
   font: inherit;
+  font-size: .85rem;
+  font-weight: 650;
   cursor: pointer;
 }
-.team-access-card .tool-link { width: 100%; justify-content: center; border-radius: 8px; }
+.team-access-card .tool-link { width: 100%; justify-content: center; border-radius: 999px; }
+.team-access-card .tool-link:disabled { opacity: .7; }
 .team-access-card .store-actions:not([hidden]) { display: grid; gap: 8px; }
 .team-access-card [hidden], .team-access-status:empty { display: none; }
 .team-access-status { margin: 12px 0 0; color: #d0d3c9; }
