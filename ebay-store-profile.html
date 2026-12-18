@@ -8,8 +8,8 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css?v=sales-period-chart">
-  <script src="ebay-store.js?v=sales-period-chart" defer></script>
+  <link rel="stylesheet" href="ebay-store.css?v=delivery-column-average">
+  <script src="ebay-store.js?v=delivery-column-average" defer></script>
 
 </head>
 <body class="portal portal-welcome store-page">
@@ -23,11 +23,6 @@
   <main class="container portal-main store-country-main" id="main">
     <h1 id="store-profile-title">eBay Store</h1>
     <p class="store-seller-name" id="store-profile-username"></p>
-    <section class="store-delivery-summary" aria-label="Average estimated delivery">
-      <h2>Average estimated delivery</h2>
-      <p id="store-delivery-average" role="status">Checking delivery estimates…</p>
-      <button class="tool-link" type="button" id="store-delivery-resume" hidden>Continue delivery check</button>
-    </section>
     <p id="store-profile-status" class="portal-note" role="status"></p>
     <details class="store-seller-resolution" id="store-seller-resolution">
           <summary>Seller lookup help</summary>
@@ -45,9 +40,21 @@
     <section class="store-listings" aria-labelledby="store-listings-heading">
       <h2 id="store-listings-heading">Active listings</h2>
       <p class="portal-note" id="store-sales-coverage">eBay sold counts load automatically for UK listings when available.</p>
+      <button class="tool-link" type="button" id="store-delivery-resume" hidden>Retry listing and delivery check</button>
       <div class="store-table-scroll" role="region" aria-label="eBay listings" tabindex="0">
         <table class="store-table">
-          <thead><tr><th scope="col">Listing title and eBay link</th><th scope="col">Estimated delivery</th><th scope="col">Price</th><th scope="col">Variations</th><th scope="col">Total sold</th></tr></thead>
+          <thead><tr>
+            <th scope="col">Listing title and eBay link</th>
+            <th scope="col">
+              Estimated delivery
+              <span class="store-delivery-summary" role="status">
+                <span>Average delivery time</span>
+                <strong id="store-delivery-average">Checking…</strong>
+                <span id="store-delivery-coverage"></span>
+              </span>
+            </th>
+            <th scope="col">Price</th><th scope="col">Variations</th><th scope="col">Total sold</th>
+          </tr></thead>
           <tbody id="store-listing-rows"></tbody>
         </table>
       </div>

@@ -275,7 +275,6 @@
       status.textContent = 'This store is unavailable in this browser.';
       resolver.hidden = true;
       document.querySelector('.store-listings').hidden = true;
-      document.querySelector('.store-delivery-summary').hidden = true;
     } else {
       const seller = record.username || sellerFromLink(storeURL(record.link));
       const marketplace = marketplaces[record.country];
@@ -353,6 +352,7 @@
       let deliverySum = 0;
       const today = new Date().toISOString().slice(0, 10);
       const summary = document.querySelector('#store-delivery-average');
+      const deliveryCoverage = document.querySelector('#store-delivery-coverage');
       const resume = document.querySelector('#store-delivery-resume');
       title.textContent = record.name || seller;
       username.textContent = seller ? 'Seller · ' + seller : '';
@@ -496,8 +496,9 @@
 
       function renderDelivery(note = '') {
         const average = estimated ? (deliverySum / estimated).toFixed(1) + ' days' : 'No usable estimates yet';
-        summary.textContent = average + ' · ' + estimated + ' of ' + seen.size +
-          ' checked listings had estimates. Uses the latest estimated delivery date. ' + note;
+        summary.textContent = average;
+        deliveryCoverage.textContent = estimated + ' of ' + seen.size +
+          ' listings had estimates. Based on the latest delivery date. ' + note;
       }
 
       async function loadAllListings() {
@@ -540,7 +541,6 @@
       }
 
       renderProfile();
-      resume.textContent = 'Retry listing and delivery check';
       resume.addEventListener('click', loadAllListings);
       if (marketplace === 'EBAY_GB') {
         const refreshTracking = async () => {
