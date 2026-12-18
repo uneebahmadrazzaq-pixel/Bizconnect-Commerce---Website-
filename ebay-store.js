@@ -139,7 +139,12 @@
       const comparison = document.createElement('div');
       comparison.className = 'store-trend-comparison';
       const label = document.createElement('h4');
-      label.textContent = 'Last ' + recent + ' days · ' + (direction > 0 ? 'Increasing' : direction < 0 ? 'Decreasing' : 'Steady');
+      const trend = direction > 0 ? 'Increasing' : direction < 0 ? 'Decreasing' : 'Steady';
+      const change = previous === 0
+        ? current === 0 ? '0%' : 'Started from zero sales'
+        : new Intl.NumberFormat(undefined, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 2 })
+          .format((current * previousDays - previous * recent) / (previous * recent));
+      label.textContent = 'Last ' + recent + ' days · ' + trend + ' (' + change + ')';
       comparison.append(label);
       for (const [name, pace] of [['Last ' + recent + ' days', current / recent], [older, previous / previousDays]]) {
         const row = document.createElement('div');
