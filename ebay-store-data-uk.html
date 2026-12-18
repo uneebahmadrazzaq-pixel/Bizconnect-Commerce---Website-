@@ -8,7 +8,7 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css?v=team-stores">
+  <link rel="stylesheet" href="ebay-store.css?v=uk-store-directory">
   <script src="ebay-store.js?v=local-sales-import" defer></script>
 
 </head>
@@ -20,15 +20,22 @@
       <a href="ebay-store-data.html">&#8592; All countries</a>
     </div>
   </header>
-  <main class="container portal-main store-country-main" id="main">
-    <h1 class="store-market-heading"><img class="approved-flag" src="assets/flag-gb.png" width="48" height="30" alt=""> UK <span>Store Data</span></h1>
-    <div class="store-actions"><a class="tool-link tool-link-primary" href="ebay-store.html?country=uk">Add eBay store</a></div>
+  <main class="container portal-main store-country-main store-uk-directory" id="main">
+    <div class="store-uk-hero">
+      <img class="store-uk-flag" src="assets/flag-gb.png" width="48" height="30" alt="">
+      <h1>UK <span>Store Data</span></h1>
+      <p>Save UK eBay sellers and review their feedback, active listings, and estimated delivery times.</p>
+    </div>
+    <div class="store-actions store-uk-add">
+      <a class="tool-link tool-link-primary" href="ebay-store.html?country=uk"><span aria-hidden="true">+</span> Add eBay store</a>
+    </div>
     <form id="store-team-search" class="store-team-access" hidden>
       <label>eBay seller username <input name="seller" required maxlength="64"></label>
       <button class="tool-link tool-link-primary" type="submit">Find seller</button>
       <p role="status" class="portal-note"></p>
     </form>
-    <section class="store-records" id="store-records" data-country="uk" aria-label="UK eBay stores"></section>
+    <h2 class="store-uk-saved" id="uk-saved-stores">Saved stores</h2>
+    <section class="store-records" id="store-records" data-country="uk" aria-labelledby="uk-saved-stores"></section>
   </main>
 </body>
 </html>

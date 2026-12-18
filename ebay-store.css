@@ -121,3 +121,25 @@
 .store-team-access input { padding: 8px; border-radius: 6px; color: inherit; background: #18181a; border: 1px solid #45454d; }
 .store-team-access p:empty { display: none; }
 .store-sales-pending { color: #bcbcc1; font-size: .85em; }
+
+.store-page .store-uk-directory { padding-top: clamp(6px, 1vw, 14px); }
+.store-uk-hero {
+  padding: 0 12px 24px;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 14%, #cde97812, transparent 65%);
+}
+.store-uk-flag { display: block; margin: 0 auto 10px; border-radius: 4px; object-fit: cover; }
+.store-page .store-uk-hero h1 { font-size: clamp(2.6rem, 6vw, 5.75rem); margin: 0 auto 10px; }
+.store-uk-hero p { max-width: 42rem; margin: 0 auto; color: var(--workspace-muted); }
+.store-uk-add { margin-top: 0; }
+.store-uk-add .tool-link { width: 100%; justify-content: center; gap: 8px; border-radius: 12px; }
+.store-uk-add .tool-link span { font-size: 1.2em; line-height: 1; }
+.store-uk-saved { margin: 28px 0 12px; font-size: 1.15rem; text-align: left; }
+.store-uk-directory .store-records { align-items: stretch; margin-top: 0; }
+.store-uk-directory .store-summary-card { padding: clamp(14px, 1.3vw, 22px); border-radius: 14px; }
+.store-uk-directory .store-summary-card:hover,
+.store-uk-directory .store-summary-card:focus-visible { background: #1c2116; }
+.store-uk-directory .store-summary-card h2 { color: var(--workspace-lime); }
+.store-uk-directory .store-summary-card dl { gap: 10px; margin-bottom: 0; }
+.store-uk-directory .store-summary-card dd { font-weight: 650; }
+.store-uk-directory .store-empty { padding: 20px; border: 1px solid #303034; border-radius: 14px; color: var(--workspace-muted); }
