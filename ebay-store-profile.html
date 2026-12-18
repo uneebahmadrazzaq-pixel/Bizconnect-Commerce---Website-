@@ -9,10 +9,8 @@
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
   <link rel="stylesheet" href="ebay-store.css?v=team-stores">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" defer></script>
-  <script src="store-team.js" defer></script>
   <script src="store-zik-import.js" defer></script>
-  <script src="ebay-store.js?v=team-stores" defer></script>
+  <script src="ebay-store.js?v=local-sales-import" defer></script>
 
 </head>
 <body class="portal portal-welcome store-page">
@@ -24,7 +22,6 @@
     </div>
   </header>
   <main class="container portal-main store-country-main" id="main">
-    <section id="store-team-access" class="store-team-access" aria-label="Team access"></section>
     <h1 id="store-profile-title">eBay Store</h1>
     <p class="store-seller-name" id="store-profile-username"></p>
     <section class="store-delivery-summary" aria-label="Average estimated delivery">
@@ -51,8 +48,8 @@
       <form id="store-zik-import" class="store-team-access" hidden>
         <label>ZIK sales CSV <input type="file" name="file" accept=".csv,text/csv" required></label>
         <button type="submit" class="tool-link">Import listing sales</button>
-        <p class="portal-note">Use eBay Item ID or Listing URL, plus Total Sales, 7 Day Sales, 14 Day Sales or 30 Day Sales. Import a report for this seller.</p>
-        <p role="status" class="portal-note"></p>
+        <p class="portal-note">Use eBay Item ID or Listing URL, plus Total Sales, 7 Day Sales, 14 Day Sales or 30 Day Sales. Import a report for this seller. Sales appear beside matching eBay listings.</p>
+        <p role="status" class="portal-note">Import a ZIK CSV to populate the sales columns.</p>
       </form>
       <div class="store-table-scroll" role="region" aria-label="eBay listings" tabindex="0">
         <table class="store-table">

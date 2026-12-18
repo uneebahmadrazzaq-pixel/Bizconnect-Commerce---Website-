@@ -334,40 +334,50 @@
       const updateSales = (cells, metrics) => cells.forEach((cell, i) => {
         cell.textContent = metrics?.[salesFields[i]]?.toLocaleString() ?? '—';
       });
+      const salesStorageKey = 'bizconnect-zik-sales-v1:' + record.id;
+      const readLocalSales = () => JSON.parse(localStorage.getItem(salesStorageKey) ?? '[]');
+
       async function refreshSales() {
-        const sales = await team.readSales(record.id);
+        const sales = team?.shared.connected ? await team.readSales(record.id) : readLocalSales();
         salesByItem.clear();
         for (const item of sales) salesByItem.set(item.item_id, item);
         for (const [id, groups] of salesCells) {
           groups.forEach(cells => updateSales(cells, salesByItem.get(id)));
         }
-        if (sales.length) salesStatus.textContent = sales.length + ' listings with imported sales figures.';
+        salesStatus.textContent = sales.length ? sales.length + ' listing sales records loaded. Figures appear where item IDs match.' :
+          'Import a ZIK CSV to populate the sales columns.';
       }
-      if (team?.shared.connected) {
-        importForm.hidden = false;
-        refreshSales().catch(error => { salesStatus.textContent = error.message; });
-        importForm.addEventListener('submit', async event => {
-          event.preventDefault();
-          const file = importForm.elements.file.files[0];
-          if (!file) return;
-          const button = importForm.querySelector('button');
-          button.disabled = true;
-          let imported = false;
-          try {
-            if (file.size > 4 * 1024 * 1024) throw new Error('Choose a CSV file smaller than 4 MB.');
-            const entries = csv.read(await file.text());
-            const count = await team.importSales(record.id, entries);
-            imported = true;
-            salesStatus.textContent = count + ' listing sales records imported.';
-            await refreshSales();
-            importForm.reset();
-          } catch (error) {
-            salesStatus.textContent = (imported ? 'Import saved, but display could not refresh. ' : '') + error.message;
-          } finally {
-            button.disabled = false;
+
+      importForm.hidden = false;
+      refreshSales().catch(error => { salesStatus.textContent = error.message; });
+      importForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const file = importForm.elements.file.files[0];
+        if (!file) return;
+        const button = importForm.querySelector('button');
+        if (button.disabled) return;
+        button.disabled = true;
+        let imported = false;
+        try {
+          if (file.size > 4 * 1024 * 1024) throw new Error('Choose a CSV file smaller than 4 MB.');
+          const entries = csv.read(await file.text());
+          if (team?.shared.connected) {
+            await team.importSales(record.id, entries);
+          } else {
+            const merged = new Map(readLocalSales().map(item => [item.item_id, item]));
+            for (const item of entries) merged.set(item.item_id, { ...merged.get(item.item_id), ...item });
+            localStorage.setItem(salesStorageKey, JSON.stringify([...merged.values()]));
           }
-        });
-      }
+          imported = true;
+          await refreshSales();
+          salesStatus.textContent = entries.length + ' listing sales records imported. Figures appear where item IDs match.';
+          importForm.reset();
+        } catch (error) {
+          salesStatus.textContent = (imported ? 'Import saved, but display could not refresh. ' : '') + error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
       let offset = 0;
       const variationJobs = new Map();
       const pendingVariations = [];
@@ -450,7 +460,7 @@
         const itemId = csv.itemId(item.id) || csv.itemId(item.url);
         const cells = salesFields.map(() => row.insertCell());
         updateSales(cells, salesByItem.get(itemId));
-        if (itemId && team?.shared.connected) {
+        if (itemId) {
           if (!salesCells.has(itemId)) salesCells.set(itemId, []);
           salesCells.get(itemId).push(cells);
         }
