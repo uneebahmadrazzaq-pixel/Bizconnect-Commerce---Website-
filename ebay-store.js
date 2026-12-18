@@ -1,4 +1,6 @@
-(() => {
+(async () => {
+  const team = window.storeTeam;
+  await team?.ready;
   const storageKey = 'bizconnect-ebay-stores-v1';
   const countries = { uk: 'UK', usa: 'USA', germany: 'Germany', australia: 'Australia' };
   const marketplaces = { uk: 'EBAY_GB', usa: 'EBAY_US', germany: 'EBAY_DE', australia: 'EBAY_AU' };
@@ -21,6 +23,7 @@
   const list = document.querySelector('#store-records');
 
   function readStores() {
+    if (team?.shared.connected) return team.shared.records.slice();
     const records = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
     if (!Array.isArray(records)) throw new Error('Store records could not be read.');
     return records;
@@ -215,6 +218,42 @@
         empty('Store records could not be read in this browser.');
       }
     }
+    const search = document.querySelector('#store-team-search');
+    if (team?.shared.connected && search) {
+      search.hidden = false;
+      search.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = search.querySelector('button');
+        const note = search.querySelector('[role=status]');
+        const seller = search.elements.seller.value.trim();
+        if (!/^[A-Za-z0-9_.-]{1,64}$/.test(seller)) {
+          note.textContent = 'Enter an exact eBay seller username.';
+          return;
+        }
+        const existing = readStores().find(record => record.username?.toLowerCase() === seller.toLowerCase());
+        if (existing) {
+          location.href = 'ebay-store-profile.html?id=' + encodeURIComponent(existing.id);
+          return;
+        }
+        button.disabled = true;
+        note.textContent = 'Looking up seller on eBay…';
+        try {
+          const country = list.dataset.country;
+          const details = await lookupEbayStore({ seller, marketplace: marketplaces[country] });
+          if (!details.username) throw new Error('eBay returned no matching seller. Verify the username.');
+          const domains = { uk: 'co.uk', usa: 'com', germany: 'de', australia: 'com.au' };
+          const record = { id: crypto.randomUUID(), country, name: details.username, username: details.username,
+            link: 'https://www.ebay.' + domains[country] + '/usr/' + encodeURIComponent(details.username),
+            reviews: details.feedbackScore, listings: details.listings,
+            feedbackPercentage: details.feedbackPercentage, sellerType: details.sellerType };
+          await team.save(record);
+          location.href = 'ebay-store-profile.html?id=' + encodeURIComponent(record.id);
+        } catch (error) {
+          note.textContent = error.message;
+          button.disabled = false;
+        }
+      });
+    }
     render();
     window.addEventListener('pageshow', render);
     window.addEventListener('storage', event => { if (event.key === storageKey) render(); });
@@ -278,13 +317,57 @@
           if (positive != null) updated.feedbackPercentage = positive;
           if (type != null) updated.sellerType = type;
           if (metrics.listings != null) updated.listings = String(metrics.listings);
-          localStorage.setItem(storageKey, JSON.stringify(records.map((saved, i) => i === index ? updated : saved)));
+          if (team?.shared.connected) await team.save(updated);
+          else localStorage.setItem(storageKey, JSON.stringify(records.map((saved, i) => i === index ? updated : saved)));
           location.reload();
         } catch (error) {
           sellerStatus.textContent = error.message;
           verify.disabled = false;
         }
       });
+      const salesByItem = new Map();
+      const salesCells = new Map();
+      const salesFields = ['lifetime_sales', 'sales_7', 'sales_14', 'sales_30'];
+      const csv = window.storeZikImport;
+      const importForm = document.querySelector('#store-zik-import');
+      const salesStatus = importForm.querySelector('[role=status]');
+      const updateSales = (cells, metrics) => cells.forEach((cell, i) => {
+        cell.textContent = metrics?.[salesFields[i]]?.toLocaleString() ?? '—';
+      });
+      async function refreshSales() {
+        const sales = await team.readSales(record.id);
+        salesByItem.clear();
+        for (const item of sales) salesByItem.set(item.item_id, item);
+        for (const [id, groups] of salesCells) {
+          groups.forEach(cells => updateSales(cells, salesByItem.get(id)));
+        }
+        if (sales.length) salesStatus.textContent = sales.length + ' listings with imported sales figures.';
+      }
+      if (team?.shared.connected) {
+        importForm.hidden = false;
+        refreshSales().catch(error => { salesStatus.textContent = error.message; });
+        importForm.addEventListener('submit', async event => {
+          event.preventDefault();
+          const file = importForm.elements.file.files[0];
+          if (!file) return;
+          const button = importForm.querySelector('button');
+          button.disabled = true;
+          let imported = false;
+          try {
+            if (file.size > 4 * 1024 * 1024) throw new Error('Choose a CSV file smaller than 4 MB.');
+            const entries = csv.read(await file.text());
+            const count = await team.importSales(record.id, entries);
+            imported = true;
+            salesStatus.textContent = count + ' listing sales records imported.';
+            await refreshSales();
+            importForm.reset();
+          } catch (error) {
+            salesStatus.textContent = (imported ? 'Import saved, but display could not refresh. ' : '') + error.message;
+          } finally {
+            button.disabled = false;
+          }
+        });
+      }
       let offset = 0;
       const variationJobs = new Map();
       const pendingVariations = [];
@@ -364,6 +447,13 @@
         const price = row.insertCell();
         price.textContent = money(item.price);
         const variations = row.insertCell();
+        const itemId = csv.itemId(item.id) || csv.itemId(item.url);
+        const cells = salesFields.map(() => row.insertCell());
+        updateSales(cells, salesByItem.get(itemId));
+        if (itemId && team?.shared.connected) {
+          if (!salesCells.has(itemId)) salesCells.set(itemId, []);
+          salesCells.get(itemId).push(cells);
+        }
         if (!item.group) {
           variations.textContent = '—';
           return;
@@ -587,7 +677,10 @@
         const index = records.findIndex(item => item?.id === record.id);
         if (index < 0) records.push(record);
         else records[index] = record;
-        localStorage.setItem(storageKey, JSON.stringify(records));
+        if (team?.shared.connected) {
+          await team.save(record);
+          team.shared.records = records;
+        } else localStorage.setItem(storageKey, JSON.stringify(records));
         marketLink.href = 'ebay-store-profile.html?id=' + encodeURIComponent(record.id);
         marketLink.textContent = 'View saved store';
         marketLink.hidden = false;
@@ -597,7 +690,7 @@
         }
         if (id) savedProfile = record;
       } catch {
-        status.textContent = 'This browser could not save the store.';
+        status.textContent = team?.shared.connected ? 'Shared Store Data could not save the store.' : 'This browser could not save the store.';
       }
     });
   }

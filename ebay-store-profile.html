@@ -8,8 +8,12 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css?v=zik-trend">
-  <script src="ebay-store.js?v=profile-lookup" defer></script>
+  <link rel="stylesheet" href="ebay-store.css?v=team-stores">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" defer></script>
+  <script src="store-team.js" defer></script>
+  <script src="store-zik-import.js" defer></script>
+  <script src="ebay-store.js?v=team-stores" defer></script>
+
 </head>
 <body class="portal portal-welcome store-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -20,6 +24,7 @@
     </div>
   </header>
   <main class="container portal-main store-country-main" id="main">
+    <section id="store-team-access" class="store-team-access" aria-label="Team access"></section>
     <h1 id="store-profile-title">eBay Store</h1>
     <p class="store-seller-name" id="store-profile-username"></p>
     <section class="store-delivery-summary" aria-label="Average estimated delivery">
@@ -43,9 +48,15 @@
     <section class="store-record" id="store-profile" aria-label="Seller profile"></section>
     <section class="store-listings" aria-labelledby="store-listings-heading">
       <h2 id="store-listings-heading">Active listings</h2>
+      <form id="store-zik-import" class="store-team-access" hidden>
+        <label>ZIK sales CSV <input type="file" name="file" accept=".csv,text/csv" required></label>
+        <button type="submit" class="tool-link">Import listing sales</button>
+        <p class="portal-note">Use eBay Item ID or Listing URL, plus Total Sales, 7 Day Sales, 14 Day Sales or 30 Day Sales. Import a report for this seller.</p>
+        <p role="status" class="portal-note"></p>
+      </form>
       <div class="store-table-scroll" role="region" aria-label="eBay listings" tabindex="0">
         <table class="store-table">
-          <thead><tr><th scope="col">Listing title and eBay link</th><th scope="col">Estimated delivery</th><th scope="col">Price</th><th scope="col">Variations</th></tr></thead>
+          <thead><tr><th scope="col">Listing title and eBay link</th><th scope="col">Estimated delivery</th><th scope="col">Price</th><th scope="col">Variations</th><th scope="col">Total sold</th><th scope="col">7-day sales</th><th scope="col">14-day sales</th><th scope="col">30-day sales</th></tr></thead>
           <tbody id="store-listing-rows"></tbody>
         </table>
       </div>

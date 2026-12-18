@@ -8,8 +8,11 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css?v=verified-seller">
-  <script src="ebay-store.js?v=profile-lookup" defer></script>
+  <link rel="stylesheet" href="ebay-store.css?v=team-stores">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" defer></script>
+  <script src="store-team.js" defer></script>
+  <script src="ebay-store.js?v=team-stores" defer></script>
+
 </head>
 <body class="portal portal-welcome store-page store-entry-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -21,6 +24,7 @@
     </div>
   </header>
   <main class="container portal-main" id="main">
+    <section id="store-team-access" class="store-team-access" aria-label="Team access"></section>
     <form class="store-form" id="store-form">
       <div class="store-fields store-entry-fields">
         <fieldset class="store-entry-section">

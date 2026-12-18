@@ -102,3 +102,7 @@
 .store-trend-row + .store-trend-row .store-trend-track span { background: #85858b; }
 .store-listing-title { display: flex; align-items: center; gap: 12px; }
 .store-listing-title img { object-fit: contain; border-radius: 6px; background: #222226; flex: none; }
+.store-team-access { margin: 12px 0; padding: 12px 16px; text-align: left; border: 1px solid #37373d; border-radius: 12px; }
+.store-team-access input { padding: 8px; border-radius: 6px; color: inherit; background: #18181a; border: 1px solid #45454d; }
+.store-team-access p:empty { display: none; }
+.store-listings:has(#store-zik-import) .store-table { min-width: 1020px; }
