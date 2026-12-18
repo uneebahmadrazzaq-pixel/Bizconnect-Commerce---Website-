@@ -8,9 +8,9 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css?v=sales-date-layout">
+  <link rel="stylesheet" href="ebay-store.css?v=store-sold-total">
   <script src="store-zik-import.js" defer></script>
-  <script src="ebay-store.js?v=sales-date-layout" defer></script>
+  <script src="ebay-store.js?v=store-sold-total" defer></script>
 
 </head>
 <body class="portal portal-welcome store-page">
@@ -48,13 +48,13 @@
       <form id="store-zik-import" class="store-team-access" hidden>
         <label>ZIK sales CSV <input type="file" name="file" accept=".csv,text/csv" required></label>
         <button type="submit" class="tool-link">Import listing sales</button>
-        <p class="portal-note">Use eBay Item ID or Listing URL, plus Total Sales, 7 Day Sales, 14 Day Sales or 30 Day Sales. Import a report for this seller. Sales appear beside matching eBay listings.</p>
-        <p role="status" class="portal-note">Import a ZIK CSV to populate the sales columns.</p>
+        <p class="portal-note">Use eBay Item ID or Listing URL and Total Sales. Totals appear beside matching eBay listings.</p>
+        <p role="status" class="portal-note"></p>
       </form>
       <p class="portal-note" id="store-sales-coverage">Sales figures appear after importing a ZIK CSV for this seller.</p>
       <div class="store-table-scroll" role="region" aria-label="eBay listings" tabindex="0">
         <table class="store-table">
-          <thead><tr><th scope="col">Listing title and eBay link</th><th scope="col">Estimated delivery</th><th scope="col">Price</th><th scope="col">Variations</th><th scope="col">Total sold</th><th scope="col">7-day sales</th><th scope="col">14-day sales</th><th scope="col">30-day sales</th></tr></thead>
+          <thead><tr><th scope="col">Listing title and eBay link</th><th scope="col">Estimated delivery</th><th scope="col">Price</th><th scope="col">Variations</th><th scope="col">Total sold</th></tr></thead>
           <tbody id="store-listing-rows"></tbody>
         </table>
       </div>

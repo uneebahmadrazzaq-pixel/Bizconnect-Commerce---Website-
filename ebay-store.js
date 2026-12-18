@@ -329,43 +329,25 @@
       const trackedSales = new Map();
       const salesCoverage = document.querySelector('#store-sales-coverage');
       const salesCells = new Map();
-      const salesFields = ['lifetime_sales', 'sales_7', 'sales_14', 'sales_30'];
       const csv = window.storeZikImport;
       const importForm = document.querySelector('#store-zik-import');
       const salesStatus = importForm.querySelector('[role=status]');
-      const trackingDate = new Intl.DateTimeFormat('en-GB', {
-        day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
-      });
-      const updateSales = (cells, id) => {
-        const metrics = listingSales(id);
+      const updateSales = (cell, id) => {
         const tracked = trackedSales.get(id);
-        cells.forEach((cell, i) => {
-          const field = salesFields[i];
-          const value = metrics[field];
-          const date = tracked?.[field.replace('sales_', 'available_')];
-          cell.classList.toggle('store-sales-pending', value == null && marketplace === 'EBAY_GB');
-          cell.classList.toggle('store-sales-date', value == null && Boolean(date) && marketplace === 'EBAY_GB');
-          cell.textContent = value != null ? value.toLocaleString() :
-            marketplace !== 'EBAY_GB' ? '—' :
-            date ? trackingDate.format(new Date(date + 'T00:00:00Z')) :
-            tracked?.lifetime_sales != null ? 'Awaiting snapshot' :
-            tracked ? 'eBay count unavailable' : 'Awaiting first count';
-        });
+        const value = tracked?.lifetime_sales ?? salesByItem.get(id)?.lifetime_sales;
+        cell.classList.toggle('store-sales-pending', value == null && marketplace === 'EBAY_GB');
+        cell.textContent = value?.toLocaleString() ??
+          (marketplace !== 'EBAY_GB' ? '—' : tracked ? 'eBay count unavailable' : 'Awaiting first count');
       };
       const salesStorageKey = 'bizconnect-zik-sales-v1:' + record.id;
       const readLocalSales = () => JSON.parse(localStorage.getItem(salesStorageKey) ?? '[]');
-      function listingSales(id) {
-        const imported = salesByItem.get(id);
-        const tracked = trackedSales.get(id);
-        return Object.fromEntries(salesFields.map(field => [field, tracked?.[field] ?? imported?.[field]]));
-      }
 
       function renderSalesCoverage() {
         if (!salesCoverage) return;
         if (record.country === 'uk') {
           const available = [...trackedSales.values()].filter(item => item.lifetime_sales != null).length;
           salesCoverage.textContent = available + ' of ' + salesCells.size +
-            ' listings have an eBay sold-count estimate. Dates show the earliest possible results in Pakistan time, subject to eBay providing a count that day.';
+            ' listings have an eBay sold-count estimate.';
           return;
         }
         if (!salesByItem.size) {
@@ -387,7 +369,7 @@
         }
         renderSalesCoverage();
         salesStatus.textContent = sales.length ? sales.length + ' listing sales records loaded. Figures appear where item IDs match.' :
-          'Import a ZIK CSV to populate the sales columns.';
+          'eBay counts appear automatically for UK listings when available.';
       }
 
       importForm.hidden = false;
@@ -448,8 +430,7 @@
           ['Active listings', data.listings ?? record.listings],
           ['Country', countries[record.country]],
           ['Store link', ebayLink(record.link, 'Open eBay store')],
-          ['Label', record.label], ['Shipping days', record.shipping],
-          ['Sales in last 30 days', record.sales30], ['Sales in last 90 days', record.sales90]
+          ['Label', record.label]
         ]), edit);
         appendZikMetrics(profile, record);
       };
@@ -500,11 +481,11 @@
         price.textContent = money(item.price);
         const variations = row.insertCell();
         const itemId = csv.itemId(item.id) || csv.itemId(item.url);
-        const cells = salesFields.map(() => row.insertCell());
-        updateSales(cells, itemId);
+        const soldCell = row.insertCell();
+        updateSales(soldCell, itemId);
         if (itemId) {
           if (!salesCells.has(itemId)) salesCells.set(itemId, []);
-          salesCells.get(itemId).push(cells);
+          salesCells.get(itemId).push(soldCell);
         }
         if (!item.group) {
           variations.textContent = '—';
