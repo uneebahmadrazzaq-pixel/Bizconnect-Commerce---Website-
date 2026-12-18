@@ -8,9 +8,9 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=cards">
-  <link rel="stylesheet" href="team-access.css?v=centered-sign-in">
+  <link rel="stylesheet" href="team-access.css?v=account-options">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" defer></script>
-  <script src="store-team.js?v=team-access-page" defer></script>
+  <script src="store-team.js?v=account-options" defer></script>
 </head>
 <body class="team-access-page">
   <main class="team-access-main">
@@ -22,12 +22,26 @@
         <form method="post">
           <label for="team-email">Team email</label>
           <input id="team-email" name="email" type="email" autocomplete="username" required>
-          <label for="team-password">Password</label>
+          <div class="team-password-label">
+            <label for="team-password">Password</label>
+            <a href="?mode=forgot">Forgot your password?</a>
+          </div>
           <div class="team-password-field">
             <input id="team-password" name="password" type="password" autocomplete="current-password" required>
             <button type="button" data-password-toggle aria-controls="team-password">Show</button>
           </div>
           <button class="tool-link tool-link-primary" type="submit" disabled>Sign in</button>
+          <p class="team-access-switch">Need an account? <a href="?mode=signup">Sign up</a></p>
+        </form>
+        <form method="post" data-account-form hidden>
+          <label for="team-account-email">Team email</label>
+          <input id="team-account-email" name="email" type="email" autocomplete="username" required>
+          <div data-new-password hidden>
+            <label for="team-new-password">New password</label>
+            <input id="team-new-password" name="password" type="password" autocomplete="new-password" minlength="8" disabled>
+          </div>
+          <button class="tool-link tool-link-primary" type="submit" disabled>Continue</button>
+          <p class="team-access-switch"><a href="team-access.html">Back to sign in</a></p>
         </form>
         <div class="store-actions" hidden>
           <a class="tool-link tool-link-primary" href="portal.html" data-team-tools hidden>Open team tools</a>

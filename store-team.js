@@ -47,6 +47,70 @@
       setStatus('Team connection unavailable. Browser records are still accessible.');
       return;
     }
+    const accountForm = host?.querySelector('[data-account-form]');
+    const accessUrl = new URL('team-access.html', location.href);
+    const requestedMode = new URLSearchParams(location.search).get('mode');
+    let mode = ['signup', 'forgot', 'reset'].includes(requestedMode) ? requestedMode : null;
+    const accountSubmit = accountForm?.querySelector('button[type=submit]');
+    function showAccountForm() {
+      const [title, description, action] = {
+        signup: ['Sign up', 'Create an account with your team email. Store Data access requires approval.', 'Create account'],
+        forgot: ['Forgot your password?', 'Enter your email to receive a password reset link.', 'Send reset link'],
+        reset: ['Choose a new password', 'Enter a new password for your team account.', 'Update password']
+      }[mode];
+      const heading = document.querySelector('#team-access-title');
+      heading.textContent = title;
+      heading.nextElementSibling.textContent = description;
+      form.hidden = true;
+      actions.hidden = true;
+      accountForm.hidden = false;
+      const email = accountForm.elements.email;
+      email.disabled = mode === 'reset';
+      email.hidden = email.disabled;
+      accountForm.querySelector('label[for=team-account-email]').hidden = email.disabled;
+      const password = accountForm.elements.password;
+      password.disabled = mode === 'forgot';
+      password.required = !password.disabled;
+      accountForm.querySelector('[data-new-password]').hidden = password.disabled;
+      accountSubmit.textContent = action;
+      accountSubmit.disabled = mode === 'reset';
+    }
+    if (accountForm && mode) showAccountForm();
+    if (accountForm) client.auth.onAuthStateChange((event) => {
+      if (event !== 'PASSWORD_RECOVERY') return;
+      mode = 'reset';
+      showAccountForm();
+      accountSubmit.disabled = false;
+    });
+    accountForm?.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (accountSubmit.disabled) return;
+      accountSubmit.disabled = true;
+      setStatus('');
+      try {
+        const { email, password } = Object.fromEntries(new FormData(accountForm));
+        if (mode === 'signup') {
+          const { error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: accessUrl.href } });
+          fail(error);
+          accountForm.reset();
+          setStatus('Check your email for the confirmation link. Once confirmed, ask your team admin to approve Store Data access.');
+        } else if (mode === 'forgot') {
+          const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: accessUrl.href });
+          fail(error);
+          setStatus('If your account exists, you’ll receive a password reset link by email.');
+        } else {
+          const { error } = await client.auth.updateUser({ password });
+          fail(error);
+          accountForm.reset();
+          setStatus('Password updated. You can now return to Team access.');
+          mode = null;
+        }
+      } catch (error) {
+        setStatus(error.message);
+      } finally {
+        accountSubmit.disabled = !mode;
+      }
+    });
     const toggle = form?.querySelector('[data-password-toggle]');
     toggle?.addEventListener('click', () => {
       const password = form.elements.password;
@@ -79,6 +143,11 @@
     try {
       const { data: { session }, error } = await client.auth.getSession();
       fail(error);
+      if (accountForm && mode) {
+        if (mode === 'reset' && session) accountSubmit.disabled = false;
+        else if (mode === 'reset') setStatus('This reset link is unavailable. Request a new link from the sign-in page.');
+        return;
+      }
       if (!session) return;
       if (form) form.hidden = true;
       if (actions) actions.hidden = false;

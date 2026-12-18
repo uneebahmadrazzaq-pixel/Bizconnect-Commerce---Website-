@@ -58,3 +58,7 @@
 .team-access-card .store-actions:not([hidden]) { display: grid; gap: 8px; }
 .team-access-card [hidden], .team-access-status:empty { display: none; }
 .team-access-status { margin: 12px 0 0; color: #d0d3c9; }
+.team-password-label { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.team-password-label a, .team-access-switch a { text-decoration: underline; text-underline-offset: 3px; }
+.team-password-label a { font-size: .86rem; }
+.team-access-switch { margin: 14px 0 0; text-align: center; font-size: .9rem; }
