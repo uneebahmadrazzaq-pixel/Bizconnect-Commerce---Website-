@@ -287,7 +287,6 @@
       const sellerStatus = document.querySelector('#store-seller-status');
       const verify = sellerForm.querySelector('[type=submit]');
       sellerForm.elements.usernameOverride.value = seller || '';
-      resolver.open = Boolean(record.lookupFailed);
       sellerForm.addEventListener('submit', async event => {
         event.preventDefault();
         if (verify.disabled) return;
@@ -519,6 +518,7 @@
               renderDelivery('Waiting…');
             });
             renderProfile(data);
+            if (data.username || data.items.length) resolver.hidden = false;
             for (const item of data.items) {
               const key = item.id || item.url;
               if (key && seen.has(key)) continue;
@@ -537,10 +537,12 @@
             if (finished) break;
           }
         } catch (error) {
-          status.textContent = error.status === 422 ? error.message + ' Use Seller lookup help below to verify the seller.' : error.message;
+          status.textContent = error.status === 422 && !resolver.hidden
+            ? error.message + ' Use Seller lookup help below to verify the seller.'
+            : error.message;
           renderDelivery('Paused');
           resume.hidden = error.status === 422;
-          if (error.status === 422) resolver.open = true;
+          if (error.status === 422 && !resolver.hidden) resolver.open = true;
         } finally {
           listingsLoading = false;
           fillVariations();
