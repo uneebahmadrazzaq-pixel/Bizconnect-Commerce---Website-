@@ -115,65 +115,65 @@
     }
     wrapper.append(table);
     section.append(heading, wrapper);
-    const comparisons = [
-      { recent: 7, total: 14, older: 'Previous 7 days' },
-      { recent: 14, total: 30, older: 'Previous 16 days' }
-    ];
     const chart = document.createElement('div');
     chart.className = 'store-trend';
     const title = document.createElement('h3');
-    title.textContent = 'Sales pace · items sold per day';
-    chart.append(title);
-    const notes = [];
-    const valid = comparisons.flatMap(({ recent, total, older }) => {
-      if (!counts.has(recent) || !counts.has(total)) return [];
-      const current = counts.get(recent);
-      const whole = counts.get(total);
-      if (current > whole) {
-        notes.push('The ' + recent + '-day total exceeds the ' + total + '-day total. Check those ZIK figures before comparing them.');
-        return [];
-      }
-      return [{ recent, older, current, previous: whole - current, previousDays: total - recent }];
+    title.textContent = 'Items sold by period';
+    const explanation = document.createElement('p');
+    explanation.className = 'portal-note';
+    explanation.textContent = 'These periods overlap. Bars show total items sold on the same scale. Trend percentages compare average items sold per day.';
+    const cards = document.createElement('div');
+    cards.className = 'store-trend-cards';
+    const max = Math.max(1, ...counts.values());
+    const percent = new Intl.NumberFormat(undefined, {
+      style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1
     });
-    const max = Math.max(1, ...valid.flatMap(period => [period.current / period.recent, period.previous / period.previousDays]));
-    for (const period of valid) {
-      const { recent, older, current, previous, previousDays } = period;
-      const direction = Math.sign(current * previousDays - previous * recent);
-      const comparison = document.createElement('div');
-      comparison.className = 'store-trend-comparison';
+    for (const days of periods) {
+      const card = document.createElement('div');
+      card.className = 'store-trend-comparison';
       const label = document.createElement('h4');
-      const trend = direction > 0 ? 'Increasing' : direction < 0 ? 'Decreasing' : 'Steady';
-      const change = previous === 0
-        ? current === 0 ? '0%' : 'Started from zero sales'
-        : new Intl.NumberFormat(undefined, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 2 })
-          .format((current * previousDays - previous * recent) / (previous * recent));
-      label.textContent = 'Last ' + recent + ' days · ' + trend + ' (' + change + ')';
-      comparison.append(label);
-      for (const [name, pace] of [['Last ' + recent + ' days', current / recent], [older, previous / previousDays]]) {
-        const row = document.createElement('div');
-        row.className = 'store-trend-row';
-        const caption = document.createElement('span');
-        caption.textContent = name;
-        const track = document.createElement('span');
+      label.textContent = 'Last ' + days + ' days';
+      const total = document.createElement('strong');
+      total.className = 'store-trend-total';
+      const sold = counts.get(days);
+      total.textContent = sold == null ? 'No sales figure' : number.format(sold) + ' sold';
+      card.append(label, total);
+      if (sold != null) {
+        const track = document.createElement('div');
         track.className = 'store-trend-track';
         track.setAttribute('aria-hidden', 'true');
         const bar = document.createElement('span');
-        bar.style.width = (pace / max * 100) + '%';
+        bar.style.width = (sold / max * 100) + '%';
         track.append(bar);
-        const value = document.createElement('strong');
-        value.textContent = number.format(pace);
-        row.append(caption, track, value);
-        comparison.append(row);
+        card.append(track);
       }
-      chart.append(comparison);
+      const detail = document.createElement('p');
+      detail.className = 'portal-note';
+      const longer = days === 7 ? 14 : days === 14 ? 30 : null;
+      const combined = counts.get(longer);
+      if (sold == null) {
+        detail.textContent = 'Add items sold in Edit store.';
+      } else if (longer == null) {
+        detail.textContent = number.format(sold / days) + ' per day. A prior 30-day total is needed to show change.';
+      } else if (combined == null) {
+        detail.textContent = 'Add the ' + longer + '-day total to compare sales pace.';
+      } else if (sold > combined) {
+        detail.textContent = 'Check the totals: ' + days + '-day sales exceed ' + longer + '-day sales.';
+      } else {
+        const previousDays = longer - days;
+        const currentPace = sold / days;
+        const previousPace = (combined - sold) / previousDays;
+        const change = previousPace ? percent.format(currentPace / previousPace - 1) :
+          currentPace ? 'Up from zero' : '0%';
+        const changeLabel = document.createElement('strong');
+        changeLabel.textContent = change;
+        detail.append(changeLabel, ' vs previous ' + previousDays + ' days. ' +
+          number.format(currentPace) + ' vs ' + number.format(previousPace) + ' per day.');
+      }
+      card.append(detail);
+      cards.append(card);
     }
-    if (!valid.length && !notes.length) notes.push('Enter items sold for two matching reporting periods to see a comparison.');
-    for (const message of notes) {
-      const note = document.createElement('p');
-      note.className = 'portal-note';
-      note.textContent = message;
-      chart.append(note);
-    }
+    chart.append(title, explanation, cards);
     section.append(chart);
     container.append(section);
   }
