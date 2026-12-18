@@ -162,6 +162,7 @@
 }
 .store-directory .store-empty { padding: 20px; border: 1px solid #303034; border-radius: 14px; color: var(--workspace-muted); }
 
+.store-profile-page .portal-main { padding-top: clamp(4px, 1vw, 14px); }
 .store-profile-hero {
   padding: clamp(4px, 1vw, 12px) 12px 16px;
   text-align: center;
