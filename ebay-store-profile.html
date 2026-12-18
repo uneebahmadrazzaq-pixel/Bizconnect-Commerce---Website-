@@ -8,11 +8,11 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css?v=seller-help-spacing">
-  <script src="ebay-store.js?v=seller-lookup-fallback" defer></script>
+  <link rel="stylesheet" href="ebay-store.css?v=seller-profile-design">
+  <script src="ebay-store.js?v=seller-profile-design" defer></script>
 
 </head>
-<body class="portal portal-welcome store-page">
+<body class="portal portal-welcome store-page store-profile-page">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="portal-header">
     <div class="container">
@@ -21,9 +21,11 @@
     </div>
   </header>
   <main class="container portal-main store-country-main" id="main">
-    <h1 id="store-profile-title">eBay Store</h1>
-    <p class="store-seller-name" id="store-profile-username"></p>
-    <p id="store-profile-status" class="portal-note" role="status"></p>
+    <div class="store-profile-hero">
+      <h1 id="store-profile-title">eBay Store</h1>
+      <p class="store-seller-name" id="store-profile-username"></p>
+      <p id="store-profile-status" class="portal-note" role="status"></p>
+    </div>
     <details class="store-seller-resolution" id="store-seller-resolution" hidden>
           <summary>Seller lookup help</summary>
           <p class="portal-note">If eBay rejects the storefront name, enter the exact seller username or paste one active eBay listing from this store.</p>
@@ -38,9 +40,11 @@
         </details>
     <section class="store-record" id="store-profile" aria-label="Seller profile"></section>
     <section class="store-listings" aria-labelledby="store-listings-heading">
-      <h2 id="store-listings-heading">Active listings</h2>
-      <p class="portal-note" id="store-sales-coverage">eBay sold counts load automatically for UK listings when available.</p>
-      <button class="tool-link" type="button" id="store-delivery-resume" hidden>Retry listing and delivery check</button>
+      <div class="store-listings-intro">
+        <h2 id="store-listings-heading">Active listings</h2>
+        <p class="portal-note" id="store-sales-coverage">eBay sold counts load automatically for UK listings when available.</p>
+        <button class="tool-link" type="button" id="store-delivery-resume" hidden>Retry listing and delivery check</button>
+      </div>
       <div class="store-table-scroll" role="region" aria-label="eBay listings" tabindex="0">
         <table class="store-table">
           <thead><tr>

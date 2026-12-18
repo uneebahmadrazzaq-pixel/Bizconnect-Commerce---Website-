@@ -161,3 +161,36 @@
   font-weight: 700;
 }
 .store-directory .store-empty { padding: 20px; border: 1px solid #303034; border-radius: 14px; color: var(--workspace-muted); }
+
+.store-profile-hero {
+  padding: clamp(12px, 3vw, 32px) 12px 16px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  background: radial-gradient(ellipse at 50% 20%, #cde97812, transparent 65%);
+}
+.store-profile-hero #store-profile-status { margin: 0; }
+.store-profile-page #store-profile { padding: clamp(14px, 2.4vw, 28px); }
+.store-profile-page #store-profile > dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.store-profile-page #store-profile > dl > div {
+  padding: 10px 12px;
+  border: 1px solid #303034;
+  border-radius: 10px;
+  background: #1b1b1e;
+}
+.store-profile-page #store-profile > dl dt { font-size: .82rem; }
+.store-profile-page #store-profile > dl dd { font-weight: 650; }
+.store-profile-edit { width: 100%; justify-content: center; border-radius: 12px; }
+.store-profile-page .store-profile-zik { margin-top: 24px; }
+.store-listings-intro {
+  margin: 0 0 16px;
+  padding: 20px 12px 8px;
+  text-align: center;
+}
+.store-listings-intro h2 { margin: 0 0 6px; font-size: clamp(1.75rem, 4vw, 3rem); }
+.store-listings-intro p { max-width: 38rem; margin: 0 auto; }
+.store-listings-intro button:not([hidden]) { margin-top: 12px; }

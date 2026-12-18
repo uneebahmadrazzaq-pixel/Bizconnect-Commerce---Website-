@@ -363,6 +363,7 @@
       const edit = document.createElement('a');
       edit.className = 'tool-link';
       edit.href = 'ebay-store.html?id=' + encodeURIComponent(record.id);
+      edit.classList.add('tool-link-primary', 'store-profile-edit');
       edit.textContent = 'Edit store';
       const renderProfile = (data = {}) => {
         username.textContent = data.username || seller ? 'Seller · ' + (data.username || seller) : '';
