@@ -352,7 +352,6 @@
       let deliverySum = 0;
       const today = new Date().toISOString().slice(0, 10);
       const summary = document.querySelector('#store-delivery-average');
-      const deliveryCoverage = document.querySelector('#store-delivery-coverage');
       const resume = document.querySelector('#store-delivery-resume');
       title.textContent = record.name || seller;
       username.textContent = seller ? 'Seller · ' + seller : '';
@@ -494,17 +493,14 @@
         }
       }
 
-      function renderDelivery(note = '') {
-        const average = estimated ? (deliverySum / estimated).toFixed(1) + ' days' : 'No usable estimates yet';
-        summary.textContent = average;
-        deliveryCoverage.textContent = estimated + ' of ' + seen.size +
-          ' listings had estimates. Based on the latest delivery date. ' + note;
+      function renderDelivery(fallback = 'Unavailable') {
+        summary.textContent = estimated ? (deliverySum / estimated).toFixed(1) + ' days' : fallback;
       }
 
       async function loadAllListings() {
         if (!seller || !marketplace) {
           status.textContent = 'Edit the store to enter the exact eBay seller username and country.';
-          summary.textContent = 'No delivery estimates available.';
+          renderDelivery();
           return;
         }
         resume.hidden = true;
@@ -512,7 +508,7 @@
           while (offset < 10000) {
             const data = await requestListings({ seller, marketplace, offset, scan: true }, () => {
               status.textContent = 'eBay’s lookup limit was reached. Loading will resume automatically.';
-              renderDelivery('Waiting to continue…');
+              renderDelivery('Waiting…');
             });
             renderProfile(data);
             for (const item of data.items) {
@@ -527,14 +523,15 @@
             }
             offset += 200;
             const finished = data.items.length < 200 || offset >= Math.min(data.listings, 10000);
-            renderDelivery(finished ? (data.listings > 10000 ? 'Reached eBay’s 10,000-result limit.' : '') : 'Still checking…');
-            status.textContent = 'Showing ' + rows.children.length + ' of ' + data.listings + ' active listings.';
+            renderDelivery(finished ? 'Unavailable' : 'Checking…');
+            status.textContent = 'Showing ' + rows.children.length + ' of ' + data.listings + ' active listings.' +
+              (finished && data.listings > 10000 ? ' Reached eBay’s 10,000-result limit.' : '');
             fillVariations();
             if (finished) break;
           }
         } catch (error) {
           status.textContent = error.status === 422 ? error.message + ' Use Seller lookup help below to verify the seller.' : error.message;
-          renderDelivery('Listing and delivery checks paused.');
+          renderDelivery('Paused');
           resume.hidden = error.status === 422;
           if (error.status === 422) resolver.open = true;
         }
