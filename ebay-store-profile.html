@@ -9,8 +9,7 @@
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
   <link rel="stylesheet" href="ebay-store.css?v=store-sold-total">
-  <script src="store-zik-import.js" defer></script>
-  <script src="ebay-store.js?v=store-sold-total" defer></script>
+  <script src="ebay-store.js?v=ebay-sold-only" defer></script>
 
 </head>
 <body class="portal portal-welcome store-page">
@@ -45,13 +44,7 @@
     <section class="store-record" id="store-profile" aria-label="Seller profile"></section>
     <section class="store-listings" aria-labelledby="store-listings-heading">
       <h2 id="store-listings-heading">Active listings</h2>
-      <form id="store-zik-import" class="store-team-access" hidden>
-        <label>ZIK sales CSV <input type="file" name="file" accept=".csv,text/csv" required></label>
-        <button type="submit" class="tool-link">Import listing sales</button>
-        <p class="portal-note">Use eBay Item ID or Listing URL and Total Sales. Totals appear beside matching eBay listings.</p>
-        <p role="status" class="portal-note"></p>
-      </form>
-      <p class="portal-note" id="store-sales-coverage">Sales figures appear after importing a ZIK CSV for this seller.</p>
+      <p class="portal-note" id="store-sales-coverage">eBay sold counts load automatically for UK listings when available.</p>
       <div class="store-table-scroll" role="region" aria-label="eBay listings" tabindex="0">
         <table class="store-table">
           <thead><tr><th scope="col">Listing title and eBay link</th><th scope="col">Estimated delivery</th><th scope="col">Price</th><th scope="col">Variations</th><th scope="col">Total sold</th></tr></thead>

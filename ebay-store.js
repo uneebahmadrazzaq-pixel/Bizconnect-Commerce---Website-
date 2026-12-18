@@ -325,83 +325,23 @@
           verify.disabled = false;
         }
       });
-      const salesByItem = new Map();
       const trackedSales = new Map();
       const salesCoverage = document.querySelector('#store-sales-coverage');
       const salesCells = new Map();
-      const csv = window.storeZikImport;
-      const importForm = document.querySelector('#store-zik-import');
-      const salesStatus = importForm.querySelector('[role=status]');
       const updateSales = (cell, id) => {
         const tracked = trackedSales.get(id);
-        const value = tracked?.lifetime_sales ?? salesByItem.get(id)?.lifetime_sales;
+        const value = tracked?.lifetime_sales;
         cell.classList.toggle('store-sales-pending', value == null && marketplace === 'EBAY_GB');
         cell.textContent = value?.toLocaleString() ??
           (marketplace !== 'EBAY_GB' ? '—' : tracked ? 'eBay count unavailable' : 'Awaiting first count');
       };
-      const salesStorageKey = 'bizconnect-zik-sales-v1:' + record.id;
-      const readLocalSales = () => JSON.parse(localStorage.getItem(salesStorageKey) ?? '[]');
-
       function renderSalesCoverage() {
-        if (!salesCoverage) return;
-        if (record.country === 'uk') {
-          const available = [...trackedSales.values()].filter(item => item.lifetime_sales != null).length;
-          salesCoverage.textContent = available + ' of ' + salesCells.size +
-            ' listings have an eBay sold-count estimate.';
-          return;
-        }
-        if (!salesByItem.size) {
-          salesCoverage.textContent = 'No ZIK sales imported for this seller. Use Import listing sales above.';
-          return;
-        }
-        const matched = [...salesCells.keys()].filter(id => salesByItem.has(id)).length;
-        salesCoverage.textContent = matched
-          ? matched + ' of ' + salesByItem.size + ' imported item IDs match the listings loaded so far. Blank cells have no imported value.'
-          : 'None of the ' + salesByItem.size + ' imported item IDs match the listings loaded so far. Check the seller and include eBay item IDs or listing links in the CSV.';
+        if (!salesCoverage || marketplace !== 'EBAY_GB') return;
+        const available = [...trackedSales.values()].filter(item => item.lifetime_sales != null).length;
+        salesCoverage.textContent = available + ' of ' + salesCells.size +
+          ' listings have an eBay sold-count estimate.';
       }
 
-      async function refreshSales() {
-        const sales = team?.shared.connected ? await team.readSales(record.id) : readLocalSales();
-        salesByItem.clear();
-        for (const item of sales) salesByItem.set(item.item_id, item);
-        for (const [id, groups] of salesCells) {
-          groups.forEach(cells => updateSales(cells, id));
-        }
-        renderSalesCoverage();
-        salesStatus.textContent = sales.length ? sales.length + ' listing sales records loaded. Figures appear where item IDs match.' :
-          'eBay counts appear automatically for UK listings when available.';
-      }
-
-      importForm.hidden = false;
-      refreshSales().catch(error => { salesStatus.textContent = error.message; });
-      importForm.addEventListener('submit', async event => {
-        event.preventDefault();
-        const file = importForm.elements.file.files[0];
-        if (!file) return;
-        const button = importForm.querySelector('button');
-        if (button.disabled) return;
-        button.disabled = true;
-        let imported = false;
-        try {
-          if (file.size > 4 * 1024 * 1024) throw new Error('Choose a CSV file smaller than 4 MB.');
-          const entries = csv.read(await file.text());
-          if (team?.shared.connected) {
-            await team.importSales(record.id, entries);
-          } else {
-            const merged = new Map(readLocalSales().map(item => [item.item_id, item]));
-            for (const item of entries) merged.set(item.item_id, { ...merged.get(item.item_id), ...item });
-            localStorage.setItem(salesStorageKey, JSON.stringify([...merged.values()]));
-          }
-          imported = true;
-          await refreshSales();
-          salesStatus.textContent = entries.length + ' listing sales records imported. Figures appear where item IDs match.';
-          importForm.reset();
-        } catch (error) {
-          salesStatus.textContent = (imported ? 'Import saved, but display could not refresh. ' : '') + error.message;
-        } finally {
-          button.disabled = false;
-        }
-      });
       let offset = 0;
       const variationJobs = new Map();
       const pendingVariations = [];
@@ -480,7 +420,7 @@
         const price = row.insertCell();
         price.textContent = money(item.price);
         const variations = row.insertCell();
-        const itemId = csv.itemId(item.id) || csv.itemId(item.url);
+        const itemId = /^v1\|(\d{9,20})\|\d+$/.exec(item.id)?.[1] || /\/itm\/(?:[^/]+\/)?(\d{9,20})(?:[/?#]|$)/.exec(item.url)?.[1];
         const soldCell = row.insertCell();
         updateSales(soldCell, itemId);
         if (itemId) {
