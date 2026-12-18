@@ -1,4 +1,4 @@
-import { ebayVariations, resolveEbayListing, searchEbay } from './ebay-browse.ts';
+import { ebayVariations, resolveEbayListing, searchEbay, ukSoldCount } from './ebay-browse.ts';
 import fields from './research-sync-fields.json' with { type: 'json' };
 
 const endpoint = 'https://script.google.com/macros/s/AKfycbwhsXsyQnmdvvT8LbAUt_qrH2lHvWD9fPk3ouORNJnoK66UooRI7skudedackyPLTt9uw/exec';
@@ -165,6 +165,14 @@ Deno.serve(async request => {
   if (request.method !== 'POST') return respond({ error: 'Method not allowed.' }, 405);
   try {
     const body = await request.json();
+    if (body.action === 'ebay-uk-sales-read') {
+      if (request.headers.get('origin') !== origin) return respond({ error: 'Use the Bizconnect Commerce store page.' }, 403);
+      if (!Array.isArray(body.ids) || body.ids.length > 200 ||
+          body.ids.some((id: unknown) => typeof id !== 'string' || !/^\d{9,20}$/.test(id))) {
+        return respond({ error: 'Enter up to 200 eBay listing IDs.' }, 400);
+      }
+      return respond({ sales: await rest('/rpc/ebay_uk_sales_read', 'POST', { p_ids: body.ids }) });
+    }
     if (['ebay-store-lookup', 'ebay-store-variations', 'ebay-resolve-seller'].includes(body.action)) {
       if (request.headers.get('origin') !== origin) return respond({ error: 'Use the Bizconnect Commerce store page.' }, 403);
       const { seller, marketplace, offset, group, item } = body;
@@ -185,11 +193,40 @@ Deno.serve(async request => {
       const { data, status } = resolve ? await resolveEbayListing(item, marketplace) :
         variations ? await ebayVariations(group, marketplace) :
         await searchEbay({ action: body.action, seller, marketplace, offset, scan });
+      if (marketplace === 'EBAY_GB' && scan && status === 200 && 'items' in data && Array.isArray(data.items)) {
+        const items = data.items.flatMap(item => {
+          const itemId = /^v1\|(\d{9,20})\|\d+$/.exec(item.id)?.[1];
+          return itemId ? [{ item_id: itemId, group_id: /^\d{1,20}$/.test(item.group ?? '') ? item.group : null }] : [];
+        });
+        try {
+          if (items.length) await rest('/rpc/ebay_uk_sales_register', 'POST', { p_items: items });
+        } catch (error) {
+          console.error('UK sales registration failed', error);
+          return respond({ ...data, trackingUnavailable: true }, status);
+        }
+      }
       return respond(data, status);
     }
     const key = await rest('/rpc/read_research_connection', 'POST', {});
 
     if (typeof key !== 'string') return respond({ error: 'Research workspace is awaiting configuration.' }, 503);
+    if (body.action === 'ebay-uk-sales-snapshot') {
+      if (!matchesKey(key, body.key)) return respond({ error: 'Invalid connection key.' }, 403);
+      const listings = await rest('/rpc/ebay_uk_sales_claim', 'POST', {}) as
+        { item_id: string; group_id: string | null; lease: string }[];
+      const results = await Promise.allSettled(listings.map(async listing => {
+        if (!await rest('/rpc/acquire_ebay_uk_sales_budget', 'POST', {})) return false;
+        const sample = await ukSoldCount(listing.item_id, listing.group_id);
+        await rest('/rpc/ebay_uk_sales_save', 'POST', {
+          p_item: listing.item_id, p_lease: listing.lease, p_sold: sample.sold,
+          p_series: sample.series, p_delay: sample.delay
+        });
+        return true;
+      }));
+      const sampled = results.filter(result => result.status === 'fulfilled' && result.value).length;
+      const failed = results.filter(result => result.status === 'rejected').length;
+      return respond({ claimed: listings.length, sampled, failed }, failed ? 502 : 200);
+    }
     if (body.action === 'login') {
       if (!matchesKey(key, body.key)) return respond({ error: 'Invalid connection key.' }, 403);
       const expires = String(Date.now() + 4 * 60 * 60 * 1000);

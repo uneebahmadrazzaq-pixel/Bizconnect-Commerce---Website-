@@ -326,6 +326,7 @@
         }
       });
       const salesByItem = new Map();
+      const trackedSales = new Map();
       const salesCoverage = document.querySelector('#store-sales-coverage');
       const salesCells = new Map();
       const salesFields = ['lifetime_sales', 'sales_7', 'sales_14', 'sales_30'];
@@ -337,9 +338,20 @@
       });
       const salesStorageKey = 'bizconnect-zik-sales-v1:' + record.id;
       const readLocalSales = () => JSON.parse(localStorage.getItem(salesStorageKey) ?? '[]');
+      function listingSales(id) {
+        const imported = salesByItem.get(id);
+        const tracked = trackedSales.get(id);
+        return Object.fromEntries(salesFields.map(field => [field, tracked?.[field] ?? imported?.[field]]));
+      }
 
       function renderSalesCoverage() {
         if (!salesCoverage) return;
+        if (record.country === 'uk') {
+          const available = [...trackedSales.values()].filter(item => item.lifetime_sales != null).length;
+          salesCoverage.textContent = available + ' of ' + salesCells.size +
+            ' listings have an eBay sold-count estimate. The 7-, 14- and 30-day figures appear as daily samples become available.';
+          return;
+        }
         if (!salesByItem.size) {
           salesCoverage.textContent = 'No ZIK sales imported for this seller. Use Import listing sales above.';
           return;
@@ -355,7 +367,7 @@
         salesByItem.clear();
         for (const item of sales) salesByItem.set(item.item_id, item);
         for (const [id, groups] of salesCells) {
-          groups.forEach(cells => updateSales(cells, salesByItem.get(id)));
+          groups.forEach(cells => updateSales(cells, listingSales(id)));
         }
         renderSalesCoverage();
         salesStatus.textContent = sales.length ? sales.length + ' listing sales records loaded. Figures appear where item IDs match.' :
@@ -473,7 +485,7 @@
         const variations = row.insertCell();
         const itemId = csv.itemId(item.id) || csv.itemId(item.url);
         const cells = salesFields.map(() => row.insertCell());
-        updateSales(cells, salesByItem.get(itemId));
+        updateSales(cells, listingSales(itemId));
         if (itemId) {
           if (!salesCells.has(itemId)) salesCells.set(itemId, []);
           salesCells.get(itemId).push(cells);
@@ -593,7 +605,27 @@
       renderProfile();
       resume.textContent = 'Retry listing and delivery check';
       resume.addEventListener('click', loadAllListings);
-      loadAllListings();
+      if (marketplace === 'EBAY_GB') {
+        const refreshTracking = async () => {
+          const ids = [...salesCells.keys()];
+          try {
+            for (let offset = 0; offset < ids.length; offset += 200) {
+              const { sales } = await lookupEbayStore({ action: 'ebay-uk-sales-read', ids: ids.slice(offset, offset + 200) });
+              for (const item of sales) {
+                trackedSales.set(item.item_id, item);
+                salesCells.get(item.item_id)?.forEach(cells => updateSales(cells, listingSales(item.item_id)));
+              }
+            }
+            renderSalesCoverage();
+          } catch {
+            if (salesCoverage) salesCoverage.textContent = 'Daily sales tracking is temporarily unavailable.';
+          }
+        };
+        loadAllListings().then(refreshTracking);
+        setInterval(refreshTracking, 60000);
+      } else {
+        loadAllListings();
+      }
     }
   }
 

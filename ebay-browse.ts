@@ -1,9 +1,15 @@
 const api = 'https://api.ebay.com';
 const marketplaces = new Set(['EBAY_GB', 'EBAY_US', 'EBAY_DE', 'EBAY_AU']);
 let token: { value: string; expires: number } | undefined;
+let pendingToken: Promise<string> | undefined;
 
 async function applicationToken() {
   if (token && token.expires > Date.now()) return token.value;
+  pendingToken ??= requestApplicationToken().finally(() => { pendingToken = undefined; });
+  return pendingToken;
+}
+
+async function requestApplicationToken() {
   const id = Deno.env.get('EBAY_CLIENT_ID');
   const secret = Deno.env.get('EBAY_CLIENT_SECRET');
   if (!id || !secret) throw new Error('The eBay Production credentials are unavailable.');
@@ -85,6 +91,36 @@ export async function searchEbay(body: Record<string, unknown>) {
       seller: item.seller?.username, feedback: item.seller?.feedbackPercentage
     }))
   } };
+}
+
+export async function ukSoldCount(itemId: string, groupId: string | null) {
+  const method = groupId ? 'get_items_by_item_group' : 'get_item_by_legacy_id';
+  const params = new URLSearchParams(groupId ? { item_group_id: groupId } : { legacy_item_id: itemId });
+  const response = await fetch(api + '/buy/browse/v1/item/' + method + '?' + params, {
+    headers: { Authorization: 'Bearer ' + await applicationToken(), 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_GB' },
+    signal: AbortSignal.timeout(5000)
+  });
+  if (response.status === 404) return { sold: null, series: null, delay: 168 };
+  if (!response.ok) throw new Error('eBay sales lookup returned HTTP ' + response.status + '.');
+  const data = await response.json();
+  const items = groupId ? data.items : [data];
+  if (!Array.isArray(items) || !items.length) return { sold: null, series: null, delay: 24 };
+  const ids = new Set<string>();
+  let sold = 0;
+  for (const item of items) {
+    const id = item.itemId;
+    const quantities = new Set((item.estimatedAvailabilities ?? [])
+      .map((availability: { estimatedSoldQuantity?: number }) => availability.estimatedSoldQuantity)
+      .filter((value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0));
+    if (typeof id !== 'string' || !id.startsWith('v1|' + itemId + '|') || ids.has(id) || quantities.size !== 1) {
+      return { sold: null, series: null, delay: 24 };
+    }
+    ids.add(id);
+    sold += Number(quantities.values().next().value);
+  }
+  return sold <= 2147483647
+    ? { sold, series: [...ids].sort().join(','), delay: 24 }
+    : { sold: null, series: null, delay: 24 };
 }
 
 export async function ebayVariations(group: string, marketplace: string) {
