@@ -634,9 +634,9 @@
       if (saving) return;
       if (!team?.shared.connected) {
         const link = document.createElement('a');
-        link.href = 'portal.html#team-store-sign-in';
+        link.href = 'team-access.html';
         link.className = 'text-link';
-        link.textContent = 'Sign in from Book a call';
+        link.textContent = 'Sign in through Team access';
         status.replaceChildren(link, ' to save stores to the team workspace.');
         return;
       }

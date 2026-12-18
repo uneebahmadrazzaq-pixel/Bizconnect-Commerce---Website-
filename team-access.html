@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101111">
+  <title>Team access | Bizconnect Commerce</title>
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="styles.css?v=dropdown-theme">
+  <link rel="stylesheet" href="portal.css?v=cards">
+  <link rel="stylesheet" href="team-access.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" defer></script>
+  <script src="store-team.js?v=team-access-page" defer></script>
+</head>
+<body class="team-access-page">
+  <header class="team-access-header">
+    <a class="brand" href="index.html"><img src="assets/bizconnect-mark.png" width="44" height="44" alt=""><span>Bizconnect Commerce</span></a>
+    <a href="index.html">← Back to website</a>
+  </header>
+  <main class="team-access-main">
+    <section class="team-access-card" aria-labelledby="team-access-title">
+      <h1 id="team-access-title">Team access</h1>
+      <p>Sign in to access your team’s store research.</p>
+      <div id="store-team-access">
+        <form method="post">
+          <label for="team-email">Team email</label>
+          <input id="team-email" name="email" type="email" autocomplete="username" required>
+          <label for="team-password">Password</label>
+          <div class="team-password-field">
+            <input id="team-password" name="password" type="password" autocomplete="current-password" required>
+            <button type="button" data-password-toggle aria-controls="team-password">Show</button>
+          </div>
+          <button class="tool-link tool-link-primary" type="submit" disabled>Sign in</button>
+        </form>
+        <div class="store-actions" hidden>
+          <a class="tool-link tool-link-primary" href="portal.html" data-team-tools hidden>Open team tools</a>
+          <button class="tool-link" type="button" data-import hidden>Import stores from this browser</button>
+          <button class="tool-link" type="button" data-signout>Sign out</button>
+        </div>
+        <p class="team-access-status" role="status"></p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

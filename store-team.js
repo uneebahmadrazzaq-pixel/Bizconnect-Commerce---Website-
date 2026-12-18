@@ -38,7 +38,6 @@
   }
 
   async function setup() {
-    if (host) host.innerHTML = '<form><label>Team email <input type="email" name="email" autocomplete="username" required></label> <label>Password <input type="password" name="password" autocomplete="current-password" required></label> <button class="tool-link" type="submit">Team sign in</button></form><div class="store-actions" hidden><button class="tool-link" type="button" data-import>Import stores from this browser</button><button class="tool-link" type="button" data-signout>Sign out</button></div><p class="portal-note" role="status"></p>';
     const form = host?.querySelector('form');
     const actions = host?.querySelector('.store-actions');
     const status = host?.querySelector('[role=status]');
@@ -48,9 +47,17 @@
       setStatus('Team connection unavailable. Browser records are still accessible.');
       return;
     }
+    const toggle = form?.querySelector('[data-password-toggle]');
+    toggle?.addEventListener('click', () => {
+      const password = form.elements.password;
+      const show = password.type === 'password';
+      password.type = show ? 'text' : 'password';
+      toggle.textContent = show ? 'Hide' : 'Show';
+    });
+    const submit = form?.querySelector('button[type=submit]');
     form?.addEventListener('submit', async event => {
       event.preventDefault();
-      const button = form.querySelector('button');
+      const button = form.querySelector('button[type=submit]');
       button.disabled = true;
       try {
         const credentials = Object.fromEntries(new FormData(form));
@@ -63,6 +70,7 @@
         button.disabled = false;
       }
     });
+    if (submit) submit.disabled = false;
     host?.querySelector('[data-signout]').addEventListener('click', async () => {
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) status.textContent = error.message;
@@ -93,6 +101,8 @@
       })).map(row => ({ ...row.data, id: row.id, country: row.country }));
       shared.records = country || id ? await readRecords() : [];
       shared.connected = true;
+      const tools = host?.querySelector('[data-team-tools]');
+      if (tools) tools.hidden = false;
       setStatus('Signed in to shared Store Data.');
       if (country) {
         let refreshing = false;
