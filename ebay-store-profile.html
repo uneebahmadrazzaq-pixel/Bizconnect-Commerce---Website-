@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
   <link rel="stylesheet" href="ebay-store.css?v=zik-trend">
-  <script src="ebay-store.js?v=zik-percent-change" defer></script>
+  <script src="ebay-store.js?v=profile-lookup" defer></script>
 </head>
 <body class="portal portal-welcome store-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -28,6 +28,18 @@
       <button class="tool-link" type="button" id="store-delivery-resume" hidden>Continue delivery check</button>
     </section>
     <p id="store-profile-status" class="portal-note" role="status"></p>
+    <details class="store-seller-resolution" id="store-seller-resolution">
+          <summary>Seller lookup help</summary>
+          <p class="portal-note">If eBay rejects the storefront name, enter the exact seller username or paste one active eBay listing from this store.</p>
+          <form id="store-seller-form">
+          <div class="store-fields">
+            <label>eBay seller username<input name="usernameOverride" maxlength="64" autocomplete="off"></label>
+            <label>Active eBay listing link<input name="sellerListing" type="url" maxlength="2048"></label>
+          </div>
+          <div class="store-actions"><button class="tool-link tool-link-primary" type="submit">Verify and refresh store</button></div>
+          <p class="portal-note" id="store-seller-status" role="status"></p>
+          </form>
+        </details>
     <section class="store-record" id="store-profile" aria-label="Seller profile"></section>
     <section class="store-listings" aria-labelledby="store-listings-heading">
       <h2 id="store-listings-heading">Active listings</h2>

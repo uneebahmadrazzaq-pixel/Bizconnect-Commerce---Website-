@@ -226,6 +226,7 @@
     const status = document.querySelector('#store-profile-status');
     const rows = document.querySelector('#store-listing-rows');
     const username = document.querySelector('#store-profile-username');
+    const resolver = document.querySelector('#store-seller-resolution');
     let record;
     try {
       const id = new URLSearchParams(location.search).get('id');
@@ -233,11 +234,57 @@
     } catch {}
     if (!record) {
       status.textContent = 'This store is unavailable in this browser.';
+      resolver.hidden = true;
       document.querySelector('.store-listings').hidden = true;
       document.querySelector('.store-delivery-summary').hidden = true;
     } else {
       const seller = record.username || sellerFromLink(storeURL(record.link));
       const marketplace = marketplaces[record.country];
+      const sellerForm = document.querySelector('#store-seller-form');
+      const sellerStatus = document.querySelector('#store-seller-status');
+      const verify = sellerForm.querySelector('[type=submit]');
+      sellerForm.elements.usernameOverride.value = seller || '';
+      resolver.open = Boolean(record.lookupFailed);
+      sellerForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (verify.disabled) return;
+        const override = sellerForm.elements.usernameOverride.value.trim();
+        const link = sellerForm.elements.sellerListing.value.trim();
+        const listing = storeURL(link);
+        const item = /\/itm\/(?:[^/]+\/)?(\d{9,20})\/?$/i.exec(listing?.pathname ?? '')?.[1];
+        if ((link && !item) || (!item && !/^[A-Za-z0-9_.-]{1,64}$/.test(override))) {
+          sellerStatus.textContent = 'Enter the exact seller username or a valid active eBay listing link.';
+          return;
+        }
+        if (!marketplace) {
+          sellerStatus.textContent = 'Choose the store country in Edit store first.';
+          return;
+        }
+        verify.disabled = true;
+        sellerStatus.textContent = 'Verifying seller with eBay…';
+        try {
+          const verified = item ? await lookupEbayStore({ action: 'ebay-resolve-seller', item, marketplace }) : null;
+          const candidate = verified?.username || override;
+          const metrics = await lookupEbayStore({ seller: candidate, marketplace });
+          if (!verified && !metrics.username) throw new Error('eBay returned no seller details. Try an active listing link.');
+          const records = readStores();
+          const index = records.findIndex(saved => saved?.id === record.id);
+          if (index < 0) throw new Error('This store is no longer saved in this browser.');
+          const updated = { ...records[index], username: metrics.username || candidate, lookupFailed: false };
+          const feedback = metrics.feedbackScore ?? verified?.feedbackScore;
+          const positive = metrics.feedbackPercentage ?? verified?.feedbackPercentage;
+          const type = metrics.sellerType ?? verified?.sellerType;
+          if (feedback != null) updated.reviews = String(feedback);
+          if (positive != null) updated.feedbackPercentage = positive;
+          if (type != null) updated.sellerType = type;
+          if (metrics.listings != null) updated.listings = String(metrics.listings);
+          localStorage.setItem(storageKey, JSON.stringify(records.map((saved, i) => i === index ? updated : saved)));
+          location.reload();
+        } catch (error) {
+          sellerStatus.textContent = error.message;
+          verify.disabled = false;
+        }
+      });
       let offset = 0;
       const variationJobs = new Map();
       const pendingVariations = [];
@@ -421,9 +468,10 @@
             if (finished) break;
           }
         } catch (error) {
-          status.textContent = error.status === 422 ? error.message + ' Use Edit store → Seller lookup help to verify the seller.' : error.message;
+          status.textContent = error.status === 422 ? error.message + ' Use Seller lookup help below to verify the seller.' : error.message;
           renderDelivery('Listing and delivery checks paused.');
           resume.hidden = error.status === 422;
+          if (error.status === 422) resolver.open = true;
         }
       }
 
@@ -457,8 +505,6 @@
     }
 
     const lookupStatus = document.querySelector('#store-lookup-status');
-    const resolver = document.querySelector('#store-seller-resolution');
-    if (savedProfile.lookupFailed) resolver.open = true;
     const submit = form.querySelector('button[type="submit"]');
     const fields = form.querySelector('.store-fields');
     let saving = false;
@@ -500,25 +546,12 @@
       if (!Object.hasOwn(countries, values.country)) return;
       const originalURL = storeURL(savedProfile.link);
       const sameStore = originalURL?.hostname === url.hostname && originalURL.pathname === url.pathname;
-      const override = values.usernameOverride.trim();
-      const listingLink = values.sellerListing.trim();
-      delete values.usernameOverride;
-      delete values.sellerListing;
-      const listing = storeURL(listingLink);
-      const item = /\/itm\/(?:[^/]+\/)?(\d{9,20})\/?$/i.exec(listing?.pathname ?? '')?.[1];
-      if (listingLink && !item) {
-        resolver.open = true;
-        lookupStatus.textContent = 'Paste a valid eBay item link that contains the listing number.';
-        form.elements.sellerListing.focus();
-        return;
-      }
-      let seller = override || (sameStore && savedProfile.username) || sellerFromLink(url);
+      const seller = (sameStore && savedProfile.username) || sellerFromLink(url);
       values.name = (sameStore && savedProfile.name) || seller || url.hostname;
       let importNote;
-      let verifiedProfile;
       values.lookupFailed = false;
-      if (!item && (!seller || !/^[A-Za-z0-9_.-]{1,64}$/.test(seller))) {
-        importNote = 'Enter the exact seller username or an active eBay listing under Seller lookup help.';
+      if (!seller || !/^[A-Za-z0-9_.-]{1,64}$/.test(seller)) {
+        importNote = 'Open View saved store to verify the seller under Seller lookup help.';
         values.lookupFailed = true;
       } else {
         saving = true;
@@ -527,15 +560,6 @@
         lookupStatus.textContent = 'Importing store metrics from eBay…';
         try {
           const marketplace = marketplaces[values.country];
-          if (item) {
-            verifiedProfile = await lookupEbayStore({ action: 'ebay-resolve-seller', item, marketplace });
-            seller = verifiedProfile.username;
-            values.username = seller;
-            for (const field of ['feedbackPercentage', 'sellerType']) {
-              if (verifiedProfile[field] != null) values[field] = verifiedProfile[field];
-            }
-            if (verifiedProfile.feedbackScore != null) values.reviews = String(verifiedProfile.feedbackScore);
-          }
           const metrics = await lookupEbayStore({ seller, marketplace });
           values.username = metrics.username || seller;
           values.feedbackPercentage = metrics.feedbackPercentage;
@@ -547,7 +571,7 @@
             : 'Imported eBay feedback score and active listings.';
         } catch (error) {
           values.lookupFailed = true;
-          importNote = verifiedProfile ? 'Seller verified from the listing. ' + error.message : error.message + ' Check Seller lookup help.';
+          importNote = error.message + ' Open View saved store for Seller lookup help.';
         } finally {
           saving = false;
           submit.disabled = false;
@@ -570,7 +594,6 @@
         if (!id && !values.lookupFailed) form.reset();
         if (values.lookupFailed) {
           id = record.id;
-          resolver.open = true;
         }
         if (id) savedProfile = record;
       } catch {
