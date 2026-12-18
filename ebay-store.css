@@ -107,3 +107,4 @@
 .store-team-access p:empty { display: none; }
 .store-listings:has(#store-zik-import) .store-table { min-width: 1020px; }
 .store-sales-pending { color: #bcbcc1; font-size: .85em; }
+.store-sales-date, .store-listings .store-table th:nth-last-child(-n+3) { white-space: nowrap; }

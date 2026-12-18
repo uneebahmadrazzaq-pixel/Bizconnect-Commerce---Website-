@@ -344,9 +344,10 @@
           const value = metrics[field];
           const date = tracked?.[field.replace('sales_', 'available_')];
           cell.classList.toggle('store-sales-pending', value == null && marketplace === 'EBAY_GB');
+          cell.classList.toggle('store-sales-date', value == null && Boolean(date) && marketplace === 'EBAY_GB');
           cell.textContent = value != null ? value.toLocaleString() :
             marketplace !== 'EBAY_GB' ? '—' :
-            date ? 'Earliest ' + trackingDate.format(new Date(date + 'T00:00:00Z')) :
+            date ? trackingDate.format(new Date(date + 'T00:00:00Z')) :
             tracked?.lifetime_sales != null ? 'Awaiting snapshot' :
             tracked ? 'eBay count unavailable' : 'Awaiting first count';
         });
