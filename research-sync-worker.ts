@@ -187,7 +187,7 @@ Deno.serve(async request => {
         return respond({ error: 'Enter a valid eBay seller username and marketplace.' }, 400);
       }
       if (scan && offset === undefined) return respond({ error: 'Set the delivery scan offset.' }, 400);
-      if (!await rest('/rpc/acquire_ebay_store_lookup', 'POST', {})) {
+      if (!await rest('/rpc/acquire_ebay_store_lookup', 'POST', { p_variations: variations })) {
         return respond({ error: 'Store lookup is temporarily busy. Please try again later.' }, 429);
       }
       const { data, status } = resolve ? await resolveEbayListing(item, marketplace) :

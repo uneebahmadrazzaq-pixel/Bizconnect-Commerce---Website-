@@ -345,6 +345,7 @@
       const variationJobs = new Map();
       const pendingVariations = [];
       let activeVariationRequests = 0;
+      let listingsLoading = false;
       let lookupCooldown;
       const variationConcurrency = 4;
       const seen = new Set();
@@ -444,7 +445,8 @@
 
       function waitForLookupLimit() {
         if (!lookupCooldown) {
-          lookupCooldown = new Promise(resolve => setTimeout(resolve, 60000)).finally(() => {
+          const untilNextMinute = 60000 - Date.now() % 60000 + 1000;
+          lookupCooldown = new Promise(resolve => setTimeout(resolve, untilNextMinute)).finally(() => {
             lookupCooldown = null;
           });
         }
@@ -452,10 +454,6 @@
       }
 
       async function requestListings(filters, onWait) {
-        if (lookupCooldown) {
-          onWait();
-          await lookupCooldown;
-        }
         try {
           return await lookupEbayStore(filters);
         } catch (error) {
@@ -473,12 +471,15 @@
       }
 
       function fillVariations() {
-        while (activeVariationRequests < variationConcurrency && pendingVariations.length) {
+        while (!listingsLoading && activeVariationRequests < variationConcurrency && pendingVariations.length) {
           const job = pendingVariations.shift();
           activeVariationRequests++;
-          requestListings({ action: 'ebay-store-variations', group: job.group, marketplace }, () => {
-            job.cells.forEach(({ variations }) => { variations.textContent = 'Waiting for eBay…'; });
-          }).then(data => {
+          (async () => {
+            if (lookupCooldown) await lookupCooldown;
+            return requestListings({ action: 'ebay-store-variations', group: job.group, marketplace }, () => {
+              job.cells.forEach(({ variations }) => { variations.textContent = 'Waiting for eBay…'; });
+            });
+          })().then(data => {
             job.data = data;
           }).catch(() => {
             job.data = null;
@@ -498,12 +499,14 @@
       }
 
       async function loadAllListings() {
+        if (listingsLoading) return;
         if (!seller || !marketplace) {
           status.textContent = 'Edit the store to enter the exact eBay seller username and country.';
           renderDelivery();
           return;
         }
         resume.hidden = true;
+        listingsLoading = true;
         try {
           while (offset < 10000) {
             const data = await requestListings({ seller, marketplace, offset, scan: true }, () => {
@@ -526,7 +529,6 @@
             renderDelivery(finished ? 'Unavailable' : 'Checking…');
             status.textContent = 'Showing ' + rows.children.length + ' of ' + data.listings + ' active listings.' +
               (finished && data.listings > 10000 ? ' Reached eBay’s 10,000-result limit.' : '');
-            fillVariations();
             if (finished) break;
           }
         } catch (error) {
@@ -534,6 +536,9 @@
           renderDelivery('Paused');
           resume.hidden = error.status === 422;
           if (error.status === 422) resolver.open = true;
+        } finally {
+          listingsLoading = false;
+          fillVariations();
         }
       }
 
