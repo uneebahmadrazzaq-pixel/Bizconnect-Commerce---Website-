@@ -326,6 +326,7 @@
         }
       });
       const salesByItem = new Map();
+      const salesCoverage = document.querySelector('#store-sales-coverage');
       const salesCells = new Map();
       const salesFields = ['lifetime_sales', 'sales_7', 'sales_14', 'sales_30'];
       const csv = window.storeZikImport;
@@ -337,6 +338,18 @@
       const salesStorageKey = 'bizconnect-zik-sales-v1:' + record.id;
       const readLocalSales = () => JSON.parse(localStorage.getItem(salesStorageKey) ?? '[]');
 
+      function renderSalesCoverage() {
+        if (!salesCoverage) return;
+        if (!salesByItem.size) {
+          salesCoverage.textContent = 'No ZIK sales imported for this seller. Use Import listing sales above.';
+          return;
+        }
+        const matched = [...salesCells.keys()].filter(id => salesByItem.has(id)).length;
+        salesCoverage.textContent = matched
+          ? matched + ' of ' + salesByItem.size + ' imported item IDs match the listings loaded so far. Blank cells have no imported value.'
+          : 'None of the ' + salesByItem.size + ' imported item IDs match the listings loaded so far. Check the seller and include eBay item IDs or listing links in the CSV.';
+      }
+
       async function refreshSales() {
         const sales = team?.shared.connected ? await team.readSales(record.id) : readLocalSales();
         salesByItem.clear();
@@ -344,6 +357,7 @@
         for (const [id, groups] of salesCells) {
           groups.forEach(cells => updateSales(cells, salesByItem.get(id)));
         }
+        renderSalesCoverage();
         salesStatus.textContent = sales.length ? sales.length + ' listing sales records loaded. Figures appear where item IDs match.' :
           'Import a ZIK CSV to populate the sales columns.';
       }
@@ -525,6 +539,7 @@
             job.cells.forEach(cell => renderVariation(cell, job.data));
             job.cells.length = 0;
             activeVariationRequests--;
+            renderSalesCoverage();
             fillVariations();
           });
         }
