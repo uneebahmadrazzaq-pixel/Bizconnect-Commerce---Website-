@@ -85,14 +85,36 @@
       }
       const country = document.querySelector('#store-records')?.dataset.country;
       const id = new URLSearchParams(location.search).get('id');
-      shared.records = (await pageRows(() => {
+      const readRecords = async () => (await pageRows(() => {
         let query = client.from('team_stores').select('id,country,data').order('id');
         if (country) query = query.eq('country', country);
         if (id) query = query.eq('id', id);
         return query;
       })).map(row => ({ ...row.data, id: row.id, country: row.country }));
+      shared.records = country || id ? await readRecords() : [];
       shared.connected = true;
       status.textContent = 'Signed in to shared Store Data.';
+      if (country) {
+        let refreshing = false;
+        const refresh = async () => {
+          if (document.hidden || refreshing) return;
+          refreshing = true;
+          try {
+            const records = await readRecords();
+            if (JSON.stringify(records) !== JSON.stringify(shared.records)) {
+              shared.records = records;
+              window.dispatchEvent(new Event('store-team-updated'));
+            }
+            status.textContent = 'Signed in to shared Store Data.';
+          } catch {
+            status.textContent = 'Could not refresh shared stores. Trying again automatically.';
+          } finally {
+            refreshing = false;
+          }
+        };
+        window.addEventListener('focus', refresh);
+        setInterval(refresh, 15000);
+      }
       copy.addEventListener('click', async () => {
         copy.disabled = true;
         try {

@@ -8,8 +8,10 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css?v=store-directory">
-  <script src="ebay-store.js?v=store-directory" defer></script>
+  <link rel="stylesheet" href="ebay-store.css?v=shared-team-stores">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" defer></script>
+  <script src="store-team.js?v=shared-team-stores" defer></script>
+  <script src="ebay-store.js?v=shared-team-stores" defer></script>
 
 </head>
 <body class="portal portal-welcome store-page">
@@ -26,6 +28,10 @@
       <h1>Australia <span>Store Data</span></h1>
       <p>Save eBay sellers in this market and review their feedback, active listings, and estimated delivery times.</p>
     </div>
+    <details class="store-team-access store-team-panel">
+      <summary>Team Store Data</summary>
+      <div id="store-team-access"></div>
+    </details>
     <div class="store-actions store-directory-add">
       <a class="tool-link tool-link-primary" href="ebay-store.html?country=australia"><span aria-hidden="true">+</span> Add eBay store</a>
     </div>

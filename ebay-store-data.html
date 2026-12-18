@@ -8,7 +8,9 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
-  <link rel="stylesheet" href="ebay-store.css?v=team-stores">
+  <link rel="stylesheet" href="ebay-store.css?v=shared-team-stores">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" defer></script>
+  <script src="store-team.js?v=shared-team-stores" defer></script>
 </head>
 <body class="portal portal-welcome store-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -20,6 +22,10 @@
   </header>
   <main class="container portal-main" id="main">
     <h1>Store <span>Data</span></h1>
+    <details class="store-team-access store-team-panel">
+      <summary>Team Store Data</summary>
+      <div id="store-team-access"></div>
+    </details>
     <ul class="tool-cards" aria-label="Store data by country">
       <li>
         <a class="tool-card" href="ebay-store-data-uk.html">

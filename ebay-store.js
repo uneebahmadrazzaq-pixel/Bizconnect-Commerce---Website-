@@ -218,7 +218,8 @@
       try {
         const records = readStores().filter(record => record?.country === list.dataset.country);
         list.replaceChildren(...records.map(display));
-        if (!records.length) empty('No stores saved for ' + countries[list.dataset.country] + ' in this browser.');
+        if (!records.length) empty('No stores saved for ' + countries[list.dataset.country] +
+          (team?.shared.connected ? ' in the team workspace.' : ' in this browser.'));
       } catch {
         empty('Store records could not be read in this browser.');
       }
@@ -261,6 +262,7 @@
     }
     render();
     window.addEventListener('pageshow', render);
+    window.addEventListener('store-team-updated', render);
     window.addEventListener('storage', event => { if (event.key === storageKey) render(); });
   }
 
@@ -630,6 +632,15 @@
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (saving) return;
+      if (!team?.shared.connected) {
+        status.textContent = 'Sign in to Team Store Data before saving so your team can see the store.';
+        const access = document.querySelector('#store-team-access');
+        if (access) {
+          access.closest('details').open = true;
+          access.querySelector('input:not([disabled])')?.focus();
+        }
+        return;
+      }
       status.textContent = '';
       const values = Object.fromEntries(new FormData(form));
       const month = parseJoined(values.joined);
@@ -689,10 +700,9 @@
         const index = records.findIndex(item => item?.id === record.id);
         if (index < 0) records.push(record);
         else records[index] = record;
-        if (team?.shared.connected) {
-          await team.save(record);
-          team.shared.records = records;
-        } else localStorage.setItem(storageKey, JSON.stringify(records));
+        await team.save(record);
+        team.shared.records = records;
+        status.textContent = 'Saved to Team Store Data.';
         marketLink.href = 'ebay-store-profile.html?id=' + encodeURIComponent(record.id);
         marketLink.textContent = 'View saved store';
         marketLink.hidden = false;
@@ -702,7 +712,7 @@
         }
         if (id) savedProfile = record;
       } catch {
-        status.textContent = team?.shared.connected ? 'Shared Store Data could not save the store.' : 'This browser could not save the store.';
+        status.textContent = 'Shared Store Data could not save the store.';
       }
     });
   }
