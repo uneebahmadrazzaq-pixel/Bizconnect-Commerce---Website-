@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-access-page="reports.monthly">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,9 @@
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=all-tools">
   <link rel="stylesheet" href="ebay-reports.css">
-  <script src="ebay-reports.js" defer></script>
+  <link rel="stylesheet" href="access-control.css?v=access-control">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" integrity="sha384-sddcMIX7Ar6auuLM3TihDPYO6uOeMYsjtmZKfi8V83eeqdFWdnpAtk90odEwbXjh" crossorigin="anonymous" defer></script>
+  <script src="access-control.js?v=access-control" defer></script>
 </head>
 <body class="portal">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -30,10 +32,12 @@
       <label>Account status<select id="report-status"><option value="all">All accounts</option><option value="attention">Needs attention</option><option value="Top Rated">Top Rated</option><option value="Above Standard">Above Standard</option><option value="Below Standard">Below Standard</option></select></label>
       <div class="ebay-actions">
         <button class="tool-link" type="button" id="report-demo" aria-pressed="false">Show sample data</button>
-        <button class="tool-link tool-link-primary" type="button" id="report-add">Add account report</button>
+        <button class="tool-link" type="button" id="report-export" data-access="reports.monthly:export">Export CSV</button>
+        <button class="tool-link" type="button" id="report-import" hidden>Import reports saved in this browser</button>
+        <button class="tool-link tool-link-primary" type="button" id="report-add" data-access="reports.monthly:add">Add account report</button>
       </div>
     </div>
-    <p class="portal-note" id="report-mode">Account reports are entered manually and saved in this browser.</p>
+    <p class="portal-note" id="report-mode">Account reports are entered manually and shared with the people who can see that account.</p>
     <p id="report-message" class="portal-note" role="status"></p>
     <dl class="ebay-metrics" aria-label="Totals for selected reports">
       <div><dt>Gross sales</dt><dd id="total-sales">—</dd></div>
@@ -51,11 +55,15 @@
         </table>
       </div>
     </section>
+    <section class="portal-content report-panel" id="account-panel" data-access="reports.accounts" aria-labelledby="account-list-title">
+      <h2 id="account-list-title">eBay accounts</h2>
+      <div class="ebay-table-scroll"><table class="ebay-table"><thead><tr><th scope="col">Account</th><th scope="col">Assigned to</th><th scope="col">Actions</th></tr></thead><tbody id="account-rows"></tbody></table></div>
+    </section>
     <dialog class="ebay-dialog" id="report-dialog" aria-labelledby="report-dialog-title">
       <form id="report-form">
         <h2 id="report-dialog-title">Add account report</h2>
         <div class="ebay-fields">
-          <label>Account name<input name="account" required maxlength="100"></label>
+          <label>Account name<input name="account" list="report-accounts" required maxlength="100"><datalist id="report-accounts"></datalist></label>
           <label>Reporting month<input name="month" type="month" required></label>
           <label>Currency<select name="currency"><option>GBP</option><option>USD</option><option>EUR</option><option>CAD</option><option>AUD</option></select></label>
           <label>Seller level<select name="level"><option>Top Rated</option><option>Above Standard</option><option>Below Standard</option><option>Unknown</option></select></label>
@@ -74,5 +82,6 @@
     </dialog>
     <noscript><p>Enable JavaScript to enter and review account reports.</p></noscript>
   </main>
+  <script type="text/access" src="ebay-reports.js?v=access-control"></script>
 </body>
 </html>

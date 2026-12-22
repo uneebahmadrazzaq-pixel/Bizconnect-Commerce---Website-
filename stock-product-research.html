@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-access-page="research">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,9 +9,9 @@
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
   <link rel="stylesheet" href="research-progress.css">
-  <script src="portal.js?v=ebay-stores" defer></script>
-  <script src="research-workspace.js?v=sheet-controls" defer></script>
-  <script src="research-progress.js?v=sheet-controls" defer></script>
+  <link rel="stylesheet" href="access-control.css?v=access-control">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" integrity="sha384-sddcMIX7Ar6auuLM3TihDPYO6uOeMYsjtmZKfi8V83eeqdFWdnpAtk90odEwbXjh" crossorigin="anonymous" defer></script>
+  <script src="access-control.js?v=access-control" defer></script>
 </head>
 <body class="portal research-dashboard">
   <svg width="0" height="0" class="research-icon-defs" aria-hidden="true" focusable="false">
@@ -39,19 +39,23 @@
       <aside class="research-sidebar">
         <h2 id="research-title">Research Portal</h2>
         <nav aria-label="Research tools" class="research-nav">
-          <a href="#stock-product-research" aria-current="page"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-home"></use></svg><span>Dashboard</span></a>
-          <a href="ebay-store.html"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg><span>eBay Store</span></a>
-          <a href="ebay-store-data.html"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-audit"></use></svg><span>eBay Store Data</span></a>
-          <a href="product-hunting.html"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg><span>Product Hunting</span></a>
-          <a href="product-hunting.html?stage=competitors"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-people"></use></svg><span>Competitor Analysis</span></a>
-          <a href="product-hunting.html?stage=sourcing"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-truck"></use></svg><span>Sourcing</span></a>
-          <a href="product-hunting.html?stage=analysis"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg><span>Final Analysis</span></a>
-          <a href="#cost-calculator"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-calculator"></use></svg><span>Cost Calculator</span></a>
-          <a href="#validation"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-shield"></use></svg><span>Validation</span></a>
-          <a href="#investment"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-wallet"></use></svg><span>Investment</span></a>
-          <a href="approved-products.html"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-box"></use></svg><span>Approved Products</span></a>
-          <a href="#google-sheets"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-sheet"></use></svg><span>Google Sheets</span></a>
-          <a href="#criteria-settings"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-settings"></use></svg><span>Criteria Settings</span></a>
+          <a data-access="research.dashboard" href="#stock-product-research" aria-current="page"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-home"></use></svg><span>Dashboard</span></a>
+          <a data-access="stores.uk:add stores.usa:add stores.germany:add stores.australia:add" href="ebay-store.html"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg><span>eBay Store</span></a>
+          <a data-access="stores" href="ebay-store-data.html"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-audit"></use></svg><span>eBay Store Data</span></a>
+          <a data-access="research.hunting" href="product-hunting.html"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg><span>Product Hunting</span></a>
+          <a data-access="research.competitors" href="product-hunting.html?stage=competitors"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-people"></use></svg><span>Competitor Analysis</span></a>
+          <a data-access="research.sourcing" href="product-hunting.html?stage=sourcing"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-truck"></use></svg><span>Sourcing</span></a>
+          <a data-access="research.analysis" href="product-hunting.html?stage=analysis"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg><span>Final Analysis</span></a>
+          <a data-access="research.calculator" href="#cost-calculator"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-calculator"></use></svg><span>Cost Calculator</span></a>
+          <a data-access="research.pending" href="research-products.html?view=pending"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-audit"></use></svg><span>Pending Products</span></a>
+          <a data-access="research.validation" href="research-products.html?view=validation"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-shield"></use></svg><span>Validation</span></a>
+          <a data-access="research.investment" href="#investment"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-wallet"></use></svg><span>Investment</span></a>
+          <a data-access="research.approved" href="approved-products.html"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-box"></use></svg><span>Approved Products</span></a>
+          <a data-access="research.rejected" href="research-products.html?view=rejected"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-box"></use></svg><span>Rejected Products</span></a>
+          <a data-access="research.reports" href="research-products.html?view=reports"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg><span>Research Reports</span></a>
+          <a data-access="research.ebay-search" href="ebay-product-search.html"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg><span>eBay Search</span></a>
+          <a data-access="research.sheets" href="#google-sheets"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-sheet"></use></svg><span>Google Sheets</span></a>
+          <a data-access="research.criteria" href="#criteria-settings"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-settings"></use></svg><span>Criteria Settings</span></a>
         </nav>
       </aside>
     </div>
@@ -61,18 +65,17 @@
     <p class="research-intro">Review stores, validate products, and track sourcing in one place.</p>
     <section id="stock-product-research" class="research-panel" aria-labelledby="research-title">
       <div class="portal-content">
-        <div id="research-overview">
+        <div id="research-overview" data-access="research.dashboard">
           <div class="research-banner">
             <span class="research-banner-icon"><svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg></span>
             <div><h2>Find your next product</h2><p>Review products and build your sourcing shortlist.</p></div>
-            <a class="tool-link tool-link-primary" href="product-hunting.html">Open Product Hunting</a>
+            <a class="tool-link tool-link-primary" data-access="research.hunting" href="product-hunting.html">Open Product Hunting</a>
           </div>
           <section class="research-overview-card" aria-labelledby="overview-heading">
           <div class="research-overview-heading">
             <svg class="research-icon" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg>
-            <div><h2 id="overview-heading">Research overview</h2><p class="portal-note" id="research-workspace-status" role="status">Unlock research sync to see private workspace records and the latest nightly audit.</p></div>
+            <div><h2 id="overview-heading">Research overview</h2><p class="portal-note" id="research-workspace-status" role="status">Loading products…</p></div>
           </div>
-          <button class="tool-link" id="research-workspace-unlock" type="button">Unlock research sync</button>
           <dl class="research-stats research-totals">
             <div><dt><svg class="research-icon" aria-hidden="true"><use href="#icon-box"></use></svg> Saved products</dt><dd id="research-total">—</dd></div>
             <div><dt><svg class="research-icon" aria-hidden="true"><use href="#icon-shield"></use></svg> Data complete</dt><dd id="research-complete">—</dd></div>
@@ -104,10 +107,10 @@
         <div id="research-tool" hidden>
           <h2 id="research-tool-title"></h2>
           <p class="portal-note" id="research-tool-note"></p>
-          <div id="research-sheet-controls" hidden>
+          <div id="research-sheet-controls" data-access="research.sheets" hidden>
             <p class="portal-note">Automatic sync runs daily at 8:00 p.m. Pakistan time.</p>
             <div class="hero-actions">
-              <button class="tool-link tool-link-primary" id="research-sheet-run" type="button">Run sync now</button>
+              <button class="tool-link tool-link-primary" data-access="research.sheets:manage" id="research-sheet-run" type="button">Run sync now</button>
               <a class="tool-link" id="research-sheet-link" hidden>Open spreadsheet controls ↗</a>
             </div>
             <p class="portal-note" id="research-sheet-message" role="status"></p>
@@ -117,5 +120,8 @@
     </section>
 
   </main>
+  <script type="text/access" src="portal.js?v=access-control"></script>
+  <script type="text/access" src="research-workspace.js?v=access-control"></script>
+  <script type="text/access" src="research-progress.js?v=access-control"></script>
 </body>
 </html>

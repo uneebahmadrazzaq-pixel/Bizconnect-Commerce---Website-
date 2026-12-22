@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-access-map="view pending:research.pending validation:research.validation rejected:research.rejected reports:research.reports">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>Research Products | Bizconnect Commerce</title>
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="styles.css?v=dropdown-theme">
+  <link rel="stylesheet" href="portal.css?v=research-workspace">
+  <link rel="stylesheet" href="approved-products.css?v=market-tables">
+  <link rel="stylesheet" href="access-control.css?v=access-control">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" integrity="sha384-sddcMIX7Ar6auuLM3TihDPYO6uOeMYsjtmZKfi8V83eeqdFWdnpAtk90odEwbXjh" crossorigin="anonymous" defer></script>
+  <script src="access-control.js?v=access-control" defer></script>
+</head>
+<body class="portal portal-welcome approved-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="portal-header">
+    <div class="container">
+      <a class="brand" href="stock-product-research.html"><img class="brand-mark" src="assets/bizconnect-mark.png" width="48" height="48" alt=""><span>Bizconnect <b>Commerce</b></span></a>
+      <a href="stock-product-research.html">&#8592; Back to research</a>
+    </div>
+  </header>
+  <main class="container portal-main" id="main">
+    <h1 id="list-title"></h1>
+    <nav class="access-tabs" aria-label="Product lists">
+      <a href="?view=pending" data-access="research.pending">Pending</a>
+      <a href="?view=validation" data-access="research.validation">Validation</a>
+      <a href="approved-products.html" data-access="research.approved">Approved</a>
+      <a href="?view=rejected" data-access="research.rejected">Rejected</a>
+      <a href="?view=reports" data-access="research.reports">Reports</a>
+    </nav>
+    <div class="approved-workspace">
+      <p class="portal-note" id="list-status" role="status">Loading products…</p>
+      <button class="tool-link" id="list-export" type="button" data-access="research.reports:export" hidden>Export CSV</button>
+    </div>
+    <div class="approved-table-scroll" role="region" aria-label="Products table" tabindex="0">
+      <table class="approved-table"><thead id="list-head"></thead><tbody id="list-body"></tbody></table>
+    </div>
+  </main>
+  <script type="text/access" src="research-profitability.js"></script>
+  <script type="text/access" src="research-products.js?v=access-control"></script>
+</body>
+</html>

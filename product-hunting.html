@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-access-map="stage product:research.hunting competitors:research.competitors sourcing:research.sourcing analysis:research.analysis">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,10 +10,9 @@
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
   <link rel="stylesheet" href="product-hunting.css?v=raised-heading">
-  <script src="product-hunting-sheets.js?v=two-way" defer></script>
-  <script src="research-workspace.js" defer></script>
-  <script src="research-profitability.js" defer></script>
-  <script src="product-hunting.js?v=approved-stock" defer></script>
+  <link rel="stylesheet" href="access-control.css?v=access-control">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" integrity="sha384-sddcMIX7Ar6auuLM3TihDPYO6uOeMYsjtmZKfi8V83eeqdFWdnpAtk90odEwbXjh" crossorigin="anonymous" defer></script>
+  <script src="access-control.js?v=access-control" defer></script>
 </head>
 <body class="portal research-dashboard hunt-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -24,22 +23,23 @@
       <a class="hunt-back" href="stock-product-research.html"><span aria-hidden="true">←</span> Back to research</a>
     </header>
     <div class="hunt-heading">
-      <a class="tool-link" href="ebay-product-search.html">Search eBay listings</a>
+      <a class="tool-link" data-access="research.ebay-search" href="ebay-product-search.html">Search eBay listings</a>
       <p class="research-intro" id="hunt-intro">Capture the product, screen for risk, and record evidence of demand.</p>
       <nav class="hunt-page-nav" aria-label="Product research pages">
-        <a class="hunt-page-link" data-page="product" href="product-hunting.html" aria-current="page">Product Hunting</a>
-        <a class="hunt-page-link" data-page="competitors" href="product-hunting.html?stage=competitors">Competitor Analysis</a>
-        <a class="hunt-page-link" data-page="sourcing" href="product-hunting.html?stage=sourcing">Sourcing</a>
-        <a class="hunt-page-link" data-page="analysis" href="product-hunting.html?stage=analysis">Final Analysis</a>
+        <a class="hunt-page-link" data-access="research.hunting" data-page="product" href="product-hunting.html" aria-current="page">Product Hunting</a>
+        <a class="hunt-page-link" data-access="research.competitors" data-page="competitors" href="product-hunting.html?stage=competitors">Competitor Analysis</a>
+        <a class="hunt-page-link" data-access="research.sourcing" data-page="sourcing" href="product-hunting.html?stage=sourcing">Sourcing</a>
+        <a class="hunt-page-link" data-access="research.analysis" data-page="analysis" href="product-hunting.html?stage=analysis">Final Analysis</a>
       </nav>
     </div>
     <div class="hunt-toolbar">
       <label>Saved products<select id="hunt-products"><option value="">New product</option></select></label>
-      <button type="button" id="hunt-new" class="tool-link">New product</button>
-      <button type="button" id="hunt-workspace" class="tool-link">Unlock research sync</button>
+      <button type="button" id="hunt-new" class="tool-link" data-access="research.hunting:add">New product</button>
+      <button type="button" id="hunt-import" class="tool-link" hidden>Import products saved in this browser</button>
+      <span class="access-actions" id="hunt-record-actions"></span>
       <button class="tool-link" type="button" id="hunt-connect" hidden>Connect Google Sheets</button>
     </div>
-    <p class="portal-note" id="hunt-sheet-status" role="status">Unlock research sync to save products to the private workspace for the nightly Google Sheets audit.</p>
+    <p class="portal-note" id="hunt-sheet-status" role="status">Loading products…</p>
     <p class="hunt-context" id="hunt-context" hidden></p>
     <form id="hunt-form" class="hunt-form" hidden>
       <section class="hunt-stage" data-stage="product" aria-label="Product Hunting">
@@ -98,5 +98,9 @@
     </section>
     <noscript><p>Enable JavaScript to use the Product Hunting workspace.</p></noscript>
   </main>
+  <script type="text/access" src="product-hunting-sheets.js?v=two-way"></script>
+  <script type="text/access" src="research-workspace.js?v=access-control"></script>
+  <script type="text/access" src="research-profitability.js"></script>
+  <script type="text/access" src="product-hunting.js?v=access-control"></script>
 </body>
 </html>

@@ -1,33 +1,16 @@
 (async () => {
   const team = window.storeTeam;
+  const { can, canAny, assignControl, serverFunction } = window.siteAccess;
   await team?.ready;
-  const storageKey = 'bizconnect-ebay-stores-v1';
   const countries = { uk: 'UK', usa: 'USA', germany: 'Germany', australia: 'Australia' };
   const marketplaces = { uk: 'EBAY_GB', usa: 'EBAY_US', germany: 'EBAY_DE', australia: 'EBAY_AU' };
-  async function lookupEbayStore(filters) {
-    const session = team?.shared.connected ? await team.accessToken() : undefined;
-    const response = await fetch('https://crcqdkpaofrvkbfmdsls.supabase.co/functions/v1/research-nightly-sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'ebay-store-lookup', ...filters, session }),
-      signal: AbortSignal.timeout(15000)
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      const error = new Error(data.error || 'eBay store lookup is unavailable.');
-      error.status = response.status;
-      throw error;
-    }
-    return data;
-  }
+  const lookupEbayStore = filters => serverFunction('research-nightly-sync', { action: 'ebay-store-lookup', ...filters }, 15000);
   const form = document.querySelector('#store-form');
   const list = document.querySelector('#store-records');
 
   function readStores() {
     if (team?.shared.connected) return team.shared.records.slice();
-    const records = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
-    if (!Array.isArray(records)) throw new Error('Store records could not be read.');
-    return records;
+    throw new Error('Team stores could not be loaded. Refresh the page to try again.');
   }
 
   function storeURL(value) {
@@ -219,14 +202,13 @@
       try {
         const records = readStores().filter(record => record?.country === list.dataset.country);
         list.replaceChildren(...records.map(display));
-        if (!records.length) empty('No stores saved for ' + countries[list.dataset.country] +
-          (team?.shared.connected ? ' in the team workspace.' : ' in this browser.'));
-      } catch {
-        empty('Store records could not be read in this browser.');
+        if (!records.length) empty('No ' + countries[list.dataset.country] + ' stores to show.');
+      } catch (error) {
+        empty(error.message);
       }
     }
     const search = document.querySelector('#store-team-search');
-    if (team?.shared.connected && search) {
+    if (team?.shared.connected && search && can('stores.' + list.dataset.country, 'add')) {
       search.hidden = false;
       search.addEventListener('submit', async event => {
         event.preventDefault();
@@ -264,7 +246,6 @@
     render();
     window.addEventListener('pageshow', render);
     window.addEventListener('store-team-updated', render);
-    window.addEventListener('storage', event => { if (event.key === storageKey) render(); });
   }
 
   const profile = document.querySelector('#store-profile');
@@ -280,7 +261,7 @@
       record = readStores().find(item => item?.id === id);
     } catch {}
     if (!record) {
-      status.textContent = 'This store is unavailable in this browser.';
+      status.textContent = 'This store is not available to you.';
       resolver.hidden = true;
       document.querySelector('.store-listings').hidden = true;
     } else {
@@ -314,7 +295,7 @@
           if (!verified && !metrics.username) throw new Error('eBay returned no seller details. Try an active listing link.');
           const records = readStores();
           const index = records.findIndex(saved => saved?.id === record.id);
-          if (index < 0) throw new Error('This store is no longer saved in this browser.');
+          if (index < 0) throw new Error('This store is no longer saved.');
           const updated = { ...records[index], username: metrics.username || candidate, lookupFailed: false };
           const feedback = metrics.feedbackScore ?? verified?.feedbackScore;
           const positive = metrics.feedbackPercentage ?? verified?.feedbackPercentage;
@@ -323,8 +304,7 @@
           if (positive != null) updated.feedbackPercentage = positive;
           if (type != null) updated.sellerType = type;
           if (metrics.listings != null) updated.listings = String(metrics.listings);
-          if (team?.shared.connected) await team.save(updated);
-          else localStorage.setItem(storageKey, JSON.stringify(records.map((saved, i) => i === index ? updated : saved)));
+          await team.save(updated);
           location.reload();
         } catch (error) {
           sellerStatus.textContent = error.message;
@@ -368,6 +348,29 @@
       edit.href = 'ebay-store.html?id=' + encodeURIComponent(record.id);
       edit.classList.add('tool-link-primary', 'store-profile-edit');
       edit.textContent = 'Edit store';
+      const resource = 'stores.' + record.country;
+      const controls = document.createElement('div');
+      controls.className = 'access-actions';
+      if (can(resource, 'edit')) controls.append(edit);
+      if (can(resource, 'assign')) controls.append(assignControl('stores', record.id, record.assignedTo, error => { status.textContent = error.message; }));
+      if (can(resource, 'delete')) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'tool-link';
+        remove.textContent = 'Delete store';
+        remove.addEventListener('click', async () => {
+          if (!window.confirm('Delete ' + (record.name || seller) + ' and its imported sales figures?')) return;
+          remove.disabled = true;
+          try {
+            await team.remove(record.id);
+            location.replace('ebay-store-data-' + record.country + '.html');
+          } catch (error) {
+            status.textContent = error.message;
+            remove.disabled = false;
+          }
+        });
+        controls.append(remove);
+      }
       const renderProfile = (data = {}) => {
         username.textContent = data.username || seller ? 'Seller · ' + (data.username || seller) : '';
         profile.replaceChildren(detailList([
@@ -379,7 +382,7 @@
           ['Country', countries[record.country]],
           ['Store link', ebayLink(record.link, 'Open eBay store')],
           ['Label', record.label]
-        ]), edit);
+        ]), controls);
         appendZikMetrics(profile, record);
       };
       function percentage(value) { return value == null || value === '' ? '' : value + '%'; }
@@ -509,6 +512,7 @@
       async function loadAllListings() {
         if (listingsLoading) return;
         const showSellerLookup = () => {
+          if (!can('stores.' + record.country, 'edit')) return;
           resolver.hidden = false;
           resolver.open = true;
         };
@@ -600,11 +604,18 @@
     const status = document.querySelector('#store-status');
     const marketLink = document.querySelector('#store-market-link');
     const country = params.get('country');
-    if (Object.hasOwn(countries, country)) form.elements.country.value = country;
+    for (const option of [...form.elements.country.options]) {
+      if (option.value && !can('stores.' + option.value, id ? 'edit' : 'add')) option.remove();
+    }
+    if (!id && !canAny(Object.keys(countries).map(key => 'stores.' + key + ':add').join(' '))) {
+      status.textContent = 'You do not have permission to add stores.';
+      form.querySelector('button[type="submit"]').disabled = true;
+    }
     if (id) {
       try {
         const record = readStores().find(item => item?.id === id);
-        if (!record) throw new Error('This store was not found in this browser.');
+        if (!record) throw new Error('This store is not available to you.');
+        if (!can('stores.' + record.country, 'edit')) throw new Error('You do not have permission to edit this store.');
         savedProfile = record;
         for (const field of form.elements) {
           if (field.name) field.value = field.name === 'joined' ? displayJoined(record.joined) : (record[field.name] ?? '');
@@ -615,6 +626,7 @@
       }
     }
 
+    if (!id && Object.hasOwn(countries, country) && can('stores.' + country, 'add')) form.elements.country.value = country;
     const lookupStatus = document.querySelector('#store-lookup-status');
     const submit = form.querySelector('button[type="submit"]');
     const fields = form.querySelector('.store-fields');
@@ -717,8 +729,8 @@
           id = record.id;
         }
         if (id) savedProfile = record;
-      } catch {
-        status.textContent = 'Shared Store Data could not save the store.';
+      } catch (error) {
+        status.textContent = 'The store could not be saved. ' + error.message;
       }
     });
   }

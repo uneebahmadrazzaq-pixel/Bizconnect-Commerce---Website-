@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-access-page="research.ebay-search">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,8 +10,9 @@
   <link rel="stylesheet" href="portal.css?v=research-workspace">
   <link rel="stylesheet" href="ebay-store.css">
   <link rel="stylesheet" href="approved-products.css">
-  <script src="research-workspace.js?v=ebay-search" defer></script>
-  <script src="ebay-product-search.js" defer></script>
+  <link rel="stylesheet" href="access-control.css?v=access-control">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" integrity="sha384-sddcMIX7Ar6auuLM3TihDPYO6uOeMYsjtmZKfi8V83eeqdFWdnpAtk90odEwbXjh" crossorigin="anonymous" defer></script>
+  <script src="access-control.js?v=access-control" defer></script>
 </head>
 <body class="portal portal-welcome store-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -35,10 +36,9 @@
         <label>eBay seller username (optional)<input name="seller" maxlength="64" pattern="[A-Za-z0-9_.\-]+"></label>
       </div>
       <div class="store-actions">
-        <button class="tool-link tool-link-primary" type="submit" disabled>Search active listings</button>
-        <button class="tool-link" type="button" id="ebay-unlock">Unlock research sync</button>
+        <button class="tool-link tool-link-primary" type="submit">Search active listings</button>
       </div>
-      <p class="portal-note" id="ebay-status" role="status">Unlock the private research workspace to search eBay.</p>
+      <p class="portal-note" id="ebay-status" role="status"></p>
     </form>
     <div class="approved-table-scroll" id="ebay-results" hidden>
       <table class="approved-table">
@@ -47,5 +47,7 @@
       </table>
     </div>
   </main>
+  <script type="text/access" src="research-workspace.js?v=access-control"></script>
+  <script type="text/access" src="ebay-product-search.js?v=access-control"></script>
 </body>
 </html>

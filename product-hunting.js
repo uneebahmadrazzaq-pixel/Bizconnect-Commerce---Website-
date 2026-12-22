@@ -1,7 +1,9 @@
 const stockForm = document.querySelector('#hunt-form');
 const products = document.querySelector('#hunt-products');
 const statusLine = document.querySelector('#hunt-status');
-const storageKey = 'bizconnect-product-hunting-v1';
+const { can, assignControl, rpc: accessRpc } = window.siteAccess;
+const storageKey = window.siteAccess.productCache + window.siteAccess.current.user.id;
+const browserKey = 'bizconnect-product-hunting-v1'; // Products saved in this browser before team accounts.
 const selectionKey = 'bizconnect-active-research-product';
 const stages = [
   { id: 'product', title: 'Product Hunting', save: 'Save product', intro: 'Capture the product, screen for risk, and record evidence of demand.' },
@@ -360,19 +362,79 @@ function rememberProduct() {
   }
 }
 
+const newButton = document.querySelector('#hunt-new');
+let workspaceProblems = new Map();
+const stageArea = () => 'research.' + (stage.id === 'product' ? 'hunting' : stage.id);
+const areaFilled = record => Object.entries(record.values).some(([key, value]) => 'research.' + window.researchWorkspace.areaOf(key) === stageArea()
+  && !['analysis-approval', 'analysis-currency'].includes(key) && String(value ?? '').trim());
+
+function stageWritable(record) {
+  if (!record) return can('research.hunting', 'add') && stage.id === 'product';
+  if (['Approved', 'Rejected'].includes(record.values['analysis-approval']) && !can('research.validation', 'approve')) return false;
+  return can(stageArea(), 'edit') || (stage.id !== 'product' && can(stageArea(), 'add') && !areaFilled(record));
+}
+
+function renderRecordActions(record) {
+  const target = document.querySelector('#hunt-record-actions');
+  target.replaceChildren();
+  if (record?.workspacePending && workspaceProblems.has(record.id)) {
+    const discard = document.createElement('button');
+    discard.type = 'button';
+    discard.className = 'tool-link';
+    discard.textContent = 'Discard my unsaved version';
+    discard.addEventListener('click', () => {
+      if (!window.confirm('Discard your unsaved changes to “' + record.values['product-keyword'] + '”?')) return;
+      dirty = false;
+      records = records.map(item => item.id === record.id ? { ...item, workspacePending: false } : item);
+      statusLine.textContent = '';
+      queueWorkspaceRefresh();
+    });
+    target.append(discard);
+  }
+  if (!record?.workspaceRevision) return;
+  const problem = error => { statusLine.textContent = error.message; };
+  if (can('research.hunting', 'assign')) target.append(assignControl('products', record.id, record.assignedTo, problem, person => {
+    records = records.map(item => item.id === record.id ? { ...item, assignedTo: person } : item);
+  }));
+  if (!can('research.hunting', 'delete')) return;
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'tool-link';
+  remove.textContent = 'Delete product';
+  remove.addEventListener('click', async () => {
+    if (!window.confirm('Delete “' + record.values['product-keyword'] + '”?')) return;
+    remove.disabled = true;
+    try {
+      await accessRpc('delete_research_product', { p_id: record.id });
+      records = records.filter(item => item.id !== record.id);
+      localStorage.setItem(storageKey, JSON.stringify(records));
+      dirty = false;
+      loadProduct('');
+      refreshProducts();
+      sheetStatus.textContent = 'Product deleted.';
+    } catch (error) {
+      problem(error);
+      remove.disabled = false;
+    }
+  });
+  target.append(remove);
+}
+
 function renderStage() {
   const record = records.find(item => item.id === selectedId);
-  const blocked = stage.id !== 'product' && !record;
+  const blocked = !record && (stage.id !== 'product' || !can('research.hunting', 'add'));
+  const writable = stageWritable(record);
+  const canDecide = ['approve', 'reject'].some(action => can('research.validation', action));
   const heading = document.querySelector('#hunt-title');
   if (stage.id === 'product') heading.replaceChildren(...productHeading.map(node => node.cloneNode(true)));
   else heading.textContent = stage.title;
   document.title = stage.title + ' | Bizconnect Commerce';
   document.querySelector('#hunt-intro').textContent = stage.intro;
   stageContext.textContent = record ? 'Product · ' + record.values['product-keyword'] + ' · ' + productMarket(record)
-    : blocked ? 'Select a saved product, or use the Research Portal to open Product Hunting.' : '';
+    : blocked ? 'Choose a saved product to see it here.' : '';
   stageContext.hidden = !stageContext.textContent;
   stockForm.hidden = blocked;
-  saveButton.hidden = stage.id === 'competitors';
+  saveButton.hidden = stage.id === 'competitors' || !(writable || (stage.id === 'analysis' && canDecide));
   saveButton.disabled = !canSave || saveButton.hidden;
   saveButton.textContent = stage.save;
   const competitorView = stage.id === 'competitors';
@@ -386,11 +448,17 @@ function renderStage() {
     if (link.dataset.page === stage.id) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  document.querySelector('#hunt-new').textContent = 'New product';
+  if (newButton) newButton.textContent = 'New product';
   for (const section of stockForm.querySelectorAll('[data-stage]')) {
     section.hidden = section.dataset.stage !== stage.id;
-    for (const input of section.querySelectorAll('input, select')) input.disabled = section.hidden;
+    for (const input of section.querySelectorAll('input, select')) {
+      input.disabled = section.hidden || (input.name === 'analysis-approval' ? !canDecide : !writable);
+    }
   }
+  marketButtons.forEach(button => { button.disabled = !writable; });
+  competitorStatuses.forEach(({ button }) => { button.hidden = !writable; });
+  if (!writable) addCompetitor.hidden = addSupplier.hidden = true;
+  renderRecordActions(record);
 }
 
 function productMarket(record) {
@@ -582,7 +650,7 @@ function loadProduct(id, updateUrl = true) {
 products.addEventListener('change', () => {
   if (loadProduct(products.value) && selectedId && !audit.hidden) auditTitle.focus();
 });
-document.querySelector('#hunt-new').addEventListener('click', () => {
+newButton?.addEventListener('click', () => {
   if (stage.id === 'product') loadProduct('');
   else window.location.href = 'product-hunting.html?new=1';
 });
@@ -622,7 +690,7 @@ function saveCompetitor(index, note) {
   const values = Object.fromEntries(Object.keys(draft).map(key =>
     [key, key.startsWith(prefix) ? draft[key] : existing.values[key] ?? '']
   ));
-  saveRecord(values, note, 'Competitor saved in this browser.', true);
+  saveRecord(values, note, 'Competitor saved.', true);
 }
 
 stockForm.addEventListener('submit', event => {
@@ -638,7 +706,7 @@ stockForm.addEventListener('submit', event => {
     statusLine.textContent = 'Enter a main keyword or product name.';
     return;
   }
-  saveRecord(values, statusLine, 'Product saved in this browser.');
+  saveRecord(values, statusLine, 'Product saved.');
 });
 
 async function saveRecord(values, note, confirmation, partial = false) {
@@ -665,10 +733,12 @@ async function saveRecord(values, note, confirmation, partial = false) {
   refreshProducts();
   window.history.replaceState(null, '', stageHref(stage.id, selectedId));
   renderStage();
-  note.textContent = confirmation;
+  note.textContent = 'Saving…';
   const analysis = updateAnalysis();
   renderAudit(record, analysis);
-  if (window.researchWorkspace?.connected()) queueWorkspaceRefresh();
+  queueWorkspaceRefresh().then(problems => {
+    note.textContent = problems.has(id) ? 'Not saved: ' + problems.get(id) : problems.has('') ? 'Kept in this browser until the connection returns.' : confirmation;
+  });
   if (window.productHuntingSheets?.connected()) {
     queuedSync([id]);
   } else if (window.productHuntingSheets?.configured) {
@@ -676,52 +746,137 @@ async function saveRecord(values, note, confirmation, partial = false) {
   }
 }
 
+// Uploads unsaved drafts, then takes the server's version of everything else.
+// Products the server no longer returns are dropped here too, so removed access also clears this browser.
+// Resolves to a map of product id to problem; the key '' means the workspace could not be reached.
 let workspaceQueue = Promise.resolve();
 function queueWorkspaceRefresh() {
   workspaceQueue = workspaceQueue.then(async () => {
-    if (!canSave || !window.researchWorkspace.connected()) return;
+    const problems = new Map();
+    if (!canSave) return problems;
+    // Another tab may hold a draft that has not been uploaded yet.
+    try {
+      const drafts = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
+        .filter(draft => draft.workspacePending && !records.some(record => record.id === draft.id));
+      if (drafts.length) records = [...records, ...drafts];
+    } catch {}
     const snapshot = records;
+    const uploaded = new Map();
     const remote = await window.researchWorkspace.read();
     const server = new Map(remote.records.map(record => [record.id, record]));
-    const conflicts = [];
+    const fromServer = saved => ({ id: saved.id, values: saved.data, workspacePending: false, workspaceRevision: saved.revision, assignedTo: saved.assigned_to });
     const updated = [];
     for (const record of snapshot) {
       const saved = server.get(record.id);
       server.delete(record.id);
-      const matches = saved && Object.keys(saved.data).every(key => String(record.values[key] ?? '') === saved.data[key]);
-      if (saved && (matches || (!record.workspacePending && record.workspaceRevision))) {
-        updated.push({ ...record, values: saved.data, workspacePending: false, workspaceRevision: saved.revision });
-      } else if (saved && record.workspaceRevision !== saved.revision) {
-        conflicts.push(record.values['product-keyword']);
+      if (!record.workspacePending) {
+        if (saved) updated.push(fromServer(saved));
+        continue;
+      }
+      if (!saved && record.workspaceRevision) {
+        problems.set(record.id, '“' + record.values['product-keyword'] + '” is no longer available to you.');
+        continue;
+      }
+      const text = (values, key) => String(values[key] ?? '') || (key === 'analysis-approval' ? 'In process' : '');
+      const editable = key => key === 'analysis-approval' || ['add', 'edit'].some(action => can('research.' + window.researchWorkspace.areaOf(key), action));
+      const matches = saved && Object.keys(record.values).every(key => !editable(key) || text(record.values, key) === text(saved.data, key));
+      if (matches) {
+        updated.push(fromServer(saved));
+        continue;
+      }
+      if (saved && record.workspaceRevision !== saved.revision) {
+        problems.set(record.id, 'someone else changed “' + record.values['product-keyword'] + '”. Your version is kept in this browser.');
         updated.push(record);
-      } else {
+        continue;
+      }
+      try {
         const result = await window.researchWorkspace.save(record);
+        uploaded.set(record.id, { values: record.values, revision: result.revision });
         updated.push({ ...record, workspacePending: false, workspaceRevision: result.revision });
+      } catch (error) {
+        problems.set(record.id, error.message);
+        updated.push(record);
       }
     }
-    for (const record of server.values()) {
-      updated.push({ id: record.id, values: record.data, workspaceRevision: record.revision });
+    for (const saved of server.values()) updated.push(fromServer(saved));
+    workspaceProblems = problems;
+    if (records !== snapshot) {
+      // Something was saved meanwhile. Keep it, but let it build on the version just uploaded.
+      records = records.map(record => {
+        const sent = uploaded.get(record.id);
+        return sent ? { ...record, workspaceRevision: sent.revision, workspacePending: record.values !== sent.values && record.workspacePending } : record;
+      });
+      localStorage.setItem(storageKey, JSON.stringify(records));
+      return problems;
     }
-    if (records !== snapshot) return;
     const selectedBefore = snapshot.find(record => record.id === selectedId);
     const selectedAfter = updated.find(record => record.id === selectedId);
-    const changed = JSON.stringify(selectedBefore?.values) !== JSON.stringify(selectedAfter?.values);
-    if (changed && dirty) {
-      sheetStatus.textContent = 'This product changed in the workspace. Keep your draft open and review the saved version in another tab.';
-      return;
-    }
-    records = updated;
+    const values = record => record && JSON.stringify(Object.entries(record.values).filter(([, value]) => value !== '' && value != null).sort());
+    const changed = values(selectedBefore) !== values(selectedAfter);
+    const editing = changed && dirty && selectedAfter;
+    // Keep the version being edited, so saving it is recognised as a conflict instead of overwriting a colleague.
+    records = editing ? updated.map(record => record === selectedAfter ? selectedBefore : record).filter(Boolean) : updated;
     localStorage.setItem(storageKey, JSON.stringify(records));
     refreshProducts();
-    if (changed) loadProduct(selectedId, false);
-    sheetStatus.textContent = conflicts.length
-      ? 'Workspace conflict: ' + conflicts.join(', ') + '. Your browser copy has been kept.'
-      : 'Private workspace connected. Saved products are included in the nightly Google Sheets sync.';
+    if (editing) {
+      sheetStatus.textContent = 'This product changed for everyone while you were editing. Review the saved version in another tab before saving.';
+      return problems;
+    }
+    if (changed && !selectedAfter && problems.has(selectedId)) {
+      // Leave what was typed on screen so it can be copied.
+      dirty = false;
+    } else if (changed) {
+      if (!selectedAfter) dirty = false;
+      loadProduct(selectedId, false);
+    } else {
+      renderStage();
+    }
+    offerBrowserImport();
+    sheetStatus.textContent = problems.size ? 'Not saved: ' + [...problems.values()].join(' ') : 'Saved products are up to date.';
+    return problems;
   }).catch(error => {
     sheetStatus.textContent = error.message;
+    return new Map([['', error.message]]);
   });
   return workspaceQueue;
 }
+
+// Products typed in before team accounts existed stay in this browser until someone chooses to import them.
+// Only products this person may save in full are offered, so no detail is lost on the way.
+function fullySavable(values) {
+  const decision = { Approved: 'approve', Rejected: 'reject' }[values['analysis-approval']];
+  if (decision && !can('research.validation', decision)) return false;
+  return Object.entries(values).every(([key, value]) => !String(value ?? '').trim()
+    || ['analysis-approval', 'analysis-currency'].includes(key)
+    || ['add', 'edit'].some(action => can('research.' + window.researchWorkspace.areaOf(key), action)));
+}
+function browserProducts() {
+  try {
+    const known = new Set(records.map(record => record.id));
+    return JSON.parse(localStorage.getItem(browserKey) ?? '[]').filter(record => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(record?.id)
+      && String(record.values?.['product-keyword'] ?? '').trim() && !known.has(record.id) && fullySavable(record.values));
+  } catch {
+    return [];
+  }
+}
+const importButton = document.querySelector('#hunt-import');
+function offerBrowserImport() {
+  importButton.hidden = !can('research.hunting', 'add') || !browserProducts().length;
+}
+importButton.addEventListener('click', async () => {
+  importButton.disabled = true;
+  const drafts = browserProducts().map(({ id, values }) => ({ id, values, workspacePending: true }));
+  records = [...records, ...drafts];
+  const problems = await queueWorkspaceRefresh();
+  // A product that was refused is not kept as a draft. The original stays in this browser.
+  const refused = drafts.filter(draft => problems.has(draft.id)).map(draft => draft.id);
+  if (refused.length) {
+    records = records.filter(record => !refused.includes(record.id));
+    localStorage.setItem(storageKey, JSON.stringify(records));
+    refreshProducts();
+  }
+  importButton.disabled = false;
+});
 
 let sheetQueue = Promise.resolve();
 function queuedSync(pushIds = []) {
@@ -807,5 +962,12 @@ if (window.productHuntingSheets?.configured) {
 }
 marketFilter.addEventListener('change', renderProductList);
 refreshProducts();
-loadProduct(route.has('new') ? '' : route.get('product') ?? rememberedProduct(), false);
-window.researchWorkspace?.attach(document.querySelector('#hunt-workspace'), queueWorkspaceRefresh);
+const requestedProduct = route.has('new') ? '' : route.get('product') ?? rememberedProduct();
+loadProduct(requestedProduct, false);
+window.siteAccess.hasUnsavedWork = () => dirty;
+queueWorkspaceRefresh().then(() => {
+  if (!requestedProduct || selectedId || dirty) return;
+  if (records.some(record => record.id === requestedProduct)) loadProduct(requestedProduct, false);
+  else if (route.has('product')) statusLine.textContent = 'That product is not available to you.';
+});
+window.addEventListener('focus', () => { if (!dirty) queueWorkspaceRefresh(); });

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-access-page="admin">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>Admin Panel | Bizconnect Commerce</title>
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="styles.css?v=dropdown-theme">
+  <link rel="stylesheet" href="portal.css?v=research-workspace">
+  <link rel="stylesheet" href="access-control.css?v=access-control">
+  <link rel="stylesheet" href="admin-panel.css?v=access-control">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" integrity="sha384-sddcMIX7Ar6auuLM3TihDPYO6uOeMYsjtmZKfi8V83eeqdFWdnpAtk90odEwbXjh" crossorigin="anonymous" defer></script>
+  <script src="access-control.js?v=access-control" defer></script>
+</head>
+<body class="portal admin-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="portal-header">
+    <div class="container">
+      <a class="brand" href="portal.html"><img class="brand-mark" src="assets/bizconnect-mark.png" width="40" height="40" alt=""><span>Bizconnect <b>Commerce</b></span></a>
+      <nav class="admin-nav" id="admin-nav" aria-label="Admin Panel"></nav>
+      <div class="admin-account">
+        <a class="tool-link" href="portal.html">Team tools</a>
+        <button class="tool-link" type="button" data-signout>Sign out</button>
+      </div>
+    </div>
+  </header>
+  <main class="container admin-main" id="main">
+    <section class="admin-section" aria-labelledby="admin-title">
+      <h1 id="admin-title">Admin Panel</h1>
+      <p class="portal-note" id="admin-intro"></p>
+      <p class="admin-message" id="admin-message" role="status"></p>
+      <div id="admin-view"></div>
+    </section>
+  </main>
+  <dialog class="admin-dialog" id="admin-dialog" aria-labelledby="admin-dialog-title"></dialog>
+  <script type="text/access" src="admin-panel.js?v=access-control"></script>
+</body>
+</html>

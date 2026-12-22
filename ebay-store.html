@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-access-page="stores">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,18 +9,17 @@
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=research-workspace">
   <link rel="stylesheet" href="ebay-store.css?v=shared-team-stores">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" defer></script>
-  <script src="store-team.js?v=team-lookup" defer></script>
-  <script src="ebay-store.js?v=team-lookup" defer></script>
-
+  <link rel="stylesheet" href="access-control.css?v=access-control">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" integrity="sha384-sddcMIX7Ar6auuLM3TihDPYO6uOeMYsjtmZKfi8V83eeqdFWdnpAtk90odEwbXjh" crossorigin="anonymous" defer></script>
+  <script src="access-control.js?v=access-control" defer></script>
 </head>
 <body class="portal portal-welcome store-page store-entry-page">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="portal-header">
     <div class="container">
-      <a class="brand" href="stock-product-research.html"><img class="brand-mark" src="assets/bizconnect-mark.png" width="48" height="48" alt=""><span>Bizconnect <b>Commerce</b></span></a>
+      <a class="brand" href="portal.html"><img class="brand-mark" src="assets/bizconnect-mark.png" width="48" height="48" alt=""><span>Bizconnect <b>Commerce</b></span></a>
       <h1>eBay <span>Store</span></h1>
-      <a class="tool-link store-back-link" href="stock-product-research.html"><span aria-hidden="true">&#8592;</span> Back to research</a>
+      <a class="tool-link store-back-link" href="ebay-store-data.html"><span aria-hidden="true">&#8592;</span> Back to stores</a>
     </div>
   </header>
   <main class="container portal-main" id="main">
@@ -84,5 +83,7 @@
       <p class="portal-note" id="store-status" role="status"></p>
     </form>
   </main>
+  <script type="text/access" src="store-team.js?v=access-control"></script>
+  <script type="text/access" src="ebay-store.js?v=access-control"></script>
 </body>
 </html>

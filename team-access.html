@@ -8,57 +8,49 @@
   <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="styles.css?v=dropdown-theme">
   <link rel="stylesheet" href="portal.css?v=cards">
-  <link rel="stylesheet" href="team-access.css?v=team-admin">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" defer></script>
-  <script src="store-team.js?v=team-lookup" defer></script>
+  <link rel="stylesheet" href="team-access.css?v=access-control">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" integrity="sha384-sddcMIX7Ar6auuLM3TihDPYO6uOeMYsjtmZKfi8V83eeqdFWdnpAtk90odEwbXjh" crossorigin="anonymous" defer></script>
+  <script src="team-access.js?v=access-control" defer></script>
 </head>
 <body class="team-access-page">
   <main class="team-access-main">
     <a class="brand team-access-brand" href="index.html"><img src="assets/bizconnect-mark.png" width="44" height="44" alt=""><span>Bizconnect Commerce</span></a>
-    <section class="team-access-card" aria-labelledby="team-access-title">
-      <h1 id="team-access-title">Team access</h1>
-      <p>Sign in to access your team’s store research.</p>
-      <div id="store-team-access">
-        <form method="post">
-          <label for="team-email">Team email</label>
-          <input id="team-email" name="email" type="email" autocomplete="username" required>
-          <div class="team-password-label">
-            <label for="team-password">Password</label>
-            <a href="?mode=forgot">Forgot your password?</a>
-          </div>
-          <div class="team-password-field">
-            <input id="team-password" name="password" type="password" autocomplete="current-password" required>
-            <button type="button" data-password-toggle aria-controls="team-password">Show</button>
-          </div>
-          <button class="tool-link tool-link-primary" type="submit" disabled>Sign in</button>
-          <p class="team-access-switch">Need an account? <a href="?mode=signup">Sign up</a></p>
-        </form>
-        <form method="post" data-account-form hidden>
-          <label for="team-account-email">Team email</label>
-          <input id="team-account-email" name="email" type="email" autocomplete="username" required>
-          <div data-new-password hidden>
-            <label for="team-new-password">New password</label>
-            <input id="team-new-password" name="password" type="password" autocomplete="new-password" minlength="8" disabled>
-          </div>
-          <button class="tool-link tool-link-primary" type="submit" disabled>Continue</button>
-          <p class="team-access-switch"><a href="team-access.html">Back to sign in</a></p>
-        </form>
-        <div class="store-actions" hidden>
-          <a class="tool-link tool-link-primary" href="portal.html" data-team-tools hidden>Open team tools</a>
-          <button class="tool-link" type="button" data-import hidden>Import stores from this browser</button>
-          <button class="tool-link" type="button" data-signout>Sign out</button>
-        </div>
-        <p class="team-access-status" role="status"></p>
+    <section class="team-choice" id="team-choice" aria-labelledby="team-choice-title">
+      <h1 id="team-choice-title">Team access</h1>
+      <p>Choose where you want to go.</p>
+      <div class="team-choice-options">
+        <a href="?as=admin"><strong>Admin Panel</strong><span>Manage people, roles, permissions and modules.</span></a>
+        <a href="?as=member"><strong>Team Member Access</strong><span>Open the tools you have been given.</span></a>
       </div>
     </section>
-    <details class="team-admin-panel" id="team-admin-panel" hidden>
-      <summary>Team admin panel</summary>
-      <p>Review sign-ups and manage who can open shared Store Data.</p>
-      <button type="button" class="tool-link" data-admin-refresh>Refresh accounts</button>
-      <p class="team-access-status" role="status"></p>
-      <ul class="team-admin-accounts"></ul>
-    </details>
-    <a class="team-access-back" href="index.html">← Back to website</a>
+    <section class="team-access-card" id="team-card" aria-labelledby="team-access-title" hidden>
+      <h1 id="team-access-title"></h1>
+      <p id="team-access-intro"></p>
+      <form method="post" id="team-form" hidden>
+        <div id="team-email-field">
+          <label for="team-email">Email</label>
+          <input id="team-email" name="email" type="email" autocomplete="username" required>
+        </div>
+        <div id="team-password-block">
+          <div class="team-password-label">
+            <label for="team-password" id="team-password-text">Password</label>
+            <a id="team-forgot">Forgot your password?</a>
+          </div>
+          <div class="team-password-field">
+            <input id="team-password" name="password" type="password" required>
+            <button type="button" id="team-password-toggle" aria-controls="team-password">Show</button>
+          </div>
+        </div>
+        <button class="tool-link tool-link-primary" type="submit" disabled></button>
+        <p class="team-access-switch" id="team-switch"></p>
+      </form>
+      <div class="store-actions" id="team-signed-in" hidden>
+        <a class="tool-link tool-link-primary" id="team-continue" hidden>Continue</a>
+        <button class="tool-link" type="button" id="team-signout">Sign out</button>
+      </div>
+      <p class="team-access-status" id="team-status" role="status"></p>
+    </section>
+    <a class="team-access-back" href="index.html" id="team-back">← Back to website</a>
   </main>
 </body>
 </html>

@@ -1,0 +1,17 @@
+/* Nothing on a team page is shown until access has been confirmed. */
+html[data-access-page]:not([data-access-ready]) body, html[data-access-map]:not([data-access-ready]) body { visibility: hidden; }
+.access-problem { max-width: 520px; margin: 20vh auto; padding: 0 20px; text-align: center; }
+.access-problem a { color: #c7ea54; text-decoration: underline; }
+.access-assign { max-width: 180px; padding: 6px 8px; font: inherit; font-size: .85rem; color: inherit; background: #101012; border: 1px solid #45454d; border-radius: 8px; color-scheme: dark; }
+.access-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 20px; }
+.access-tabs a { padding: 8px 16px; border: 1px solid #303034; border-radius: 999px; font-weight: 700; }
+.access-tabs a:hover, .access-tabs a[aria-current] { border-color: #c7ea54; color: #c7ea54; }
+.access-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.access-actions .tool-link { min-height: 36px; padding: 5px 14px; font-size: .85rem; }
+.access-pages { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.access-pages a { display: block; padding: 7px 13px; border: 1px solid #303034; border-radius: 999px; font-size: .875rem; font-weight: 700; }
+.access-pages a:hover { border-color: #c7ea54; color: #c7ea54; }
+.access-notice { position: fixed; z-index: 50; inset-inline: 16px; bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 12px 18px; border: 1px solid #c7ea54; border-radius: 14px; background: #151517; color: #fff; }
+.access-notice button { padding: 7px 14px; border: 0; border-radius: 999px; background: #c7ea54; color: #101012; font: inherit; font-weight: 700; cursor: pointer; }
+.access-actions .store-profile-edit { width: auto; margin: 0; }
+.portal .tool-card-icon img[src$="ebay.svg"] { filter: invert(1); }

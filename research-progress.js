@@ -1,5 +1,5 @@
 (() => {
-  const storeKey = 'bizconnect-product-hunting-v1';
+  const { can } = window.siteAccess;
   const markets = ['eBay UK', 'eBay US', 'eBay Germany', 'eBay Australia', 'Unassigned'];
   const stages = [
     ['product', 'Product Hunting'],
@@ -13,11 +13,10 @@
   const empty = document.getElementById('research-progress-empty');
   const list = document.getElementById('research-progress-list');
   const workspaceNote = document.getElementById('research-workspace-status');
-  const workspaceUnlock = document.getElementById('research-workspace-unlock');
   const sheetRun = document.getElementById('research-sheet-run');
   const sheetLink = document.getElementById('research-sheet-link');
   const sheetMessage = document.getElementById('research-sheet-message');
-  let workspaceRecords;
+  let records = [];
 
   const entered = value => String(value ?? '').trim() !== '';
   const number = value => entered(value) && Number.isFinite(Number(value)) && Number(value) >= 0;
@@ -34,16 +33,26 @@
     const quantity = Number(values['analysis-quantity']);
     const analysis = number(values['analysis-selling']) && number(values['analysis-cost'])
       && Number.isSafeInteger(quantity) && quantity > 0;
-    const missing = [product, competitors, sourcing, analysis].indexOf(false);
+    // Areas this person cannot open are left out, because their data is not sent here.
+    const missing = [product, competitors, sourcing, analysis]
+      .findIndex((done, index) => !done && can('research.' + ['hunting', 'competitors', 'sourcing', 'analysis'][index]));
     return { id: record.id, title: values['product-keyword'], market, next: stages[missing] };
   }
 
+  // Completion is unknown to someone who cannot open any of the research areas.
+  const seesProgress = ['hunting', 'competitors', 'sourcing', 'analysis'].some(area => can('research.' + area));
+
   function count(products) {
+    if (!seesProgress) return [products.length, '—', '—'];
     const complete = products.filter(product => !product.next).length;
     return [products.length, complete, products.length - complete];
   }
 
   function addLink(cell, product, stage, label) {
+    if (!can('research.' + (stage === 'product' ? 'hunting' : stage))) {
+      cell.textContent = label;
+      return;
+    }
     const link = document.createElement('a');
     const query = new URLSearchParams({ product: product.id });
     if (stage !== 'product') query.set('stage', stage);
@@ -55,17 +64,6 @@
   function render() {
     marketsBody.replaceChildren();
     productsBody.replaceChildren();
-    let records;
-    try {
-      records = workspaceRecords ?? JSON.parse(localStorage.getItem(storeKey) ?? '[]');
-      if (!Array.isArray(records)) throw new Error('Unexpected product store');
-    } catch {
-      totals.forEach(target => { target.textContent = '—'; });
-      empty.textContent = 'Saved products could not be loaded in this browser.';
-      empty.hidden = false;
-      list.hidden = true;
-      return;
-    }
     const products = records.filter(record => typeof record?.id === 'string' && entered(record?.values?.['product-keyword']))
       .map(productStatus);
     count(products).forEach((value, index) => { totals[index].textContent = value; });
@@ -85,9 +83,9 @@
       addLink(row.insertCell(), product, 'product', product.title);
       row.insertCell().textContent = product.market;
       const status = row.insertCell();
-      status.textContent = product.next ? 'In progress' : 'Complete';
+      status.textContent = !seesProgress ? '—' : product.next ? 'In progress' : 'Complete';
       status.className = product.next ? 'research-status-pending' : 'research-status-complete';
-      const checkpoint = product.next ?? ['analysis', 'View Final Analysis'];
+      const checkpoint = product.next ?? ['analysis', can('research.analysis') ? 'View Final Analysis' : '—'];
       addLink(row.insertCell(), product, checkpoint[0], checkpoint[1]);
     }
     empty.textContent = 'Save a product in Product Hunting to see its status here.';
@@ -95,42 +93,40 @@
     list.hidden = products.length === 0;
   }
 
-  window.addEventListener('pageshow', render);
-  window.addEventListener('storage', event => {
-    if (event.key === storeKey || event.key === null) render();
-  });
-  async function refreshWorkspace() {
+  async function refresh() {
     try {
-      const remote = await window.researchWorkspace.read();
-      workspaceRecords = remote.records.map(({ id, data }) => ({ id, values: data }));
-      const auditTime = remote.audit?.completed_at;
+      const [remote, auditTime] = await Promise.all([window.researchWorkspace.read(), window.researchWorkspace.lastAudit()]);
+      records = remote.records.map(({ id, data }) => ({ id, values: data }));
       const format = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Karachi' });
-      workspaceNote.textContent = auditTime ? 'Last successful audit · ' + format.format(new Date(auditTime)) + ' PKT'
-        : 'Private workspace connected. No nightly audit has run yet.';
-      sheetLink.href = remote.sheetControls;
-      sheetLink.hidden = !remote.sheetControls;
-      sheetMessage.textContent = workspaceNote.textContent;
+      const note = auditTime ? 'Last successful audit · ' + format.format(new Date(auditTime)) + ' PKT' : 'No nightly audit has run yet.';
+      if (sheetMessage) sheetMessage.textContent = note;
+      if (!workspaceNote) return;
+      workspaceNote.textContent = note;
       render();
     } catch (error) {
-      workspaceNote.textContent = error.message;
-      sheetMessage.textContent = error.message;
+      if (workspaceNote) workspaceNote.textContent = error.message;
+      if (sheetMessage) sheetMessage.textContent = error.message;
     }
   }
-  window.researchWorkspace.attach(workspaceUnlock, refreshWorkspace);
-  sheetRun.addEventListener('click', async () => {
-    if (!window.researchWorkspace.connected()) {
-      workspaceUnlock.click();
-      return;
-    }
+
+  if (sheetLink) {
+    window.researchWorkspace.sheetControls().then(({ sheetControls }) => {
+      sheetLink.href = sheetControls;
+      sheetLink.hidden = !sheetControls;
+    }).catch(() => {});
+  }
+  sheetRun?.addEventListener('click', async () => {
     sheetRun.disabled = true;
     sheetMessage.textContent = 'Syncing website and spreadsheet data…';
     try {
       await window.researchWorkspace.sync();
-      await refreshWorkspace();
+      await refresh();
     } catch (error) {
       sheetMessage.textContent = error.message;
     } finally {
       sheetRun.disabled = false;
     }
   });
+  window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
+  refresh();
 })();

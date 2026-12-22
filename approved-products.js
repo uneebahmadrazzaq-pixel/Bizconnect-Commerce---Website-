@@ -5,17 +5,7 @@
   const workspace = window.researchWorkspace;
   const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
   let records = [];
-  let source = '';
   let requestId = 0;
-
-  function localRecords() {
-    try {
-      const saved = JSON.parse(localStorage.getItem('bizconnect-product-hunting-v1') ?? '[]');
-      return Array.isArray(saved) ? saved.map(record => record?.values).filter(Boolean) : [];
-    } catch {
-      return [];
-    }
-  }
 
   function link(label, candidates) {
     for (const candidate of candidates) {
@@ -73,8 +63,7 @@
 
   function render() {
     const approved = records.filter(data => data['analysis-approval'] === 'Approved' && data['product-marketplace'] === market);
-    const count = approved.length + ' approved ' + (approved.length === 1 ? 'product' : 'products');
-    status.textContent = [count, source].filter(Boolean).join(' · ');
+    status.textContent = approved.length + ' approved ' + (approved.length === 1 ? 'product' : 'products');
     if (approved.length) {
       results.replaceChildren(...approved.map(productRow));
     } else {
@@ -84,33 +73,41 @@
 
   async function refresh() {
     const current = ++requestId;
-    if (!workspace.connected()) {
-      records = localRecords();
-      source = 'Showing products saved in this browser. Unlock research sync for workspace products.';
-      render();
-      return;
-    }
-    records = [];
     showTableMessage('Loading approved products…');
     status.textContent = 'Loading approved products…';
     try {
-      const result = await workspace.read();
+      const result = await workspace.read('approved');
       if (current !== requestId) return;
       records = result.records.map(record => record.data).filter(Boolean);
-      source = '';
-    } catch {
+    } catch (error) {
       if (current !== requestId) return;
-      records = localRecords();
-      source = 'Workspace unavailable. Showing products saved in this browser.';
+      records = [];
+      showTableMessage('Approved products could not be loaded.');
+      status.textContent = error.message;
+      return;
     }
     render();
   }
 
-  workspace.attach(document.querySelector('#approved-unlock'), refresh);
-  if (!workspace.connected()) refresh();
+  const exportButton = document.querySelector('#approved-export');
+  exportButton?.addEventListener('click', async () => {
+    const { rpc, downloadCSV } = window.siteAccess;
+    try {
+      const products = await rpc('export_research_products', { p_view: 'approved' });
+      const rows = products.map(product => product.data).filter(data => data['product-marketplace'] === market).map(data => {
+        const calculation = window.researchProfitability(key => data['analysis-' + key]);
+        return [data['product-keyword'], data['analysis-currency'], data['analysis-selling'],
+          calculation?.roi != null ? percent.format(calculation.roi) : '', calculation ? calculation.profit / 100 : '',
+          data['analysis-ebayLink'], data['analysis-sourceLink']];
+      });
+      downloadCSV('approved-products-' + marketName.toLowerCase() + '.csv',
+        [['Product', 'Currency', 'Price', 'ROI', 'Expected shipment profit', 'eBay listing', 'Supplier source'], ...rows]);
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+
+  refresh();
   window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
   window.addEventListener('focus', refresh);
-  window.addEventListener('storage', event => {
-    if (event.key === 'bizconnect-product-hunting-v1' && !workspace.connected()) refresh();
-  });
 })();

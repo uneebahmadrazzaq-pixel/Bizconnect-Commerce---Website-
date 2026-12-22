@@ -5,10 +5,6 @@
   const tbody = results.querySelector('tbody');
   const submit = form.querySelector('[type=submit]');
   const workspace = window.researchWorkspace;
-  workspace.attach(document.querySelector('#ebay-unlock'), () => {
-    submit.disabled = false;
-    status.textContent = '';
-  });
   form.addEventListener('submit', async event => {
     event.preventDefault();
     submit.disabled = true;
