@@ -27,6 +27,11 @@
     fail(error);
   }
 
+  async function accessToken() {
+    const { data } = await client.auth.getSession();
+    return data.session?.access_token;
+  }
+
   async function readSales(id) {
     return pageRows(() => client.from('team_listing_sales').select('item_id,lifetime_sales,sales_7,sales_14,sales_30,imported_at').eq('store_id', id).order('item_id'));
   }
@@ -287,5 +292,5 @@
     }
   }
 
-  window.storeTeam = { ...shared, shared, save, readSales, importSales, ready: setup() };
+  window.storeTeam = { ...shared, shared, save, accessToken, readSales, importSales, ready: setup() };
 })();

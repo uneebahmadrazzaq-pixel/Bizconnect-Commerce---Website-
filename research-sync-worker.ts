@@ -8,6 +8,7 @@ const origin = 'https://www.bizconnectcommerce.com';
 const database = Deno.env.get('SUPABASE_URL') + '/rest/v1';
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const headers = ['Product ID', ...fields];
+const signInRequired = 'Sign in through Team access with an approved account to look up eBay stores.';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 type Fields = Record<string, string>;
 type Product = { id: string; data: Fields; revision: string; sheet_base: Fields | null };
@@ -155,6 +156,18 @@ async function authorized(token: unknown, key: string) {
   return /^\d{13}$/.test(expires) && Number(expires) > Date.now() && matchesKey(await signature(expires, key), signed);
 }
 
+// PostgREST verifies the token, and row-level security only returns the caller's own membership.
+async function isTeamMember(session: unknown) {
+  if (typeof session !== 'string' || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(session)) return false;
+  const result = await fetch(database + '/store_team_members?select=user_id', {
+    headers: { apikey: serviceKey, Authorization: 'Bearer ' + session },
+    signal: AbortSignal.timeout(8000)
+  });
+  if (result.status === 401 || result.status === 403) return false;
+  if (!result.ok) throw new Error('Team access could not be checked (' + result.status + ').');
+  return (await result.json()).length === 1;
+}
+
 async function sampleUkListings(ids?: string[]) {
   const listings = await (ids
     ? rest('/rpc/ebay_uk_sales_claim_first', 'POST', { p_ids: ids })
@@ -196,6 +209,7 @@ Deno.serve(async request => {
           body.ids.some((id: unknown) => typeof id !== 'string' || !/^\d{9,20}$/.test(id))) {
         return respond({ error: 'Enter up to 200 eBay listing IDs.' }, 400);
       }
+      if (!await isTeamMember(body.session)) return respond({ error: signInRequired }, 401);
       return respond({ sales: await rest('/rpc/ebay_uk_sales_progress', 'POST', { p_ids: body.ids }) });
     }
     if (['ebay-store-lookup', 'ebay-store-variations', 'ebay-resolve-seller'].includes(body.action)) {
@@ -212,6 +226,7 @@ Deno.serve(async request => {
         return respond({ error: 'Enter a valid eBay seller username and marketplace.' }, 400);
       }
       if (scan && offset === undefined) return respond({ error: 'Set the delivery scan offset.' }, 400);
+      if (!await isTeamMember(body.session)) return respond({ error: signInRequired }, 401);
       if (!await rest('/rpc/acquire_ebay_store_lookup', 'POST', { p_variations: variations })) {
         return respond({ error: 'Store lookup is temporarily busy. Please try again later.' }, 429);
       }

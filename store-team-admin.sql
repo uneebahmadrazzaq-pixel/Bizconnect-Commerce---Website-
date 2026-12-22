@@ -8,9 +8,10 @@ create table if not exists private.store_team_decisions (
 alter table private.store_team_admins enable row level security;
 alter table private.store_team_decisions enable row level security;
 
+-- Replace the placeholder with the admin's email when running this. Never commit the real address.
 insert into private.store_team_admins (user_id)
 select id from auth.users
-where lower(email) = 'xammalik12@gmail.com' and email_confirmed_at is not null
+where lower(email) = 'admin@example.com' and email_confirmed_at is not null
 on conflict do nothing;
 
 create or replace function public.is_store_team_admin()

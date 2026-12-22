@@ -5,10 +5,11 @@
   const countries = { uk: 'UK', usa: 'USA', germany: 'Germany', australia: 'Australia' };
   const marketplaces = { uk: 'EBAY_GB', usa: 'EBAY_US', germany: 'EBAY_DE', australia: 'EBAY_AU' };
   async function lookupEbayStore(filters) {
+    const session = team?.shared.connected ? await team.accessToken() : undefined;
     const response = await fetch('https://crcqdkpaofrvkbfmdsls.supabase.co/functions/v1/research-nightly-sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'ebay-store-lookup', ...filters }),
+      body: JSON.stringify({ action: 'ebay-store-lookup', ...filters, session }),
       signal: AbortSignal.timeout(15000)
     });
     const data = await response.json();
@@ -548,7 +549,7 @@
             if (finished) break;
           }
         } catch (error) {
-          if (offset === 0) showSellerLookup();
+          if (offset === 0 && error.status !== 401) showSellerLookup();
           status.textContent = error.status === 422 && offset === 0
             ? error.message + ' Use Seller lookup help below to verify the seller.'
             : error.message;
