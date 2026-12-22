@@ -338,7 +338,7 @@
         const value = tracked?.lifetime_sales;
         cell.classList.toggle('store-sales-pending', value == null && marketplace === 'EBAY_GB');
         cell.textContent = value?.toLocaleString() ??
-          (marketplace !== 'EBAY_GB' ? '—' : tracked ? 'eBay count unavailable' : 'Awaiting first count');
+          (marketplace !== 'EBAY_GB' ? '—' : tracked ? 'eBay count unavailable' : 'Checking eBay…');
       };
       function renderSalesCoverage() {
         if (!salesCoverage || marketplace !== 'EBAY_GB') return;
@@ -563,8 +563,12 @@
       renderProfile();
       resume.addEventListener('click', loadAllListings);
       if (marketplace === 'EBAY_GB') {
+        let refreshingCounts = false;
         const refreshTracking = async () => {
-          const ids = [...salesCells.keys()];
+          if (refreshingCounts || document.hidden) return;
+          const ids = [...salesCells.keys()].filter(id => !trackedSales.has(id));
+          if (!ids.length) return;
+          refreshingCounts = true;
           try {
             for (let offset = 0; offset < ids.length; offset += 200) {
               const { sales } = await lookupEbayStore({ action: 'ebay-uk-sales-read', ids: ids.slice(offset, offset + 200) });
@@ -575,11 +579,13 @@
             }
             renderSalesCoverage();
           } catch {
-            if (salesCoverage) salesCoverage.textContent = 'Daily sales tracking is temporarily unavailable.';
+            if (salesCoverage) salesCoverage.textContent = 'Could not refresh eBay sold counts. Retrying automatically.';
+          } finally {
+            refreshingCounts = false;
           }
         };
         loadAllListings().then(refreshTracking);
-        setInterval(refreshTracking, 60000);
+        setInterval(refreshTracking, 10000);
       } else {
         loadAllListings();
       }

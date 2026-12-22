@@ -33,7 +33,7 @@ language sql security definer set search_path = '' as $$
   with due as (
     select q.item_id from private.ebay_uk_sales_queue q
     where q.due_at <= now()
-    order by q.due_at, q.item_id limit 10 for update skip locked
+    order by q.due_at, q.item_id limit 24 for update skip locked
   )
   update private.ebay_uk_sales_queue q set due_at = now() + interval '10 minutes'
   from due where q.item_id = due.item_id returning q.item_id, q.group_id, q.due_at;
@@ -149,3 +149,18 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.ebay_uk_sales_progress(text[]) from public, anon, authenticated;
 grant execute on function public.ebay_uk_sales_progress(text[]) to service_role;
+
+create or replace function public.ebay_uk_sales_claim_first(p_ids text[])
+returns table (item_id text, group_id text, lease timestamptz)
+language sql security definer set search_path = '' as $$
+  with due as (
+    select q.item_id from private.ebay_uk_sales_queue q
+    where q.item_id = any(p_ids) and q.due_at <= now()
+      and not exists (select 1 from private.ebay_uk_sales_snapshots s where s.item_id = q.item_id)
+    order by array_position(p_ids, q.item_id) limit 12 for update skip locked
+  )
+  update private.ebay_uk_sales_queue q set due_at = now() + interval '10 minutes'
+  from due where q.item_id = due.item_id returning q.item_id, q.group_id, q.due_at;
+$$;
+revoke all on function public.ebay_uk_sales_claim_first(text[]) from public, anon, authenticated;
+grant execute on function public.ebay_uk_sales_claim_first(text[]) to service_role;

@@ -1,6 +1,8 @@
 import { ebayVariations, resolveEbayListing, searchEbay, ukSoldCount } from './ebay-browse.ts';
 import fields from './research-sync-fields.json' with { type: 'json' };
 
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
+
 const endpoint = 'https://script.google.com/macros/s/AKfycbwhsXsyQnmdvvT8LbAUt_qrH2lHvWD9fPk3ouORNJnoK66UooRI7skudedackyPLTt9uw/exec';
 const origin = 'https://www.bizconnectcommerce.com';
 const database = Deno.env.get('SUPABASE_URL') + '/rest/v1';
@@ -153,6 +155,29 @@ async function authorized(token: unknown, key: string) {
   return /^\d{13}$/.test(expires) && Number(expires) > Date.now() && matchesKey(await signature(expires, key), signed);
 }
 
+async function sampleUkListings(ids?: string[]) {
+  const listings = await (ids
+    ? rest('/rpc/ebay_uk_sales_claim_first', 'POST', { p_ids: ids })
+    : rest('/rpc/ebay_uk_sales_claim', 'POST', {})) as
+    { item_id: string; group_id: string | null; lease: string }[];
+  let sampled = 0;
+  let failed = 0;
+  for (let offset = 0; offset < listings.length; offset += 8) {
+    const results = await Promise.allSettled(listings.slice(offset, offset + 8).map(async listing => {
+      if (!await rest('/rpc/acquire_ebay_uk_sales_budget', 'POST', {})) return false;
+      const sample = await ukSoldCount(listing.item_id, listing.group_id);
+      await rest('/rpc/ebay_uk_sales_save', 'POST', {
+        p_item: listing.item_id, p_lease: listing.lease, p_sold: sample.sold,
+        p_series: sample.series, p_delay: sample.delay
+      });
+      return true;
+    }));
+    sampled += results.filter(result => result.status === 'fulfilled' && result.value).length;
+    failed += results.filter(result => result.status === 'rejected').length;
+  }
+  return { claimed: listings.length, sampled, failed };
+}
+
 Deno.serve(async request => {
   const cors = {
     'Access-Control-Allow-Origin': origin,
@@ -199,7 +224,12 @@ Deno.serve(async request => {
           return itemId ? [{ item_id: itemId, group_id: /^\d{1,20}$/.test(item.group ?? '') ? item.group : null }] : [];
         });
         try {
-          if (items.length) await rest('/rpc/ebay_uk_sales_register', 'POST', { p_items: items });
+          if (items.length) {
+            await rest('/rpc/ebay_uk_sales_register', 'POST', { p_items: items });
+            if (offset === 0) EdgeRuntime.waitUntil(
+              sampleUkListings(items.map(item => item.item_id)).catch(error => console.error('Initial UK sales lookup failed', error))
+            );
+          }
         } catch (error) {
           console.error('UK sales registration failed', error);
           return respond({ ...data, trackingUnavailable: true }, status);
@@ -212,20 +242,8 @@ Deno.serve(async request => {
     if (typeof key !== 'string') return respond({ error: 'Research workspace is awaiting configuration.' }, 503);
     if (body.action === 'ebay-uk-sales-snapshot') {
       if (!matchesKey(key, body.key)) return respond({ error: 'Invalid connection key.' }, 403);
-      const listings = await rest('/rpc/ebay_uk_sales_claim', 'POST', {}) as
-        { item_id: string; group_id: string | null; lease: string }[];
-      const results = await Promise.allSettled(listings.map(async listing => {
-        if (!await rest('/rpc/acquire_ebay_uk_sales_budget', 'POST', {})) return false;
-        const sample = await ukSoldCount(listing.item_id, listing.group_id);
-        await rest('/rpc/ebay_uk_sales_save', 'POST', {
-          p_item: listing.item_id, p_lease: listing.lease, p_sold: sample.sold,
-          p_series: sample.series, p_delay: sample.delay
-        });
-        return true;
-      }));
-      const sampled = results.filter(result => result.status === 'fulfilled' && result.value).length;
-      const failed = results.filter(result => result.status === 'rejected').length;
-      return respond({ claimed: listings.length, sampled, failed }, failed ? 502 : 200);
+      const result = await sampleUkListings();
+      return respond(result, result.failed ? 502 : 200);
     }
     if (body.action === 'login') {
       if (!matchesKey(key, body.key)) return respond({ error: 'Invalid connection key.' }, 403);
