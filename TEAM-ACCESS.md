@@ -4,12 +4,18 @@ People sign in at `team-access.html` and choose **Admin Panel** or **Team Member
 
 ## Everyday tasks (Admin Panel)
 
-- **Add someone:** User Management → Add team member. They get an email link to choose a password. If they signed up themselves, press Approve.
-- **Add an admin:** Admin Management → Add admin (Super Admin only). Then give them permissions; a new admin starts with none.
-- **Give access:** create a role in Role Management and assign it, or tick boxes for one person in User Permissions. Personal changes are kept on top of the role.
-- **Choose which records they see:** Data Access. Until it is set, a person sees only records they added.
-- **Stop access:** Suspend keeps their settings. Remove clears them. Both apply immediately, and their records are kept.
-- **See what happened:** Activity Log and Permission History.
+Open **People** and click someone's name. Their details, permissions, records, account and history are all on that page.
+
+- **Add someone:** People → Add person. Email the invitation, or create a link and send it yourself. If they signed up themselves, press Approve and choose their access on the same page.
+- **"Email not confirmed":** press Resend email. If you know the account is theirs, a Super Admin can press Confirm email instead, then approve them.
+- **Add an admin:** set User type to Admin (Super Admin only). Then give them permissions; a new admin starts with none.
+- **Give access:** choose a role, then tick or untick boxes for that person. Personal changes are kept on top of the role.
+- **Choose which records they see:** on the same page. Until it is set, a person sees only records they added.
+- **Forgotten password:** Email password reset, or Create password link (Super Admin only). Send a link only to its owner: whoever opens it controls the account.
+- **Stop access:** Suspend keeps their settings. Remove access clears them. Both apply immediately, and their records are kept.
+- **Delete account** (Super Admin only) cannot be undone. Records they added stay but belong to no one.
+- **Teams:** create, rename and delete them in Teams. A team with people in it cannot be deleted.
+- **See what happened:** the History buttons on a person's page, or Activity Log and Permission History for everyone.
 
 A page works only when "Open this module", the page's View box and the action itself are all ticked. Ticking an action ticks the View boxes for you.
 
@@ -31,7 +37,7 @@ A page works only when "Open this module", the page's View box and the action it
 
 ## Release order
 
-1. Run `access-control.sql` in the Supabase SQL editor.
+1. Run `access-control.sql`, then `admin-account-control.sql`, in the Supabase SQL editor.
 2. Deploy `research-nightly-sync` (`research-sync-worker.ts`, `ebay-browse.ts`, `research-sync-fields.json`) and `team-admin` (`team-admin.ts`). **Verify JWT must be off for both**; they check the session themselves.
 3. Publish the website.
 

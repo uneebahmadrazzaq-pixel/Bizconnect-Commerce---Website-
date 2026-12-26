@@ -1,7 +1,10 @@
 (() => {
   // An emailed link carries its purpose in the address. Read it before the sign-in library clears it.
   const linkDetails = new URLSearchParams(location.hash.slice(1));
-  const linkType = linkDetails.get('type');
+  // A link made in the Admin Panel. It is used up only when the new password is saved.
+  const setupToken = ['invite', 'recovery'].includes(linkDetails.get('setup')) ? linkDetails.get('token') : null;
+  const linkType = setupToken ? linkDetails.get('setup') : linkDetails.get('type');
+  let setupPending = Boolean(setupToken);
   const linkFailed = linkDetails.has('error') || linkDetails.has('error_code');
   const library = document.createElement('script');
   library.src = 'access-control.js?v=access-control';
@@ -118,7 +121,14 @@
           signin: () => auth.signInWithPassword({ email, password }),
           signup: () => auth.signUp({ email, password, options: { emailRedirectTo: redirectTo } }),
           forgot: () => auth.resetPasswordForEmail(email, { redirectTo }),
-          reset: () => auth.updateUser({ password })
+          reset: async () => {
+            if (setupPending) {
+              const opened = await auth.verifyOtp({ token_hash: setupToken, type: linkType });
+              if (opened.error) throw new Error('This link has expired or was already used. Ask your admin for a new one.');
+              setupPending = false;
+            }
+            return auth.updateUser({ password });
+          }
         }[mode]();
         if (error) throw error;
         finished = true;
@@ -144,12 +154,12 @@
       access = await site.ready;
     } catch {
       status.textContent = 'Your account could not be checked. Refresh the page to try again.';
-      submit.disabled = mode === 'reset';
+      submit.disabled = mode === 'reset' && !setupToken;
       return;
     }
     if (mode === 'reset') {
-      submit.disabled = !access;
-      if (!access) status.textContent = 'This link has expired. Request a new one from the sign-in page.';
+      submit.disabled = !access && !setupToken;
+      if (submit.disabled) status.textContent = 'This link has expired. Request a new one from the sign-in page.';
       return;
     }
     submit.disabled = false;
