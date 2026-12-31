@@ -84,7 +84,7 @@ img { display: block; max-width: 100%; }
 .site-nav { gap: clamp(18px, 3vw, 36px); font-size: .9rem; font-weight: 700; }
 .site-nav a:hover, .footer-links a:hover { text-decoration: underline; text-underline-offset: 5px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font: 800 1rem/1.2 THICCCBOI, sans-serif; letter-spacing: -.025em; }
-.brand-mark { flex: none; width: 40px; height: 40px; }
+.brand-logo { flex: none; width: 176px; height: auto; }
 .brand b { font-weight: inherit; }
 .nav-cta, .btn { display: inline-flex; gap: 10px; align-items: center; justify-content: center; border: 0; border-radius: 10px; padding: 12px 18px; font-weight: 800; }
 .nav-cta, .btn-light { background: var(--accent); color: var(--accent-ink); }
@@ -161,7 +161,7 @@ h3 { letter-spacing: -.035em; }
 .upload-panel { padding: clamp(16px, 4vw, 38px); background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
 .form-head { display: flex; justify-content: space-between; gap: 10px; align-items: start; margin-bottom: 14px; }
 .form-head .brand { font-size: .83rem; }
-.form-head .brand-mark { width: 28px; height: 28px; }
+.form-head .brand-logo { width: 132px; }
 .form-head h3 { margin: 12px 0 0; font-size: 1.7rem; }
 .form-head > span { padding: 4px 8px; border-radius: 6px; background: #2a2d20; font-weight: 800; font-size: .75rem; }
 .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

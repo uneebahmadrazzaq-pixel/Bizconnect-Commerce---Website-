@@ -151,7 +151,7 @@
 
 .hub.hub-connect { display: grid; place-items: center; grid-template-columns: minmax(0, 1fr); min-height: 100vh; padding: 24px; background: radial-gradient(ellipse at 0 100%, #284b15 0%, #0a1607 34%, transparent 68%), #050505; }
 .hub-connect main { border: 1px solid var(--workspace-line); width: min(560px, 100%); padding: clamp(24px, 6vw, 48px); border-radius: 18px; background: var(--workspace-panel); }
-.hub-connect img { border-radius: 12px; background: #fff; padding: 6px; }
+.hub-connect img { width: 200px; }
 .hub-connect h1 { margin: 22px 0 14px; font-size: clamp(1.6rem, 5vw, 2.1rem); }
 .hub-connect p { margin-bottom: 14px; color: var(--workspace-muted); font-size: 1.05rem; }
 .hub-connect .hub-button { margin-top: 10px; min-height: 48px; padding-inline: 22px; font-size: 1rem; }

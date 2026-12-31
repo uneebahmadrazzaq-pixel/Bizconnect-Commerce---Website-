@@ -114,7 +114,7 @@
 .hunt-actions p { margin: 0; }
 .hunt-header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px 12px; }
 .hunt-header .brand { width: auto; padding: 0; border: 0; justify-content: flex-start; }
-.hunt-header .brand-mark { width: clamp(38px, 4vw, 48px); height: auto; aspect-ratio: 1; }
+.hunt-header .brand-logo { width: clamp(160px, 16vw, 200px); }
 .hunt-header .hunt-back { justify-self: end; }
 .hunt-heading { text-align: center; padding-block: 3px 12px; }
 .research-dashboard .hunt-main .hunt-header h1 {

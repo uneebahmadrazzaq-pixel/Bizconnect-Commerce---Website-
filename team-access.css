@@ -14,7 +14,7 @@
   padding: 28px 16px;
 }
 .team-access-brand { font-size: clamp(1rem, 4vw, 1.4rem); }
-.team-access-brand img { flex: none; }
+.team-access-brand img { width: clamp(200px, 60vw, 250px); }
 .team-access-back { font-size: .9rem; color: #d0d3c9; }
 .team-access-card {
   width: min(100%, 420px);
