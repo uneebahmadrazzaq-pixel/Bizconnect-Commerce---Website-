@@ -217,12 +217,20 @@ create table private.hub_bank_checks (
   created_at timestamptz not null default now()
 );
 
+-- A link that lets the owner of an eBay account connect it from their own computer, without an account on this website.
+create table private.hub_invites (
+  token text primary key,
+  store_id uuid not null unique references private.listing_stores (id) on delete cascade,
+  created_by uuid not null references auth.users (id) on delete cascade,
+  expires_at timestamptz not null default now() + interval '48 hours'
+);
+
 alter table private.listing_drafts add column ad_rate numeric(4, 1) check (ad_rate between 2 and 100);
 
 do $$
 declare t text;
 begin
-  foreach t in array array['clients', 'stores', 'orders', 'cases', 'threads', 'messages', 'templates', 'sent', 'money', 'payouts', 'expenses', 'bank_checks'] loop
+  foreach t in array array['clients', 'stores', 'orders', 'cases', 'threads', 'messages', 'templates', 'sent', 'money', 'payouts', 'expenses', 'bank_checks', 'invites'] loop
     execute format('alter table private.hub_%s enable row level security', t);
     execute format('revoke all on private.hub_%s from public, anon, authenticated, service_role', t);
   end loop;
@@ -618,6 +626,19 @@ exception when foreign_key_violation then raise exception 'That client no longer
 end;
 $$;
 
+-- Makes a new link for the account's owner. The one before it stops working.
+create function public.hub_invite(p_store uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare made text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+begin
+  perform private.hub_need(p_store, 'connect');
+  insert into private.hub_invites (token, store_id, created_by) values (made, p_store, auth.uid())
+    on conflict (store_id) do update set token = excluded.token, created_by = excluded.created_by, expires_at = default;
+  perform private.listing_note(auth.uid(), p_store, null, null, 'Owner link created', '{}');
+  return made;
+end;
+$$;
+
 -- The address and key of the Google Sheet script. The key goes to Vault and is never shown again.
 create function public.hub_save_sheet(p_store uuid, p_url text, p_key text) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -866,6 +887,20 @@ begin
   update private.hub_orders o set sheet_at = (w->>'changed_at')::timestamptz from jsonb_array_elements(coalesce(p_written, '[]')) w
     where o.store_id = p_store and o.order_id = split_part(w->>'key', '/', 1) and o.line_id = split_part(w->>'key', '/', 2);
   return problems;
+end;
+$$;
+
+-- The link works while the person who made it may still connect this account. p_done: the account is connected, so the link is used up.
+create function public.hub_srv_invite(p_token text, p_done boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare i private.hub_invites;
+begin
+  select * into i from private.hub_invites where token = p_token and expires_at > now();
+  if i.token is null or not 'connect' = any (private.listing_perms(i.created_by, i.store_id)) then
+    raise exception 'This link has expired or was already used. Ask for a new one.' using errcode = '22023';
+  end if;
+  if p_done then delete from private.hub_invites where token = p_token; end if;
+  return jsonb_build_object('user', i.created_by, 'store', private.listing_store_for_server(i.store_id));
 end;
 $$;
 

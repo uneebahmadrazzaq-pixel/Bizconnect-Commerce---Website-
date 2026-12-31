@@ -504,6 +504,95 @@ async function syncAccount(storeId: string | null, until: number) {
   return true;
 }
 
+// ---------------------------------------------------------------- connecting
+const consentPage = (store: Store, state: string) => {
+  const app = ebayApp(store.environment);
+  return 'https://auth' + (store.environment === 'sandbox' ? '.sandbox' : '') + '.ebay.com/oauth2/authorize?' + new URLSearchParams({ client_id: app.id, response_type: 'code', redirect_uri: app.runame, scope: scopes, state, prompt: 'login' });
+};
+async function connectStore(user: string, store: Store, code: string) {
+  const answer = await ebayToken(store.environment, { grant_type: 'authorization_code', code, redirect_uri: ebayApp(store.environment).runame }).catch(error => { throw error instanceof Expired ? new Refused('The eBay sign-in expired. Start again.') : error; });
+  const who = await ebay(store, answer.access_token, host(store, 'apiz') + '/commerce/identity/v1/user/');
+  // The database refuses a different eBay account here, before any token is kept.
+  await server('listing_srv_connected', { p_user: user, p_store: store.id, p_ebay_id: who.userId, p_username: who.username });
+  await server('listing_srv_save_tokens', { p_owner: store.id, p_access: answer.access_token, p_access_expires: inSeconds(answer.expires_in), p_refresh: answer.refresh_token, p_refresh_expires: inSeconds(answer.refresh_token_expires_in) });
+}
+// The owner of the account has no session here. The link itself is the permission, and it opens nothing else.
+const inviteToken = (value: unknown) => { if (typeof value !== 'string' || !/^[0-9a-f]{64}$/.test(value)) throw new Refused('This link is not complete. Open it again, or ask for a new one.'); return value; };
+async function openInvite(input: Any) {
+  const token = inviteToken(input.invite);
+  const { store } = await server('hub_srv_invite', { p_token: token, p_done: false });
+  return { name: store.name, marketplace: store.marketplace, url: consentPage(store, 'owner-' + token) };
+}
+async function finishInvite(input: Any) {
+  const token = inviteToken(input.state.slice(6));
+  const { user, store } = await server('hub_srv_invite', { p_token: token, p_done: false });
+  await connectStore(user, store, text(input.code, 'The sign-in was not completed. Open the link again.', 4000));
+  await server('hub_srv_invite', { p_token: token, p_done: true });
+  return { owner: true, name: store.name };
+}
+
+// ---------------------------------------------------------------- setup and tests
+type Check = { key: string; ok: boolean; detail: string };
+const outcome = async (key: string, work: () => Promise<string>): Promise<Check> => {
+  try { return { key, ok: true, detail: await work() }; } catch (error) {
+    return { key, ok: false, detail: error instanceof Refused || error instanceof Unsure ? error.message : 'It did not answer. Try again in a moment.' };
+  }
+};
+
+// What the server function can see of the setup. Only names of missing secrets are ever returned.
+async function setup(session: string) {
+  if ((await call(session, 'my_access', {}))?.user?.type !== 'super_admin') throw new Refused('Only a Super Admin can check the setup.', 403);
+  return { checks: await Promise.all([
+    outcome('ebay-keys', async () => { ebayApp('production'); return 'The app keys and RuName are saved.'; }),
+    outcome('ebay-app', async () => { appTokens.delete('production'); await applicationToken('production'); return 'eBay accepts the app keys.'; }),
+    outcome('aliexpress-keys', async () => {
+      if (!Deno.env.get('ALIEXPRESS_APP_KEY') || !Deno.env.get('ALIEXPRESS_APP_SECRET')) throw new Refused('Add ALIEXPRESS_APP_KEY and ALIEXPRESS_APP_SECRET.');
+      return 'The app keys are saved.';
+    }),
+    outcome('aliexpress-account', async () => { await aliExpressToken(); return 'AliExpress is connected.'; })
+  ]) };
+}
+
+// Asks eBay for one small thing from each area this website uses. It only reads: nothing on the account changes.
+async function testAccount(store: Store) {
+  let token = '';
+  const signIn = await outcome('sign-in', async () => {
+    token = await storeToken(store);
+    const who = await ebay(store, token, host(store, 'apiz') + '/commerce/identity/v1/user/');
+    return 'Connected as ' + who.username + '.';
+  });
+  if (!signIn.ok) return { checks: [signIn] };
+  const read = (path: string) => ebay(store, token, host(store) + path);
+  const list = async (query: string, input: unknown) => {
+    const result = await graph(store, token, query, input);
+    if (result.errorMessage && !result.maxAllowedPageSize) throw new Refused(result.errorMessage);
+    return result;
+  };
+  const cases = (page: string, sortField: string) => ({ [page]: { maxPageSize: 10 }, initialPage: { sort: { sortField, sortOrder: 'DESC' }, filter: { presets: 'AWAITING_ACTION_FROM_SELLER' } } });
+  const checks = await Promise.all([
+    outcome('orders', async () => { const page = await read('/sell/fulfillment/v1/order?limit=1'); return (page.total ?? 0) + ' orders in the last 90 days can be read.'; }),
+    outcome('listings', async () => { await list(listingsQuery, { pagination: { maxPageSize: 1 }, filters: { marketplaces: [site(store.marketplace)], formatType: 'FIXED_PRICE' } }); return 'Live listings can be read.'; }),
+    outcome('returns', async () => { await list(returnsQuery, cases('pagination', 'REQUESTED_AT')); return 'Returns can be read.'; }),
+    outcome('inr', async () => { await list(inquiriesQuery, cases('pageInfo', 'CREATED_AT')); return 'Items not received can be read.'; }),
+    outcome('messages', async () => { await read('/commerce/message/v1/conversation?conversation_type=FROM_MEMBERS&limit=1'); return 'Messages can be read.'; }),
+    outcome('health', async () => { await read('/sell/analytics/v1/seller_standards_profile'); return 'Seller level can be read.'; }),
+    outcome('money', async () => {
+      if (store.environment === 'sandbox') return 'Not available for test accounts.';
+      await signed(store, token, 'https://apiz.ebay.com/sell/finances/v1/payout?limit=1');
+      return 'Fees and payouts can be read.';
+    }),
+    outcome('ads', async () => { await read('/sell/marketing/v1/ad_campaign?limit=1'); return 'Promoted Listings can be used.'; }),
+    outcome('policies', async () => {
+      const kinds: [string, string, string][] = [['fulfillment_policy', 'fulfillmentPolicies', 'postage'], ['return_policy', 'returnPolicies', 'returns'], ['payment_policy', 'paymentPolicies', 'payment']];
+      const found = await Promise.all(kinds.map(([path]) => read('/sell/account/v1/' + path + '?marketplace_id=' + site(store.marketplace))));
+      const missing = kinds.filter(([, field], index) => !found[index][field]?.length).map(([, , name]) => name);
+      if (missing.length) throw new Refused('This account has no ' + missing.join(' or ') + ' policy for ' + store.marketplace.slice(5) + '. Make one on eBay under Business policies, then test again.');
+      return 'Postage, returns and payment policies are ready.';
+    })
+  ]);
+  return { checks: [signIn, ...checks] };
+}
+
 // ---------------------------------------------------------------- requests
 const text = (value: unknown, label: string, max = 200) => {
   if (typeof value !== 'string' || !value.trim() || value.length > max) throw new Refused(label);
@@ -518,9 +607,10 @@ async function handle(action: string, input: Any, session: string, user: string)
     case 'connect': {
       const state = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '');
       const store: Store = await server('listing_srv_oauth_start', { p_user: user, p_store: id(input.store), p_state: state });
-      const app = ebayApp(store.environment);
-      return { state, url: 'https://auth' + (store.environment === 'sandbox' ? '.sandbox' : '') + '.ebay.com/oauth2/authorize?' + new URLSearchParams({ client_id: app.id, response_type: 'code', redirect_uri: app.runame, scope: scopes, state, prompt: 'login' }) };
+      return { state, url: consentPage(store, state) };
     }
+    case 'setup': return setup(session);
+    case 'test': return testAccount(await permit('connect'));
     case 'connect-aliexpress': {
       const key = Deno.env.get('ALIEXPRESS_APP_KEY');
       if (!key) throw new Refused('AliExpress is not set up yet. Add ALIEXPRESS_APP_KEY and ALIEXPRESS_APP_SECRET to the server function secrets.');
@@ -535,11 +625,7 @@ async function handle(action: string, input: Any, session: string, user: string)
         await saveAliExpress(await aliExpress('/auth/token/create', { code }));
         return { aliexpress: true };
       }
-      const answer = await ebayToken(store.environment, { grant_type: 'authorization_code', code, redirect_uri: ebayApp(store.environment).runame }).catch(error => { throw error instanceof Expired ? new Refused('The eBay sign-in expired. Start again.') : error; });
-      const who = await ebay(store, answer.access_token, host(store, 'apiz') + '/commerce/identity/v1/user/');
-      // The database refuses a different eBay account here, before any token is kept.
-      await server('listing_srv_connected', { p_user: user, p_store: store.id, p_ebay_id: who.userId, p_username: who.username });
-      await server('listing_srv_save_tokens', { p_owner: store.id, p_access: answer.access_token, p_access_expires: inSeconds(answer.expires_in), p_refresh: answer.refresh_token, p_refresh_expires: inSeconds(answer.refresh_token_expires_in) });
+      await connectStore(user, store, code);
       return { store: store.id };
     }
     case 'disconnect':
@@ -649,6 +735,8 @@ export async function respond(request: Request): Promise<Response> {
       const until = Date.now() + 90000;
       return answer({ done: action === 'hub-due' ? await syncAccount(null, until) : await syncListings(null, until) });
     }
+    if (action === 'open-invite') return answer(await openInvite(input));
+    if (action === 'finish-connect' && typeof input.state === 'string' && input.state.startsWith('owner-')) return answer(await finishInvite(input));
     if (typeof session !== 'string' || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(session)) return answer({ error: 'Sign in again.' }, 401);
     const user = await call(session, 'listing_whoami', {}).catch(() => null);
     if (!user) return answer({ error: 'Sign in again.' }, 401);

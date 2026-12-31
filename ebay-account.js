@@ -1,6 +1,6 @@
 // One eBay account: overview, new listing, listings, orders, messages, health, bank check and reports.
 (() => {
-  const { el, money, ago, day, levels, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, chartPanel, nav, side, page, view, problem } = window.hub;
+  const { icon, count, parcelLine, el, money, ago, day, levels, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, chartPanel, nav, side, page, view, problem } = window.hub;
   const { start, editor, listings, pager } = window.hubListing;
   const id = new URLSearchParams(location.search).get('id');
   let account;
@@ -8,11 +8,13 @@
   const may = permission => account.permissions.includes(permission);
   const go = section => { location.hash = section; };
   const load = async () => { account = await rpc('hub_account', { p_store: id }); };
-  const head = (title, ...actions) => el('div', { class: 'hub-head' }, el('div', {}, el('h1', {}, title), el('p', { class: 'hub-muted' }, account.name + ' · ' + markets[account.marketplace] + ' · synced ' + ago(account.synced_at).toLowerCase())), el('div', { class: 'hub-row' }, actions));
-  const sync = () => account.status === 'connected' && button('⟳ Sync', async () => { say('Reading from eBay. This can take a minute.'); await server('sync', { store: id }); await load(); await show(); say('Up to date.'); });
+  const syncButton = work => { const made = button('', work, { 'aria-label': 'Sync with eBay' }); made.replaceChildren(icon('sync'), 'Sync'); return made; };
+  const head = (title, ...actions) => el('div', { class: 'hub-head' }, el('div', {}, el('h1', {}, title), el('p', { class: 'hub-muted' }, (title === account.name ? 'eBay ' : account.name + ', ') + markets[account.marketplace] + '. Synced ' + ago(account.synced_at).toLowerCase() + '.')), el('div', { class: 'hub-row' }, actions));
+  const sync = () => account.status === 'connected' && syncButton(async () => { say('Reading from eBay. This can take a minute.'); await server('sync', { store: id }); await load(); await show(); say('Up to date.'); });
 
   // ---------------------------------------------------------------- overview
-  const jump = (label, value, filter, tone, note) => el('button', { type: 'button', class: 'hub-jump ' + (Number(value) ? tone : ''), onclick: () => { if (filter === 'messages') go('messages'); else { Object.assign(orderView, { filter, search: '', offset: 0 }); go('orders'); } } }, el('strong', {}, String(value ?? '—')), el('span', {}, label), note && el('small', {}, note));
+  const toOrders = filter => () => { Object.assign(orderView, { filter, search: '', offset: 0 }); go('orders'); };
+  const jump = (label, value, filter, tone, note) => el('button', { type: 'button', class: 'hub-jump ' + (Number(value) ? tone : ''), onclick: filter === 'messages' ? () => go('messages') : toOrders(filter) }, el('strong', {}, String(value ?? '—')), el('span', {}, label), note && el('small', {}, note));
   function overview() {
     const { sales, orders, cases, messages, health, currency } = account;
     return [
@@ -20,6 +22,12 @@
       problems(),
       sales.days && el('dl', { class: 'hub-tiles' }, tile('Sales today', money(sales.today, currency), el('span', { class: 'hub-muted' }, sales.orders_today + ' orders')), tile('Last 7 days', money(sales.d7, currency, true), change(sales.d7, sales.p7)), tile('Last 30 days', money(sales.d30, currency, true), change(sales.d30, sales.p30)), tile('Year to date', money(sales.year, currency, true), change(sales.year, sales.last_year)),
         account.listings.active !== undefined && tile('Active listings', String(account.listings.active), el('span', { class: 'hub-muted' }, account.listings.out_of_stock + ' out of stock'))),
+      orders.awaiting !== undefined && parcelLine([
+        { label: 'To buy from supplier', note: 'No supplier order yet', count: orders.supplier_missing, open: toOrders('supplier_missing') },
+        { label: 'To dispatch', note: orders.late ? orders.late + ' late' : 'None late', count: Math.max(0, orders.awaiting - orders.supplier_missing), late: orders.late, open: toOrders('awaiting') },
+        { label: 'On the way', note: orders.overdue ? orders.overdue + ' past the delivery date' : 'All on time', count: orders.in_transit, late: orders.overdue, open: toOrders('in_transit') },
+        { label: 'Delivered', note: 'In the last 30 days', count: orders.delivered_30, open: toOrders('delivered') },
+        { label: 'Returns and INR', note: (cases.returns_action + cases.inr_action) + ' need your answer', count: cases.returns_open + cases.inr_open, late: cases.returns_open + cases.inr_open, apart: true, bad: true, open: toOrders('cases') }], el),
       panel('What needs attention', 'Press one to open it.', el('div', { class: 'hub-jumps' },
         jump('INR open', cases.inr_open, 'cases', 'bad', cases.inr_action ? cases.inr_action + ' need your answer' : null), jump('Returns open', cases.returns_open, 'cases', 'bad', cases.returns_action ? cases.returns_action + ' need your answer' : null), jump('Escalated to eBay', cases.escalated, 'cases', 'bad'),
         jump('Messages to answer', messages.awaiting_reply, 'messages', 'warn', messages.unread ? messages.unread + ' unread' : null), jump('Awaiting dispatch', orders.awaiting, 'awaiting', 'warn'), jump('Late dispatch', orders.late, 'late', 'bad'), jump('No supplier order', orders.supplier_missing, 'supplier_missing', 'warn'),
@@ -224,11 +232,11 @@
     const allowed = sections.filter(([, , , test]) => test());
     const [key, label, build] = allowed.find(([name]) => '#' + name === location.hash) ?? allowed[0];
     const counts = { orders: account.orders.awaiting, messages: account.messages.unread, health: (account.cases.returns_open ?? 0) + (account.cases.inr_open ?? 0) };
-    nav([['back', '← All accounts', page('ebay-reports.html', {}, 'accounts')], ...allowed.map(([name, text]) => [name, text, '#' + name, counts[name]])], key);
+    nav([['back', 'All accounts', page('ebay-reports.html', {}, 'accounts')], ...allowed.map(([name, text]) => [name, text, '#' + name, counts[name]])], key);
     document.title = label + ' · ' + account.name + ' | eBay Reports & Listing';
     try {
       const content = await build();
-      if (mine === turn) view.replaceChildren(...content.filter(Boolean));
+      if (mine === turn) window.hubMotion.change(() => view.replaceChildren(...content.filter(Boolean)));
     } catch (error) { if (mine === turn) problem(error); }
   }
   let last = location.hash;

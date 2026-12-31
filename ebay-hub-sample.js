@@ -67,6 +67,9 @@ window.hubSample = (() => {
     'server:aspects': () => ({ aspects: [{ name: 'Brand', required: true, values: ['Unbranded'] }, { name: 'Type', required: true, values: ['Desk Lamp', 'Table Lamp'] }, { name: 'Colour', required: true, values: [] }, { name: 'Material', recommended: true, several: true, values: ['Metal', 'Plastic'] }, { name: 'Wattage', values: [] }, { name: 'Voltage', values: [] }], conditions: [{ id: '1000', name: 'New' }, { id: '3000', name: 'Used' }] }),
     'server:categories': () => ({ categories: [{ id: '112581', name: 'Home, Furniture & DIY > Lighting > Lamps' }] }),
     'server:policies': () => ({ shipping: [{ id: '1', name: 'Free 48h postage' }], return: [{ id: '2', name: '30 days returns' }], payment: [{ id: '3', name: 'eBay payments' }] }),
+    'server:setup': () => ({ checks: [{ key: 'ebay-keys', ok: true, detail: 'The app keys and RuName are saved.' }, { key: 'ebay-app', ok: true, detail: 'eBay accepts the app keys.' }, { key: 'aliexpress-keys', ok: true, detail: '' }, { key: 'aliexpress-account', ok: true, detail: '' }] }),
+    'server:test': ({ store }) => ({ checks: ['sign-in', 'orders', 'listings', 'returns', 'inr', 'messages', 'health', 'money', 'ads', 'policies'].map(key => ({ key, ok: !(store === 'sample-2' && key === 'money'), detail: store === 'sample-2' && key === 'money' ? 'eBay has not given this app permission for that yet.' : 'Works.' })) }),
+    hub_invite: () => 'sample-link-that-does-not-work',
     'server:read-message': () => ({ done: true })
   };
   return async (name, values = {}) => {

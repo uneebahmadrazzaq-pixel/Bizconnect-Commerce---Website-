@@ -1,6 +1,6 @@
 // eBay Reports & Listing: overview, accounts, clients and team.
 (() => {
-  const { el, money, ago, day, levels, rank, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, lastDays, sparkline, chartPanel, nav, side, page, view, problem, can } = window.hub;
+  const { icon, count: countUp, parcelLine, missing, el, money, ago, day, levels, rank, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, lastDays, sparkline, chartPanel, nav, side, page, view, problem, can } = window.hub;
   let state;
   let currency;
   let filter = 'all';
@@ -43,25 +43,34 @@
     const left = Math.max(days(today, next), 0);
     const through = Math.min(100, Math.max(0, days(last, today) / days(last, next) * 100));
     const sales = key => sum(shown, account => account.sales[key]);
-    const flag = (count, label, tone) => el('div', { class: 'hub-flag ' + tone }, el('strong', {}, String(count)), el('span', {}, label));
+    const flag = (count, label, tone) => el('span', { class: 'hub-flag ' + (count ? tone : '') }, el('b', {}, String(count)), ' ' + label);
     const total = (group, key) => sum(all, account => account[group][key]);
 
+    const figure = (key, label, ...more) => el('div', {}, el('dt', {}, label), el('dd', {}, el('strong', {}, countUp('sales-' + key + currency, sales(key), value => money(value, currency, value >= 1000))), more));
+    const inbox = (count, label, note, tone, address) => el('a', { class: 'hub-inbox-item ' + (count ? tone : ''), href: address }, el('strong', {}, countUp('inbox-' + label, count, value => String(Math.round(value)))), el('span', {}, label, el('small', {}, note)));
+    const only = all.length === 1 ? all[0] : null;
+    const toWork = (tab, show) => only ? accountLink(only, tab, show) : '#accounts';
+    const jump = (tab, show) => () => { if (only) location.href = accountLink(only, tab, show); else document.querySelector('#attention').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    const action = total('cases', 'returns_action') + total('cases', 'inr_action');
+    const pace = (key, before) => el('span', { class: 'hub-pace' }, change(sales(key), sales(before)));
+
     return [
-      head('Overview', known.length > 1 ? field('Currency', select(known.map(code => [code, code]), currency, { onchange: event => { currency = event.target.value; show(); } })) : null, el('button', { type: 'button', class: 'hub-button', onclick: syncAll }, '⟳ Sync all')),
-      el('section', { class: 'hub-panel hub-evaluation', 'aria-label': 'Next eBay seller evaluation' },
-        el('div', {}, el('span', { class: 'hub-muted' }, 'Next eBay seller evaluation'), el('strong', {}, left === 0 ? 'Today' : left + (left === 1 ? ' day' : ' days')), el('span', { class: 'hub-muted' }, new Date(next).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))),
-        el('div', { class: 'hub-track' }, el('div', { class: 'bar' }, el('i', { style: 'width:' + through + '%' })), el('div', { class: 'ends' }, el('span', {}, day(last) + ', last evaluation'), el('span', {}, day(next) + ', next evaluation'))),
-        el('div', { class: 'hub-flags' }, flag(all.filter(falls).length, 'Projected to drop', 'warn'), flag(all.filter(account => account.health.level === 'BELOW_STANDARD').length, 'Below Standard now', 'bad'), flag(all.filter(rises).length, 'Projected to improve', 'good'))),
-      el('dl', { class: 'hub-tiles' },
-        tile('Sales today', money(sales('today'), currency), el('span', { class: 'hub-muted' }, sum(shown, account => account.sales.orders_today) + ' orders')),
-        tile('Last 7 days', money(sales('d7'), currency, true), change(sales('d7'), sales('p7')), el('span', { class: 'hub-muted' }, ' vs prior 7 days')),
-        tile('Last 30 days', money(sales('d30'), currency, true), change(sales('d30'), sales('p30')), el('span', { class: 'hub-muted' }, ' vs prior 30 days')),
-        tile('Year to date', money(sales('year'), currency, true), change(sales('year'), sales('last_year')), el('span', { class: 'hub-muted' }, ' vs last year')),
-        tile('Awaiting dispatch', String(total('orders', 'awaiting')), total('orders', 'late') ? badge(total('orders', 'late') + ' late', 'bad') : el('span', { class: 'hub-muted' }, 'None late')),
-        tile('Unread messages', String(total('messages', 'unread')), el('span', { class: 'hub-muted' }, total('messages', 'awaiting_reply') + ' awaiting a reply')),
-        tile('Returns and cases open', String(sum(all, cases)), total('cases', 'returns_action') + total('cases', 'inr_action') ? badge(total('cases', 'returns_action') + total('cases', 'inr_action') + ' need action', 'warn') : el('span', { class: 'hub-muted' }, 'None need action'))),
+      head('Overview', known.length > 1 ? field('Currency', select(known.map(code => [code, code]), currency, { onchange: event => { currency = event.target.value; show(); } })) : null, el('button', { type: 'button', class: 'hub-button', onclick: syncAll }, icon('sync'), 'Sync all')),
+      el('div', { class: 'hub-top' },
+        chartPanel('Sales', shown, today, currency, () => el('dl', { class: 'hub-figures' }, figure('today', 'Today', el('span', { class: 'hub-pace hub-muted' }, sum(shown, account => account.sales.orders_today) + ' orders')), figure('d7', 'Last 7 days', pace('d7', 'p7')), figure('d30', 'Last 30 days', pace('d30', 'p30')), figure('year', 'Year to date', pace('year', 'last_year')))),
+        el('div', { class: 'hub-top-side' },
+          el('section', { class: 'hub-panel hub-evaluation', 'aria-label': 'Next eBay seller evaluation' }, el('div', { class: 'hub-days' }, el('strong', {}, countUp('days', left, value => String(Math.round(value)))), el('span', {}, left === 1 ? 'day to eBay’s seller evaluation' : 'days to eBay’s seller evaluation', el('small', {}, new Date(next).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })))),
+            el('div', { class: 'hub-track' }, el('i', { style: 'width:' + through + '%' })),
+            el('div', { class: 'hub-flags' }, flag(all.filter(falls).length, 'set to drop', 'bad'), flag(all.filter(account => account.health.level === 'BELOW_STANDARD').length, 'below standard', 'bad'), flag(all.filter(rises).length, 'set to improve', 'good'))),
+          el('nav', { class: 'hub-panel hub-inboxes', 'aria-label': 'Waiting for you' }, inbox(total('messages', 'unread'), 'Unread messages', total('messages', 'awaiting_reply') + ' to answer', 'warn', toWork('messages')), inbox(sum(all, cases), 'Returns and INR open', action ? action + ' need your answer' : 'None need your answer', 'bad', toWork('orders', 'cases')), inbox(total('orders', 'awaiting'), 'Awaiting dispatch', total('orders', 'late') ? total('orders', 'late') + ' are late' : 'None are late', total('orders', 'late') ? 'bad' : 'warn', toWork('orders', 'awaiting'))))),
+      parcelLine([
+        { label: 'To buy from supplier', note: 'No supplier order yet', count: total('orders', 'supplier_missing'), open: jump('orders', 'supplier_missing') },
+        { label: 'To dispatch', note: total('orders', 'late') ? total('orders', 'late') + ' late' : 'None late', count: Math.max(0, total('orders', 'awaiting') - total('orders', 'supplier_missing')), late: total('orders', 'late'), open: jump('orders', 'awaiting') },
+        { label: 'On the way', note: total('orders', 'overdue') ? total('orders', 'overdue') + ' past the delivery date' : 'All on time', count: total('orders', 'in_transit'), late: total('orders', 'overdue'), open: jump('orders', 'in_transit') },
+        { label: 'Delivered', note: 'In the last 30 days', count: total('orders', 'delivered_30'), open: jump('orders', 'delivered') },
+        { label: 'Returns and INR', note: action ? action + ' need your answer' : 'None need your answer', count: sum(all, cases), late: sum(all, cases), apart: true, bad: true, open: jump('orders', 'cases') }], el),
       attention(all),
-      el('div', { class: 'hub-split' }, chartPanel('Sales across all accounts', shown, today, currency), levelPanel(all))
+      levelPanel(all)
     ];
   }
 
@@ -73,7 +82,9 @@
       .map(account => el('tr', {}, el('th', { scope: 'row' }, el('a', { href: accountLink(account) }, account.name), warning(account)),
         ...work.map(([label, group, key, tab]) => { const count = account[group][key]; return el('td', {}, count ? el('a', { class: 'hub-number' + (['late', 'overdue', 'escalated', 'inr_open'].includes(key) ? ' bad' : ''), href: accountLink(account, tab, group === 'cases' ? 'cases' : tab === 'orders' ? key : ''), 'aria-label': count + ' ' + label + ' in ' + account.name }, String(count)) : el('span', { class: 'hub-muted' }, count === 0 ? '0' : '—')); })));
     if (rows.length && accounts.length > 1) rows.push(el('tr', { class: 'total' }, el('th', { scope: 'row' }, 'All accounts'), ...totals.map(count => el('td', {}, String(count)))));
-    return panel('What needs attention', 'Press a number to open it.', table('Work waiting in each account', ['Account', ...work.map(([label]) => label)], rows, 'Nothing is waiting. Every account is up to date.'));
+    const section = panel('What needs attention', 'Press a number to open it.', table('Work waiting in each account', ['Account', ...work.map(([label]) => label)], rows, 'Nothing is waiting. Every account is up to date.'));
+    section.id = 'attention';
+    return section;
   }
   const warning = account => account.status === 'expired' ? badge('Reconnect', 'bad') : account.status !== 'connected' ? badge('Not connected', 'warn') : Object.keys(account.errors).length ? el('span', { class: 'hub-badge warn', title: Object.entries(account.errors).map(([part, text]) => part + ': ' + text).join('\n') }, 'Sync problem') : null;
 
@@ -101,14 +112,14 @@
         levelBadge(account.health.level), falls(account) ? badge('Drop to ' + levels[account.health.projected], 'bad') : rises(account) ? badge('Up to ' + levels[account.health.projected], 'good') : el('span', { class: 'hub-muted' }, account.health.projected ? 'No change' : '—'),
         account.sales.days ? sparkline(lastDays(account.sales.days, account.today, 14)) : '—', money(account.sales.today, account.currency), el('b', {}, money(account.sales.d30, account.currency)), change(account.sales.d30, account.sales.p30), account.orders.awaiting ?? '—', account.messages.unread ?? '—',
         count(account.cases.returns_open), count(account.cases.inr_open), warning(account) ?? ago(account.synced_at), day(account.managed_since),
-        el('div', { class: 'hub-row tight' }, account.status === 'connected' ? button('Sync', async () => { await server('sync', { store: account.id }); await load(); show(); say(account.name + ' is up to date.'); }, { 'aria-label': 'Sync ' + account.name }) : account.permissions.includes('connect') && button('Connect', () => connect(account.id), { class: 'hub-button primary', 'aria-label': 'Connect ' + account.name }),
+        el('div', { class: 'hub-row tight' }, account.status === 'connected' ? button('Sync', async () => { await server('sync', { store: account.id }); await load(); show(); say(account.name + ' is up to date.'); }, { 'aria-label': 'Sync ' + account.name }) : account.permissions.includes('connect') && button('Connect', () => connectChoice(account), { class: 'hub-button primary', 'aria-label': 'Connect ' + account.name }),
           account.permissions.includes('connect') && button('Settings', () => settingsDialog(account), { 'aria-label': 'Settings for ' + account.name }))].map(cell => cell instanceof Element ? cell : String(cell))), 'No account matches.'));
     draw();
     const redraw = () => show();
     return [
       head('Accounts', button('Export CSV', () => window.hub.downloadCSV('ebay-accounts.csv', [['Account', 'Username', 'Marketplace', 'Client', 'Level', 'Projected', 'Currency', 'Today', 'Last 30 days', 'Prior 30 days', 'Awaiting dispatch', 'Unread', 'Returns open', 'INR open', 'Managed since'],
         ...rows.map(account => [account.name, account.username, markets[account.marketplace], account.client?.name, levels[account.health.level], levels[account.health.projected], account.currency, account.sales.today, account.sales.d30, account.sales.p30, account.orders.awaiting, account.messages.unread, account.cases.returns_open, account.cases.inr_open, account.managed_since])])),
-        el('button', { type: 'button', class: 'hub-button', onclick: syncAll }, '⟳ Sync all'), can('listings.stores', 'add') && button('Connect account', connectDialog, { class: 'hub-button primary' })),
+        el('button', { type: 'button', class: 'hub-button', onclick: syncAll }, icon('sync'), 'Sync all'), can('listings.stores', 'add') && button('Connect account', connectDialog, { class: 'hub-button primary' })),
       el('div', { class: 'hub-chips', role: 'group', 'aria-label': 'Show' }, filters.map(([key, label, test]) => el('button', { type: 'button', 'aria-pressed': String(key === filter), onclick: () => { filter = key; redraw(); } }, label + ' ', el('b', {}, String(state.accounts.filter(test).length))))),
       panel(null, null, el('div', { class: 'hub-row filters' }, el('input', { type: 'search', value: search, placeholder: 'Search accounts or clients', 'aria-label': 'Search accounts or clients', id: 'account-search', oninput: event => { search = event.target.value; redraw(); const again = document.querySelector('#account-search'); again.focus(); again.setSelectionRange(search.length, search.length); } }),
         select([['', 'All clients'], ...clients], client, { 'aria-label': 'Client', onchange: event => { client = event.target.value; redraw(); } }),
@@ -118,14 +129,15 @@
   }
   const count = value => value ? el('b', { class: 'hub-number bad' }, String(value)) : String(value ?? '—');
 
-  const switches = () => panel('For Super Admins', null, el('div', { class: 'hub-settings' },
-    el('div', {}, el('b', {}, 'Listing on live eBay accounts'), el('p', {}, state.live_publishing ? 'On. People with permission can list, change and end real listings.' : 'Off. Listings can be prepared and checked, but nothing goes live until you switch this on.'),
-      button(state.live_publishing ? 'Switch off' : 'Switch on', async () => {
+  const liveSwitch = () => button(state.live_publishing ? 'Switch off' : 'Switch on', async () => {
         if (!state.live_publishing && !window.confirm('Allow people with permission to publish, change and end real eBay listings?')) return;
         const { ai_daily_limit: limit } = await rpc('listing_overview');
         await rpc('listing_save_config', { p_live: !state.live_publishing, p_ai_limit: limit ?? 100 });
         await load(); show();
-      })),
+      });
+  const switches = () => panel('For Super Admins', null, el('div', { class: 'hub-settings' },
+    el('div', {}, el('b', {}, 'Listing on live eBay accounts'), el('p', {}, state.live_publishing ? 'On. People with permission can list, change and end real listings.' : 'Off. Listings can be prepared and checked, but nothing goes live until you switch this on.'),
+      liveSwitch()),
     el('div', {}, el('b', {}, 'AliExpress'), el('p', {}, state.aliexpress ? 'Connected. New Listing can read products from a link.' : 'Not connected. Connect it once, and every account can start a listing from an AliExpress link.'),
       state.aliexpress ? button('Disconnect', async () => { if (window.confirm('Disconnect AliExpress for every account?')) { await server('disconnect-aliexpress'); await load(); show(); } }) : button('Connect AliExpress', async () => leave(await server('connect-aliexpress')), { class: 'hub-button primary' }))));
 
@@ -138,15 +150,28 @@
 
   function connectDialog() {
     const form = el('form', { onsubmit: run(async () => {
-      const store = await rpc('listing_save_store', { p_id: null, p_name: form.elements.name.value, p_marketplace: form.elements.marketplace.value, p_environment: form.elements.environment.value });
-      dialog.close();
+      const name = form.elements.name.value.trim();
+      const store = await rpc('listing_save_store', { p_id: null, p_name: name, p_marketplace: form.elements.marketplace.value, p_environment: form.elements.environment.value });
       await load(); show();
-      await connect(store);
+      connectChoice({ id: store, name });
     }) },
-      field('Name', el('input', { name: 'name', required: true, maxLength: 80, placeholder: 'For example the shop or client name' })), field('eBay site', select(Object.entries(markets), 'EBAY_GB', { name: 'marketplace' })),
-      field('Type', select([['production', 'Real eBay account'], ['sandbox', 'eBay Sandbox test account']], 'production', { name: 'environment' })),
-      el('p', { class: 'hub-muted' }, 'Next, eBay opens and asks you to sign in to this account. If your browser is already signed in to another eBay account, sign out there first.'), el('button', { type: 'submit', class: 'hub-button primary' }, 'Continue to eBay'));
+      field('Name', el('input', { name: 'name', required: true, maxLength: 80, placeholder: 'The shop or client name' })), field('eBay site', select(Object.entries(markets), 'EBAY_GB', { name: 'marketplace' }), 'Where this account sells. Add the account once for each site.'),
+      field('Type', select([['production', 'Real eBay account'], ['sandbox', 'eBay Sandbox test account']], 'production', { name: 'environment' })), el('button', { type: 'submit', class: 'hub-button primary' }, 'Continue'));
     open('Connect an eBay account', form);
+  }
+  // Someone has to sign in on eBay once. It is best done by the owner, on the computer they always use for this account.
+  function connectChoice(account) {
+    const place = el('div', {});
+    const makeLink = button('Create link for the owner', async () => {
+      const token = await rpc('hub_invite', { p_store: account.id });
+      const address = new URL('ebay-connect.html?invite=' + token, location.href).href;
+      const box = el('input', { readOnly: true, value: address, 'aria-label': 'Link for the owner', onfocus: event => event.target.select() });
+      place.replaceChildren(el('div', { class: 'hub-row' }, box, button('Copy link', async () => { await navigator.clipboard.writeText(address); say('Link copied.'); }, { class: 'hub-button primary' })), el('p', { class: 'hub-muted' }, 'Works once, for 48 hours. Send it only to the owner of this account. Come back here when they have finished.'));
+    }, { class: 'hub-button primary' });
+    open('Connect ' + account.name, el('p', {}, 'The account signs in on eBay once. After that, our server talks to eBay with the permission it was given, and nobody here signs in to eBay again.'),
+      el('div', { class: 'hub-choices' },
+        el('section', {}, icon('link'), el('h3', {}, 'The owner signs in'), el('p', {}, 'Best when the account belongs to someone in the UK, the US or anywhere else. They open a link on the computer they normally use for eBay.'), makeLink, place),
+        el('section', {}, icon('open'), el('h3', {}, 'I sign in on this computer'), el('p', {}, 'Fine when you already use this account from here. eBay sees the sign-in coming from where you are, and may ask you to confirm it is you.'), button('Continue to eBay', () => connect(account.id)))));
   }
 
   async function settingsDialog(account) {
@@ -157,8 +182,8 @@
       dialog.close(); await load(); show(); say('Account saved.');
     }) }, field('Name', el('input', { name: 'name', required: true, maxLength: 80, value: account.name })),
       list && field('Client', select([['', 'No client'], ...list.map(entry => [entry.id, entry.name])], account.client?.id ?? '', { name: 'client', disabled: !can('reports.clients', 'edit') })), field('Managed since', el('input', { name: 'since', type: 'date', value: account.managed_since })),
-      el('div', { class: 'hub-row' }, el('button', { type: 'submit', class: 'hub-button primary' }, 'Save'), button(account.status === 'connected' ? 'Reconnect to eBay' : 'Connect to eBay', () => connect(account.id)),
-        account.status === 'connected' && button('Disconnect', async () => { if (!window.confirm('Disconnect ' + account.name + '? Its orders and reports stay here, but nothing new is read from eBay.')) return; await server('disconnect', { store: account.id }); dialog.close(); await load(); show(); }, { class: 'hub-button danger' })));
+      el('div', { class: 'hub-row' }, el('button', { type: 'submit', class: 'hub-button primary' }, 'Save'), button(account.status === 'connected' ? 'Reconnect to eBay' : 'Connect to eBay', () => connectChoice(account)),
+        account.status === 'connected' && button('Test connection', async () => { await runTest(account); }), account.status === 'connected' && button('Disconnect', async () => { if (!window.confirm('Disconnect ' + account.name + '? Its orders and reports stay here, but nothing new is read from eBay.')) return; await server('disconnect', { store: account.id }); dialog.close(); await load(); show(); }, { class: 'hub-button danger' })));
     open(account.name, form);
   }
 
@@ -221,10 +246,76 @@
     open((person.name || person.email) + ' · ' + store.name, form);
   }
 
+  // ---------------------------------------------------------------- setup
+  const project = 'https://supabase.com/dashboard/project/crcqdkpaofrvkbfmdsls/';
+  const redirect = 'https://www.bizconnectcommerce.com/ebay-connect.html';
+  const fileText = async name => { const response = await fetch(name, { cache: 'no-store' }); if (!response.ok) throw new Error('The file ' + name + ' could not be read.'); return response.text(); };
+  const copyText = async (text, done) => { await navigator.clipboard.writeText(text); say(done); };
+  // Supabase's editor takes one file most easily, so the two parts are joined.
+  const functionText = async () => (await fileText('ebay-listings-tools.ts')) + '\n' + (await fileText('ebay-listings.ts')).replace(/import \{[^}]*\} from '\.\/ebay-listings-tools\.ts';\n/, '');
+  const copy = (label, work) => button('', work, { 'aria-label': label });
+  const copyButton = (label, work) => { const made = copy(label, work); made.replaceChildren(icon('copy'), label); return made; };
+  const outside = (label, address) => el('a', { class: 'hub-button', href: address, target: '_blank', rel: 'noopener' }, icon('open'), label);
+  const checkNames = { 'sign-in': 'Sign-in', orders: 'Orders', listings: 'Listings', returns: 'Returns', inr: 'Items not received', messages: 'Messages', health: 'Account health', money: 'Fees and payouts', ads: 'Promoted Listings', policies: 'Business policies' };
+  const results = new Map();
+  const checkList = checks => el('ul', { class: 'hub-checks' }, checks.map((check, index) => el('li', { class: check.ok ? 'ok' : 'no', style: '--at:' + index }, icon(check.ok ? 'check' : 'close'), el('span', {}, el('b', {}, checkNames[check.key] ?? check.key), el('small', {}, check.detail)))));
+  async function runTest(account) {
+    open('Testing ' + account.name, el('p', { class: 'hub-working' }, 'Asking eBay for one small thing from each area. Nothing on the account changes.'));
+    let checks;
+    try { ({ checks } = await server('test', { store: account.id })); } catch (error) { checks = [{ key: 'sign-in', ok: false, detail: error.message }]; }
+    results.set(account.id, checks);
+    const wrong = checks.filter(check => !check.ok).length;
+    open(wrong ? wrong + (wrong === 1 ? ' thing needs' : ' things need') + ' attention' : account.name + ' is ready', checkList(checks), wrong ? el('p', { class: 'hub-muted' }, 'A line about permission means that the eBay app itself has not been given that access. Ask eBay developer support for it, then reconnect the account. The other areas keep working.') : null);
+    if (location.hash === '#setup') show();
+  }
+
+  async function setup() {
+    let database = Boolean(state);
+    if (!database) try { await load(); database = true; } catch (error) { if (!missing(error)) throw error; }
+    let checks = null, trouble = '';
+    try { ({ checks } = await server('setup', {}, 30000)); } catch (error) { trouble = error.message; }
+    const found = key => checks?.find(check => check.key === key);
+    const keys = found('ebay-keys'), app = found('ebay-app');
+    const list = state?.accounts ?? [];
+    const connected = list.filter(account => account.status === 'connected');
+    const passed = connected.filter(account => results.get(account.id)?.every(check => check.ok));
+    const steps = [
+      { title: 'Install the database', done: database, text: 'Copy the script, paste it into the Supabase SQL editor and press Run. It either finishes completely or changes nothing.', note: database ? 'Installed.' : 'Not installed yet.',
+        actions: () => [copyButton('Copy database script', async () => copyText((await fileText('listings.sql')).replace(/^commit;/m, '') + '\n' + (await fileText('ebay-hub.sql')).replace(/^begin;/m, ''), 'Database script copied.')), outside('Open SQL editor', project + 'sql/new')] },
+      { title: 'Deploy the server function', done: Boolean(checks), text: 'In Supabase choose Deploy a new function, then Via Editor. Name it ebay-listings, replace everything in the editor with the copied code, and deploy. Then open its settings and switch off “Verify JWT”. Do the same with ebay-account-deletion, which exists already: only replace its code.', note: checks ? 'It answers.' : trouble.includes('deployed') ? 'Not deployed yet.' : trouble,
+        actions: () => [copyButton('Copy ebay-listings', async () => copyText(await functionText(), 'Function code copied.')), copyButton('Copy ebay-account-deletion', async () => copyText(await fileText('ebay-account-deletion.ts'), 'Function code copied.')), outside('Open functions', project + 'functions')] },
+      { title: 'Add the eBay app keys', done: Boolean(keys?.ok && app?.ok), text: 'On eBay’s developer site open User Tokens for your Production keys, and add a redirect with the address below as “auth accepted URL”. eBay then shows a RuName. Save it in Supabase as a secret called EBAY_RUNAME.', note: !checks ? 'Checked after step 2.' : keys.ok ? app.detail : keys.detail,
+        actions: () => [copyButton('Copy redirect address', async () => copyText(redirect, 'Address copied.')), outside('Open eBay developer site', 'https://developer.ebay.com/my/auth/?env=production&index=0'), outside('Open secrets', project + 'functions/secrets')] },
+      { title: 'Connect an eBay account', done: connected.length > 0, text: 'Sign in on eBay yourself, or send the owner of the account a link.', note: connected.length ? connected.length + (connected.length === 1 ? ' account is connected.' : ' accounts are connected.') : 'No account is connected yet.',
+        actions: () => [button('Connect account', connectDialog, { class: 'hub-button primary', disabled: !(database && keys?.ok) })] },
+      { title: 'Test each account', done: connected.length > 0 && passed.length === connected.length, text: 'The test reads one small thing from every area: orders, listings, returns, messages, health, fees, ads and policies. It changes nothing on eBay.', note: connected.length ? passed.length + ' of ' + connected.length + ' passed.' : 'Connect an account first.',
+        actions: () => [], more: () => connected.length ? el('div', { class: 'hub-tests' }, connected.map(account => { const checks = results.get(account.id); const wrong = checks?.filter(check => !check.ok).length; return el('div', {}, el('b', {}, account.name, el('small', {}, (account.username ?? '') + ' on ' + markets[account.marketplace])), !checks ? el('span', { class: 'hub-muted' }, 'Not tested today') : wrong ? badge(wrong + ' to fix', 'bad') : badge('Ready', 'good'), checks && button('See results', () => open(account.name, checkList(checks))), button(checks ? 'Test again' : 'Run test', () => runTest(account), { class: 'hub-button primary', 'aria-label': 'Test ' + account.name })); })) : null },
+      { title: 'Allow live listing', done: Boolean(state?.live_publishing), text: 'Until this is on, listings can be prepared and checked but never go live. Switch it on after the tests pass, and list one trial item first.', note: state?.live_publishing ? 'On.' : 'Off.', actions: () => database ? [liveSwitch()] : [] }
+    ];
+    const done = steps.filter(step => step.done).length;
+    const current = steps.findIndex(step => !step.done);
+    const extra = (title, ok, text, ...actions) => el('div', {}, el('b', {}, title, ' ', badge(ok ? 'Ready' : 'Not set up', ok ? 'good' : '')), el('p', {}, text), el('div', { class: 'hub-row' }, actions));
+    return [
+      head('Setup', button('Check again', async () => { state = null; await show(); }, {})),
+      el('section', { class: 'hub-panel hub-progress' }, el('div', {}, el('h2', {}, done === steps.length ? 'Everything is ready' : done + ' of ' + steps.length + ' steps are done'), el('p', { class: 'hub-muted' }, done === steps.length ? 'You can add more accounts at any time.' : 'Next: ' + steps[current].title.toLowerCase() + '.')), el('div', { class: 'hub-track', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': steps.length, 'aria-valuenow': done, 'aria-label': 'Setup progress' }, el('i', { style: 'width:' + done / steps.length * 100 + '%' }))),
+      el('ol', { class: 'hub-steps' }, steps.map((step, index) => el('li', { class: step.done ? 'done' : index === current ? 'now' : '' }, el('span', { class: 'mark' }, step.done ? icon('check') : String(index + 1)), el('details', { open: index === current || (index === 4 && connected.length > 0) }, el('summary', {}, el('b', {}, step.title), el('span', { class: 'hub-muted' }, step.note)), el('p', {}, step.text), step.more?.(), el('div', { class: 'hub-row' }, step.actions()))))),
+      panel('Not needed for the first test', null, el('div', { class: 'hub-settings' },
+        extra('AliExpress', found('aliexpress-account')?.ok, 'Fills in new listings from a product link. Create a Dropshipping app on AliExpress, use the same redirect address, and save ALIEXPRESS_APP_KEY and ALIEXPRESS_APP_SECRET as secrets.', outside('Open AliExpress developer site', 'https://openservice.aliexpress.com/'), found('aliexpress-keys')?.ok && !found('aliexpress-account')?.ok && button('Connect AliExpress', async () => leave(await server('connect-aliexpress')), { class: 'hub-button primary' })),
+        extra('Google Sheet', list.some(account => account.sheet), 'Link it inside an account, under Orders.', copyButton('Copy sheet script', async () => copyText(await fileText('ebay-orders-sheet.gs'), 'Sheet script copied.'))))),
+      panel('Working from another country', null, el('div', { class: 'hub-prose' },
+        el('p', {}, 'Your team can use this website from Pakistan for UK and US accounts. Orders, listings and messages travel between our server and eBay, using the permission the owner gave. eBay does not see the computers of the people who work here.'),
+        el('p', {}, 'The one moment that comes from a person’s own computer is the sign-in on eBay. Let the owner do it with the link, on the device they always use. eBay can still ask any account to confirm its details, so the owner’s registered name, address and bank must be real and up to date.'),
+        el('p', {}, 'If someone also needs to open eBay itself, use eBay’s own Team Access: the owner invites them, and nobody shares a password.'), el('div', { class: 'hub-row' }, outside('How Team Access works', 'https://www.ebay.co.uk/help/account/team-access/team-access?id=5197'))))
+    ];
+  }
+
   // ---------------------------------------------------------------- frame
-  const pages = [['overview', 'Overview', overview, () => true], ['accounts', 'Accounts', accounts, () => true], ['clients', 'Clients', clients, () => can('reports.clients')], ['team', 'Team', team, () => can('admin.listings')]];
+  const pages = [['overview', 'Overview', overview, () => true], ['accounts', 'Accounts', accounts, () => true], ['clients', 'Clients', clients, () => can('reports.clients')], ['team', 'Team', team, () => can('admin.listings')], ['setup', 'Setup', setup, () => window.hub.super()]];
   let turn = 0;
   async function show() {
+    if (!state && location.hash !== '#setup') {
+      try { await load(); } catch (error) { return problem(error); }
+    }
     const mine = ++turn;
     const allowed = pages.filter(([, , , test]) => test());
     const [key, label, build] = allowed.find(([name]) => '#' + name === location.hash) ?? allowed[0];
@@ -232,10 +323,15 @@
     document.title = label + ' | eBay Reports & Listing';
     try {
       const content = await build();
-      if (mine === turn) view.replaceChildren(...content.filter(Boolean));
+      if (mine === turn) window.hubMotion.change(() => view.replaceChildren(...content.filter(Boolean)));
     } catch (error) { if (mine === turn) problem(error); }
   }
   window.addEventListener('hashchange', () => { dialog.close(); show(); window.scrollTo(0, 0); });
   side(window.hub.sampleMode ? '' : el('a', { class: 'hub-button', href: '?sample=1' }, 'Sample data'));
-  load().then(show).catch(problem);
+  load().then(show).catch(error => {
+    // Nothing is installed yet: a Super Admin goes straight to what has to be done.
+    if (!missing(error) || !window.hub.super()) return problem(error);
+    if (location.hash !== '#setup') history.replaceState(null, '', '#setup');
+    show();
+  });
 })();

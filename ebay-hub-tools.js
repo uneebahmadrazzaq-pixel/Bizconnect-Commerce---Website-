@@ -1,6 +1,7 @@
 // Shared by the eBay Reports & Listing pages: elements, formats, charts, and calls to the database and the server function.
 (() => {
   const access = window.siteAccess;
+  const { icon, count, parcelLine } = window.hubMotion;
   const sampleMode = new URLSearchParams(location.search).has('sample');
 
   function el(tag, properties = {}, ...children) {
@@ -95,7 +96,7 @@
   const dialog = document.querySelector('#hub-dialog');
   dialog.addEventListener('click', event => { if (event.target === dialog && !dialog.querySelector('form')) dialog.close(); });
   function open(title, ...content) {
-    dialog.replaceChildren(el('div', { class: 'hub-dialog-head' }, el('h2', { id: 'hub-dialog-title' }, title), el('button', { type: 'button', class: 'hub-button', 'aria-label': 'Close', onclick: () => dialog.close() }, '✕')), ...content);
+    dialog.replaceChildren(el('div', { class: 'hub-dialog-head' }, el('h2', { id: 'hub-dialog-title' }, title), el('button', { type: 'button', class: 'hub-button', 'aria-label': 'Close', onclick: () => dialog.close() }, icon('close'))), ...content);
     if (!dialog.open) dialog.showModal();
   }
   const field = (label, control, note) => el('label', { class: 'hub-field' }, el('span', {}, label), control, note && el('small', {}, note));
@@ -129,7 +130,8 @@
   };
   // One line for this period and a dashed one for the period before. Values show on hover, with the arrow keys, and in the table.
   function salesChart({ points, before, currency, names, label }) {
-    const wide = 760, tall = 250, left = 54, right = 12, top = 12, bottom = 28;
+    const phone = innerWidth < 600; // Drawn at its real size on a phone, so that the labels stay readable.
+    const wide = phone ? 340 : 760, tall = phone ? 210 : 250, left = 54, right = 12, top = 12, bottom = 28;
     const most = nice(Math.max(...points.map(point => point.value), ...before.map(point => point.value), 1) / 4) * 4;
     const x = index => left + index * (wide - left - right) / Math.max(points.length - 1, 1);
     const y = value => top + (1 - value / most) * (tall - top - bottom);
@@ -142,14 +144,14 @@
       mark.textContent = money(value, currency, most >= 8);
       drawing.append(svg('line', { class: 'grid', x1: left, x2: wide - right, y1: y(value), y2: y(value) }), mark);
     }
-    const every = Math.ceil(points.length / 8);
+    const every = Math.ceil(points.length / (phone ? 4 : 8));
     points.forEach((point, index) => {
       if ((points.length - 1 - index) % every) return;
       const mark = svg('text', { x: x(index), y: tall - 8, 'text-anchor': index === points.length - 1 ? 'end' : index ? 'middle' : 'start' });
       mark.textContent = text(point.key);
       drawing.append(mark);
     });
-    drawing.append(svg('path', { class: 'area', d: path(points) + `L${x(points.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z` }), svg('path', { class: 'before', d: path(before) }), svg('path', { class: 'now', d: path(points) }));
+    drawing.append(svg('path', { class: 'area', d: path(points) + `L${x(points.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z` }), svg('path', { class: 'before', d: path(before) }), svg('path', { class: 'now', pathLength: 1, d: path(points) }));
     const cross = svg('line', { class: 'cross', y1: top, y2: tall - bottom, visibility: 'hidden' });
     const dot = svg('circle', { class: 'dot', r: 5, visibility: 'hidden' });
     drawing.append(cross, dot);
@@ -181,7 +183,7 @@
   }
 
   // The chart with its period buttons. The previous period always has the same length.
-  function chartPanel(title, accounts, today, currency) {
+  function chartPanel(title, accounts, today, currency, lead = null) {
     const days = {};
     accounts.forEach(account => Object.entries(account.sales.days ?? {}).forEach(([key, value]) => { days[key] = (days[key] ?? 0) + Number(value); }));
     const section = el('section', { class: 'hub-panel' });
@@ -197,9 +199,9 @@
         [points, before, names] = [lastDays(days, today, count), lastDays(days, today, count, count), ['Last ' + count + ' days', 'Previous ' + count + ' days']];
       }
       const total = points.reduce((sum, point) => sum + point.value, 0);
-      section.replaceChildren(el('div', { class: 'hub-panel-head' }, el('h2', {}, title), el('div', { class: 'hub-row' }, el('p', {}, money(total, currency) + ' in total, ' + money(total / points.length, currency) + (range === 'months' ? ' a month' : ' a day') + ' on average.'),
+      section.replaceChildren(...[el('div', { class: 'hub-panel-head' }, el('h2', {}, title), el('div', { class: 'hub-row' }, el('p', {}, money(total, currency) + ' in total, ' + money(total / points.length, currency) + (range === 'months' ? ' a month' : ' a day') + ' on average.'),
         el('div', { class: 'hub-segments', role: 'group', 'aria-label': 'Period' }, [['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['months', '6 months']].map(([key, label]) => el('button', { type: 'button', 'aria-pressed': String(key === range), onclick: () => { draw(key); section.querySelector('[aria-pressed=true]').focus(); } }, label))))),
-      salesChart({ points, before, currency, names, label: title }));
+      lead?.(), salesChart({ points, before, currency, names, label: title })].filter(Boolean));
     };
     draw('14');
     return section;
@@ -207,16 +209,19 @@
 
   // ---------------------------------------------------------------- page frame
   function nav(links, current) {
-    document.querySelector('#hub-nav').replaceChildren(...links.map(([key, label, address, count]) => el('a', { href: address, 'aria-current': key === current ? 'page' : null }, label, count ? el('b', { class: 'hub-count' }, String(count)) : null)));
+    document.querySelector('#hub-nav').replaceChildren(...links.map(([key, label, address, count]) => el('a', { href: address, 'aria-current': key === current ? 'page' : null }, icon(key), label, count ? el('b', { class: 'hub-count' }, String(count)) : null)));
+    // On a phone the links are one row that scrolls sideways.
+    const row = document.querySelector('#hub-nav'), now = row.querySelector('[aria-current]');
+    if (now && row.scrollWidth > row.clientWidth) row.scrollLeft = now.offsetLeft - row.offsetLeft - 16;
   }
   const page = (name, query = {}, section = '') => name + '?' + new URLSearchParams({ ...query, ...(sampleMode ? { sample: 1 } : {}) }) + (section ? '#' + section : '');
   function side(...links) {
-    document.querySelector('#hub-side').replaceChildren(...links, el('a', { class: 'hub-button', href: 'portal.html' }, '← All tools'), el('button', { type: 'button', class: 'hub-button', onclick: access.signOut }, 'Sign out'));
+    document.querySelector('#hub-side').replaceChildren(...links, el('a', { class: 'hub-button', href: 'portal.html' }, icon('back'), 'All tools'), el('button', { type: 'button', class: 'hub-button', onclick: access.signOut }, icon('out'), 'Sign out'));
   }
   const view = document.querySelector('#hub-view');
   function problem(error) {
     const [title, text] = missing(error)
-      ? ['The database part is not installed yet', 'A Super Admin needs to run listings.sql and then ebay-hub.sql in Supabase, and deploy the ebay-listings function. The steps are in EBAY-HUB.md. Until then you can look around with sample data.']
+      ? ['The database part is not installed yet', 'A Super Admin can finish it on the Setup page. Until then you can look around with sample data.']
       : ['This page could not be loaded', error.message];
     view.replaceChildren(el('h1', {}, 'eBay Reports & Listing'), panel(title, null, el('p', {}, text), el('div', { class: 'hub-row' }, button('Try again', () => location.reload()), el('a', { class: 'hub-button primary', href: 'ebay-reports.html?sample=1' }, 'Open sample data'))));
   }
@@ -225,6 +230,6 @@
   let unsaved = () => false;
   access.hasUnsavedWork = () => unsaved() || (dialog.open && Boolean(dialog.querySelector('form')));
   window.addEventListener('beforeunload', event => { if (unsaved()) event.preventDefault(); });
-  window.hub = { el, money, day, ago, levels, rank, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, lastDays, isoDay, sparkline, chartPanel, nav, side, page, view, problem, sampleMode,
+  window.hub = { icon, count, parcelLine, el, money, day, ago, levels, rank, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, lastDays, isoDay, sparkline, chartPanel, nav, side, page, view, problem, missing, sampleMode,
     can: (...values) => sampleMode || access.can(...values), super: () => sampleMode || access.current?.user?.type === 'super_admin', downloadCSV: access.downloadCSV, guard: test => { unsaved = test; } };
 })();

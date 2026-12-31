@@ -178,7 +178,7 @@ window.hubListing = (() => {
     Promise.allSettled([loadCategory(), policies ? null : server('policies', { store: account.id }).then(found => { policies = found; drawPolicies(); })]).then(outcome => { const failed = outcome.find(entry => entry.status === 'rejected'); if (failed) say(failed.reason.message, true); });
 
     return [
-      el('div', { class: 'hub-head' }, el('div', {}, el('h1', {}, { create: 'New listing', revise: 'Edit listing', relist: 'Relist' }[draft.kind]), draft.source?.url && el('a', { class: 'hub-link', href: draft.source.url, target: '_blank', rel: 'noopener noreferrer' }, 'See the product on AliExpress')), el('div', { class: 'hub-row' }, el('button', { type: 'button', class: 'hub-button', onclick: () => { if (!dirty || window.confirm('Leave without saving?')) { dirty = false; close(); } } }, '← All drafts'))),
+      el('div', { class: 'hub-head' }, el('div', {}, el('h1', {}, { create: 'New listing', revise: 'Edit listing', relist: 'Relist' }[draft.kind]), draft.source?.url && el('a', { class: 'hub-link', href: draft.source.url, target: '_blank', rel: 'noopener noreferrer' }, 'See the product on AliExpress')), el('div', { class: 'hub-row' }, el('button', { type: 'button', class: 'hub-button', onclick: () => { if (!dirty || window.confirm('Leave without saving?')) { dirty = false; close(); } } }, 'All drafts'))),
       problems,
       panel('Pictures', 'The first one is what buyers see in search. Hidden details are removed from all of them.', pictures, !locked && el('div', { class: 'hub-row' }, pictureLink, button('Add picture', () => { if (!/^https:\/\/\S+$/.test(pictureLink.value)) throw new Error('Paste an address that starts with https://.'); content.images.push(pictureLink.value.trim()); pictureLink.value = ''; touched(); drawPictures(); }))),
       panel('Title and description', null, field('Title', title, letters), field('Description', description, 'Check it: supplier text is often clumsy.')),
@@ -225,6 +225,6 @@ window.hubListing = (() => {
         pager(total, shown, 50, redraw))
     ];
   }
-  const pager = (total, where, size, redraw) => total > size ? el('div', { class: 'hub-row pager' }, el('button', { type: 'button', class: 'hub-button', disabled: !where.offset, onclick: () => { where.offset -= size; redraw(); } }, '← Newer'), el('span', { class: 'hub-muted' }, (where.offset + 1) + ' to ' + Math.min(where.offset + size, total) + ' of ' + total), el('button', { type: 'button', class: 'hub-button', disabled: where.offset + size >= total, onclick: () => { where.offset += size; redraw(); } }, 'Older →')) : null;
+  const pager = (total, where, size, redraw) => total > size ? el('div', { class: 'hub-row pager' }, el('button', { type: 'button', class: 'hub-button', disabled: !where.offset, onclick: () => { where.offset -= size; redraw(); } }, 'Newer'), el('span', { class: 'hub-muted' }, (where.offset + 1) + ' to ' + Math.min(where.offset + size, total) + ' of ' + total), el('button', { type: 'button', class: 'hub-button', disabled: where.offset + size >= total, onclick: () => { where.offset += size; redraw(); } }, 'Older')) : null;
   return { start, editor, listings, pager };
 })();

@@ -4,16 +4,26 @@ Look around first: open `ebay-reports.html?sample=1` after signing in. It uses i
 
 ## Setting it up, once
 
-Do these in order. Keep every key private: they go into Supabase, never into these files.
+Sign in as a Super Admin and open **eBay Reports & Listing → Setup**. It checks each step itself, gives you the scripts to copy, and opens the right page in Supabase or on eBay:
 
-1. **Database.** In the Supabase SQL editor run `listings.sql` (skip it if it has been run before), then `ebay-hub.sql`. Each either finishes completely or changes nothing.
-2. **eBay app.** At developer.ebay.com open your Production keys, then User Tokens → "Get a Token from eBay via Your Application". Add a redirect with the accepted address `https://www.bizconnectcommerce.com/ebay-connect.html`. eBay shows its **RuName**.
-3. **AliExpress app.** At openservice.aliexpress.com create an app with Dropshipping access and the callback address `https://www.bizconnectcommerce.com/ebay-connect.html`. AliExpress has to approve it. Everything except "Get product" works without it.
-4. **Secrets.** In Supabase → Edge Functions → Secrets add `EBAY_RUNAME`, `ALIEXPRESS_APP_KEY` and `ALIEXPRESS_APP_SECRET`. `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET` are used already by the eBay search.
-5. **Server functions.** Deploy `ebay-listings` (`ebay-listings.ts` as its main file, with `ebay-listings-tools.ts` beside it), and deploy `ebay-account-deletion` again. **Verify JWT must be off for both**; they check who is calling themselves.
-6. **Website.** Publish the changed files.
-7. **Connect.** Open Accounts → Connect account and sign in on eBay. The first sync reads one year of orders and can take several rounds of a minute each.
-8. **Go live.** Listing on real accounts is off until a Super Admin presses "Switch on" on the Accounts page. Prepare one listing and list it first as a trial.
+1. **Install the database.** Copy database script, paste it into the Supabase SQL editor, Run.
+2. **Deploy the server function.** Copy ebay-listings into a new Edge Function with that name, and replace the code of `ebay-account-deletion`. **Verify JWT must be off for both**; they check who is calling themselves.
+3. **Add the eBay app keys.** Add the redirect address on eBay, and save the RuName as the secret `EBAY_RUNAME`. `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET` are used already by the eBay search.
+4. **Connect an eBay account.** The first sync reads one year of orders and can take several rounds of a minute each.
+5. **Test each account.** Reads one small thing from every area and changes nothing.
+6. **Allow live listing.** Off until you switch it on. List one trial item first.
+
+AliExpress needs its own app with Dropshipping access, the same redirect address, and the secrets `ALIEXPRESS_APP_KEY` and `ALIEXPRESS_APP_SECRET`. AliExpress has to approve the app. Everything except "Get product" works without it.
+
+Keys go into Supabase secrets, never into these files.
+
+## UK and US accounts, worked on from Pakistan
+
+- After an account is connected, only the server talks to eBay, with the permission that the owner gave. eBay does not see the computers of the team.
+- The sign-in on eBay is the one step done in a person's own browser. Use **Create link for the owner**: it works once, for 48 hours, and the owner opens it on the computer they normally use. No password is shared.
+- The permission lasts about 18 months. It ends earlier if the owner changes the eBay password or username, or removes the app on eBay. Then make a new link.
+- eBay can ask any seller to confirm their details. The registered name, address and bank must be the real owner's.
+- Whoever also needs to open eBay itself should be invited by the owner through eBay's Team Access.
 
 If eBay answers the sign-in with "invalid scope", the app has not been given one of the permissions in `ebay-listings.ts`. Ask eBay for it, or add a secret `EBAY_SCOPES` with the permissions it does have, separated by spaces. The parts without permission show a message, and the rest keeps working.
 
