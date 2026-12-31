@@ -43,7 +43,7 @@
 
   // ---------------------------------------------------------------- orders
   const orderView = { filter: new URLSearchParams(location.search).get('show') ?? 'all', search: '', offset: 0 };
-  const stages = { awaiting: ['Awaiting dispatch', 'warn'], shipped: ['On its way', 'info'], delivered: ['Delivered', 'good'], cancelled: ['Cancelled', ''] };
+  const stages = { awaiting: ['Awaiting dispatch', 'warn'], shipped: ['On its way', 'info'], delivered: ['Delivered', 'good'], cancelled: ['Cancelled', ''], unconfirmed: ['Delivery not confirmed', ''], refunded: ['Refunded', ''] };
   const refunds = [['none', 'No refund needed'], ['waiting', 'Waiting for the supplier'], ['received', 'Received'], ['refused', 'Supplier refused']];
   async function orders() {
     const { rows, total } = await rpc('hub_orders', { p_store: id, p_filter: orderView.filter, p_search: orderView.search, p_offset: orderView.offset });

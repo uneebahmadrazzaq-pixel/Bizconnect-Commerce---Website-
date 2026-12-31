@@ -253,8 +253,11 @@ end;
 $$;
 
 -- An order line's place on its way to the buyer.
-create function private.hub_stage(o private.hub_orders) returns text language sql immutable set search_path = '' as $$
-  select case when o.cancelled then 'cancelled' when o.delivered_at is not null then 'delivered' when o.shipped_at is not null then 'shipped' else 'awaiting' end;
+-- A parcel without a delivery scan stops being late 30 days after its date: a buyer can no longer report it then. An order that was refunded before it was sent needs no work.
+create function private.hub_stage(o private.hub_orders) returns text language sql stable set search_path = '' as $$
+  select case when o.cancelled then 'cancelled' when o.delivered_at is not null then 'delivered'
+    when o.shipped_at is not null then case when coalesce(o.deliver_by, o.shipped_at + interval '14 days') < now() - interval '30 days' then 'unconfirmed' else 'shipped' end
+    when o.total > 0 and o.refunded >= o.total then 'refunded' else 'awaiting' end;
 $$;
 
 -- eBay evaluates sellers on the 20th of each month.
