@@ -100,13 +100,15 @@ async function ebay(store: Store, token: string, address: string, options: { met
   try { answer = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
   if (response.ok) return answer ?? {};
   if (options.writes && response.status >= 500) throw new Unsure('eBay had a problem (HTTP ' + response.status + ').');
+  // Why eBay refused, for the function's log. Error answers carry no buyer or account data, and the token is never written.
+  console.error('eBay ' + response.status + ' ' + new URL(address).host + new URL(address).pathname.replace(/\/[0-9-]{6,}/g, '/…') + ' ' + text.slice(0, 300));
   const problem = answer?.errors?.map((entry: Any) => entry.longMessage ?? entry.message).filter(Boolean).join(' ');
-  if (response.status === 403) throw new Refused('eBay has not given this app permission for that yet.' + (problem ? ' ' + problem : ''));
+  if (response.status === 403 && answer?.errors) throw new Refused('eBay has not given this app permission for that yet.' + (problem ? ' ' + problem : ''));
   throw new Refused(problem || (response.status === 429 ? 'eBay’s request limit has been reached. It resets within a day.' : 'eBay answered HTTP ' + response.status + '.'));
 }
 
 async function graph(store: Store, token: string, query: string, input: unknown, writes = false): Promise<Any> {
-  const answer = await ebay(store, token, host(store) + '/graphql', { method: 'POST', body: { query, variables: { input } }, writes });
+  const answer = await ebay(store, token, host(store, 'graphqlapi') + '/graphql', { method: 'POST', body: { query, variables: { input } }, writes });
   const problems = answer.errors?.map((error: Any) => error.message).join(' ');
   const result = answer.data?.result ?? answer.data?.sellerListingSearch?.result;
   if (!result) throw writes && !problems ? new Unsure('eBay gave no clear answer.') : new Refused(problems || 'eBay gave no answer.');
