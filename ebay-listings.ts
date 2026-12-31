@@ -110,7 +110,8 @@ async function ebay(store: Store, token: string, address: string, options: { met
 async function graph(store: Store, token: string, query: string, input: unknown, writes = false): Promise<Any> {
   const answer = await ebay(store, token, host(store, 'graphqlapi') + '/graphql', { method: 'POST', body: { query, variables: { input } }, writes });
   const problems = answer.errors?.map((error: Any) => error.message).join(' ');
-  const result = answer.data?.result ?? answer.data?.sellerListingSearch?.result;
+  const [root] = Object.values(answer.data ?? {}) as Any[];
+  const result = root?.result ?? root;
   if (!result) throw writes && !problems ? new Unsure('eBay gave no clear answer.') : new Refused(problems || 'eBay gave no answer.');
   return result;
 }

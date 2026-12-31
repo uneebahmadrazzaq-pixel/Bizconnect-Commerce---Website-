@@ -184,14 +184,15 @@ export function listingRequest(kind: string, target: string | null, marketplace:
 
 const violation = 'violationCode violationDescription inputPath';
 export const mutations: Record<string, string> = Object.fromEntries(([['create', 'createListing', 'CreateListing'], ['revise', 'updateListing', 'UpdateListing'], ['relist', 'relistListing', 'RelistListing']] as const).map(([kind, name, type]) => [kind,
-  `mutation($input: ${type}Input!) { result: ${name}(input: $input) { __typename
+  `mutation($input: ${type}Input!) { ${name}(input: $input) { __typename
     ... on ${type}Success { listing { listingId } warnings { warningMessage } }
     ... on ${type}ValidationSuccess { warnings { warningMessage } ${kind === 'revise' ? '' : 'listingFees { feeAmount { value currency } }'} }
     ... on ${type}ValidationError { errorMessage violations { ${violation} } } } }`]));
-export const endMutation = `mutation($input: EndListingInput!) { result: endListing(input: $input) { __typename ... on EndListingValidationError { errorMessage violations { ${violation} } } } }`;
-export const stockMutation = `mutation($input: BulkUpdateInventoryInput!) { result: bulkUpdateInventory(input: $input) { __typename
+export const endMutation = `mutation($input: EndListingInput!) { endListing(input: $input) { __typename ... on EndListingValidationError { errorMessage violations { ${violation} } } } }`;
+export const stockMutation = `mutation($input: BulkUpdateInventoryInput!) { bulkUpdateInventory(input: $input) { __typename
   ... on BulkUpdateInventoryFailure { errorMessage failures { violations { ${violation} } } } ... on BulkUpdateInventoryPartialFailure { errorMessage failures { violations { ${violation} } } } } }`;
 
+// eBay refuses an alias on the first field of a query, so none of these has one.
 export const listingsQuery = `query($input: SellerActiveListingSearchInput) { sellerListingSearch { result: activeListings(searchInput: $input) { __typename
   ... on SellerListingSearchInvalidInput { errorMessage }
   ... on SellerListings { pagination { nextCursor } listings { listingId listing {
@@ -247,7 +248,7 @@ export function fromOrder(order: Any) {
   }));
 }
 
-export const trackingQuery = `query($input: OrdersByIdsInput!) { result: ordersByIds(input: $input) { __typename
+export const trackingQuery = `query($input: OrdersByIdsInput!) { ordersByIds(input: $input) { __typename
   ... on OrdersByIdsSuccess { orders { ...way } } ... on OrdersByIdsPartialFailure { orders { ...way } } ... on OrdersByIdsCompleteFailure { errorMessage } } }
   fragment way on Order { orderId logistics { fulfillmentExecution { logisticsExecutionSteps { __typename ... on ShippingStep { planOrExecution { __typename ... on ShippingExecutionList { executions { trackingNumber shippingCarrier shippedAt deliveredAt } } } } } } } }`;
 export function fromTracking(order: Any) {
@@ -263,11 +264,11 @@ export function fromTracking(order: Any) {
 // ---------------------------------------------------------------- returns and items not received
 const lineFields = 'orderLineItem { orderReference { orderId buyer { username } } lineItem { __typename ... on ContractListingItem { item { itemId itemSellerProduct { traits { value } } } } } }';
 const estimate = 'refundEstimate { sellerRefundEstimateBreakdown { totalEstimatedRefundAmount { original { value } } } }';
-export const returnsQuery = `query($input: SellerOrderReturnsInput!) { result: sellerOrderReturns(input: $input) { __typename
+export const returnsQuery = `query($input: SellerOrderReturnsInput!) { sellerOrderReturns(input: $input) { __typename
   ... on ReturnActionNotPermittedError { errorMessage } ... on ReturnInvalidDateRangeError { errorMessage } ... on ReturnInvalidPageSizeError { errorMessage maxAllowedPageSize } ... on ReturnInvalidSearchInputError { errorMessage }
   ... on SellerOrderReturns { pagination { nextCursor } cases: orderReturns { id: returnId requestedAt closedAt status { displayText } cases { caseId } sellerAvailableActions { respondByAction { responseDueAt } }
     lines: returnLineItems { returnReason { displayText } ${lineFields} } ${estimate} } } } }`;
-export const inquiriesQuery = `query($input: SellerOrderInquiriesInput!) { result: sellerOrderInquiries(input: $input) { __typename
+export const inquiriesQuery = `query($input: SellerOrderInquiriesInput!) { sellerOrderInquiries(input: $input) { __typename
   ... on OrderInquiryInvalidDateRangeError { errorMessage } ... on OrderInquiryInvalidPageSizeError { errorMessage maxAllowedPageSize } ... on OrderInquiryInvalidSearchInputError { errorMessage }
   ... on SellerOrderInquiries { pagination { nextCursor } cases: orderInquiries { id: inquiryId requestedAt: createdAt closedAt status { displayText } sellerAvailableActions { respondByAction { responseDueAt } }
     lines: lineItems { ${lineFields} } ${estimate} } } } }`;

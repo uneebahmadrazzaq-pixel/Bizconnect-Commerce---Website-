@@ -5,6 +5,7 @@
 Sign in as a Super Admin and open **eBay Reports & Listing → Setup**. It checks each step itself, gives you the scripts to copy, and opens the right page in Supabase or on eBay:
 
 1. **Install the database.** Copy database script, paste it into the Supabase SQL editor, Run.
+   If accounts do not sync by themselves afterwards, run this once more in the SQL editor, so that the scheduler notices the jobs: `select cron.schedule(jobname, schedule, command) from cron.job where jobname in ('ebay-hub-sync', 'ebay-listing-sync');`
 2. **Deploy the server function.** Copy ebay-listings into a new Edge Function with that name, and replace the code of `ebay-account-deletion`. **Verify JWT must be off for both**; they check who is calling themselves.
 3. **Add the eBay app keys.** The redirect on eBay (RuName) must send people to `https://www.bizconnectcommerce.com/ebay-connect.html`. Its name is in `ebay-listings.ts`; the secret `EBAY_RUNAME` replaces it. `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET` are used already by the eBay search.
 4. **Connect an eBay account.** The first sync reads one year of orders and can take several rounds of a minute each.
