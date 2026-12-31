@@ -95,7 +95,7 @@
 
   const head = (title, ...actions) => el('div', { class: 'hub-head' }, el('div', {}, el('h1', {}, title), el('p', { class: 'hub-muted' }, new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))), el('div', { class: 'hub-row' }, actions));
   const welcome = () => panel('No accounts yet', null, el('p', {}, can('listings.stores', 'add') ? 'Add your first eBay account. You sign in on eBay itself, so your password never comes here.' : 'Ask your admin to give you access to an account.'),
-    el('div', { class: 'hub-row' }, can('listings.stores', 'add') && button('Connect account', connectDialog, { class: 'hub-button primary' }), el('a', { class: 'hub-button', href: '?sample=1' }, 'See it with sample data')));
+    el('div', { class: 'hub-row' }, can('listings.stores', 'add') && button('Connect account', connectDialog, { class: 'hub-button primary' })));
 
   // ---------------------------------------------------------------- accounts
   const filters = [['all', 'All accounts', () => true], ['top', 'Top Rated', account => account.health.level === 'TOP_RATED'], ['above', 'Above Standard', account => account.health.level === 'ABOVE_STANDARD'], ['below', 'Below Standard', account => account.health.level === 'BELOW_STANDARD'],
@@ -116,6 +116,7 @@
           account.permissions.includes('connect') && button('Settings', () => settingsDialog(account), { 'aria-label': 'Settings for ' + account.name }))].map(cell => cell instanceof Element ? cell : String(cell))), 'No account matches.'));
     draw();
     const redraw = () => show();
+    if (!state.accounts.length) return [head('Accounts'), welcome(), window.hub.super() && switches()];
     return [
       head('Accounts', button('Export CSV', () => window.hub.downloadCSV('ebay-accounts.csv', [['Account', 'Username', 'Marketplace', 'Client', 'Level', 'Projected', 'Currency', 'Today', 'Last 30 days', 'Prior 30 days', 'Awaiting dispatch', 'Unread', 'Returns open', 'INR open', 'Managed since'],
         ...rows.map(account => [account.name, account.username, markets[account.marketplace], account.client?.name, levels[account.health.level], levels[account.health.projected], account.currency, account.sales.today, account.sales.d30, account.sales.p30, account.orders.awaiting, account.messages.unread, account.cases.returns_open, account.cases.inr_open, account.managed_since])])),
@@ -297,7 +298,7 @@
     const extra = (title, ok, text, ...actions) => el('div', {}, el('b', {}, title, ' ', badge(ok ? 'Ready' : 'Not set up', ok ? 'good' : '')), el('p', {}, text), el('div', { class: 'hub-row' }, actions));
     return [
       head('Setup', button('Check again', async () => { state = null; await show(); }, {})),
-      el('section', { class: 'hub-panel hub-progress' }, el('div', {}, el('h2', {}, done === steps.length ? 'Everything is ready' : done + ' of ' + steps.length + ' steps are done'), el('p', { class: 'hub-muted' }, done === steps.length ? 'You can add more accounts at any time.' : 'Next: ' + steps[current].title.toLowerCase() + '.')), el('div', { class: 'hub-track', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': steps.length, 'aria-valuenow': done, 'aria-label': 'Setup progress' }, el('i', { style: 'width:' + done / steps.length * 100 + '%' }))),
+      el('section', { class: 'hub-panel hub-progress' }, el('div', {}, el('h2', {}, done === steps.length ? 'Everything is ready' : done + ' of ' + steps.length + ' steps are done'), el('p', { class: 'hub-muted' }, done === steps.length ? 'You can add more accounts at any time.' : 'Next: ' + steps[current].title[0].toLowerCase() + steps[current].title.slice(1) + '.')), el('div', { class: 'hub-track', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': steps.length, 'aria-valuenow': done, 'aria-label': 'Setup progress' }, el('i', { style: 'width:' + done / steps.length * 100 + '%' }))),
       el('ol', { class: 'hub-steps' }, steps.map((step, index) => el('li', { class: step.done ? 'done' : index === current ? 'now' : '' }, el('span', { class: 'mark' }, step.done ? icon('check') : String(index + 1)), el('details', { open: index === current || (index === 4 && connected.length > 0) }, el('summary', {}, el('b', {}, step.title), el('span', { class: 'hub-muted' }, step.note)), el('p', {}, step.text), step.more?.(), el('div', { class: 'hub-row' }, step.actions()))))),
       panel('Not needed for the first test', null, el('div', { class: 'hub-settings' },
         extra('AliExpress', found('aliexpress-account')?.ok, 'Fills in new listings from a product link. Create a Dropshipping app on AliExpress, use the same redirect address, and save ALIEXPRESS_APP_KEY and ALIEXPRESS_APP_SECRET as secrets.', outside('Open AliExpress developer site', 'https://openservice.aliexpress.com/'), found('aliexpress-keys')?.ok && !found('aliexpress-account')?.ok && button('Connect AliExpress', async () => leave(await server('connect-aliexpress')), { class: 'hub-button primary' })),
@@ -327,8 +328,21 @@
     } catch (error) { if (mine === turn) problem(error); }
   }
   window.addEventListener('hashchange', () => { dialog.close(); show(); window.scrollTo(0, 0); });
-  side(window.hub.sampleMode ? '' : el('a', { class: 'hub-button', href: '?sample=1' }, 'Sample data'));
-  load().then(show).catch(error => {
+  side();
+  // Back from eBay after connecting: test the account, then fetch its orders.
+  const arrived = new URLSearchParams(location.search).get('tested');
+  if (arrived) history.replaceState(null, '', location.pathname + location.hash);
+  async function firstLook() {
+    const account = arrived && state?.accounts.find(entry => entry.id === arrived);
+    if (!account) return;
+    await runTest(account);
+    if (!results.get(account.id).find(check => check.key === 'sign-in')?.ok) return;
+    say('Fetching the orders of ' + account.name + '. A year of orders can take several minutes, and it carries on if you close this page.');
+    await server('sync', { store: account.id });
+    await load();
+    say(account.name + ' is connected and its first orders are here.');
+  }
+  load().then(show).then(run(firstLook)).catch(error => {
     // Nothing is installed yet: a Super Admin goes straight to what has to be done.
     if (!missing(error) || !window.hub.super()) return problem(error);
     if (location.hash !== '#setup') history.replaceState(null, '', '#setup');

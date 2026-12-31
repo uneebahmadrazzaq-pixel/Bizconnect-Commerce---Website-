@@ -1,7 +1,5 @@
 # eBay Reports & Listing
 
-Look around first: open `ebay-reports.html?sample=1` after signing in. It uses invented data and needs none of the steps below.
-
 ## Setting it up, once
 
 Sign in as a Super Admin and open **eBay Reports & Listing → Setup**. It checks each step itself, gives you the scripts to copy, and opens the right page in Supabase or on eBay:

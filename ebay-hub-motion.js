@@ -138,7 +138,7 @@ window.hubMotion = (() => {
   // Changes what is on the page with a short cross-fade, where the browser can.
   function change(work) {
     if (!document.startViewTransition || still.matches || document.hidden) return work();
-    document.startViewTransition(work);
+    document.startViewTransition(work).ready.catch(() => {}); // Another change may come first.
   }
   return { icon, count, parcelLine, change };
 })();

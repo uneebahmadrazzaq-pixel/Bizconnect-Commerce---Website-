@@ -2,7 +2,6 @@
 (() => {
   const access = window.siteAccess;
   const { icon, count, parcelLine } = window.hubMotion;
-  const sampleMode = new URLSearchParams(location.search).has('sample');
 
   function el(tag, properties = {}, ...children) {
     const element = document.createElement(tag);
@@ -55,11 +54,9 @@
   // ---------------------------------------------------------------- calls
   const missing = error => error?.code === 'PGRST202' || /could not find the function/i.test(error?.message ?? '');
   async function rpc(name, values = {}) {
-    if (sampleMode) return window.hubSample(name, values);
     return access.rpc(name, values);
   }
   async function server(action, values = {}, timeout = 120000) {
-    if (sampleMode) return window.hubSample('server:' + action, values);
     try {
       return await access.serverFunction('ebay-listings', { action, ...values }, timeout);
     } catch (error) {
@@ -214,22 +211,21 @@
     const row = document.querySelector('#hub-nav'), now = row.querySelector('[aria-current]');
     if (now && row.scrollWidth > row.clientWidth) row.scrollLeft = now.offsetLeft - row.offsetLeft - 16;
   }
-  const page = (name, query = {}, section = '') => name + '?' + new URLSearchParams({ ...query, ...(sampleMode ? { sample: 1 } : {}) }) + (section ? '#' + section : '');
+  const page = (name, query = {}, section = '') => name + '?' + new URLSearchParams(query) + (section ? '#' + section : '');
   function side(...links) {
     document.querySelector('#hub-side').replaceChildren(...links, el('a', { class: 'hub-button', href: 'portal.html' }, icon('back'), 'All tools'), el('button', { type: 'button', class: 'hub-button', onclick: access.signOut }, icon('out'), 'Sign out'));
   }
   const view = document.querySelector('#hub-view');
   function problem(error) {
     const [title, text] = missing(error)
-      ? ['The database part is not installed yet', 'A Super Admin can finish it on the Setup page. Until then you can look around with sample data.']
+      ? ['The database part is not installed yet', 'A Super Admin can finish it on the Setup page.']
       : ['This page could not be loaded', error.message];
-    view.replaceChildren(el('h1', {}, 'eBay Reports & Listing'), panel(title, null, el('p', {}, text), el('div', { class: 'hub-row' }, button('Try again', () => location.reload()), el('a', { class: 'hub-button primary', href: 'ebay-reports.html?sample=1' }, 'Open sample data'))));
+    view.replaceChildren(el('h1', {}, 'eBay Reports & Listing'), panel(title, null, el('p', {}, text), el('div', { class: 'hub-row' }, button('Try again', () => location.reload()))));
   }
-  if (sampleMode) document.querySelector('#main').prepend(el('p', { class: 'hub-notice' }, 'You are looking at sample data. Nothing here is real, and changes are not saved. ', el('a', { href: 'ebay-reports.html' }, 'Back to real data')));
 
   let unsaved = () => false;
   access.hasUnsavedWork = () => unsaved() || (dialog.open && Boolean(dialog.querySelector('form')));
   window.addEventListener('beforeunload', event => { if (unsaved()) event.preventDefault(); });
-  window.hub = { icon, count, parcelLine, el, money, day, ago, levels, rank, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, lastDays, isoDay, sparkline, chartPanel, nav, side, page, view, problem, missing, sampleMode,
-    can: (...values) => sampleMode || access.can(...values), super: () => sampleMode || access.current?.user?.type === 'super_admin', downloadCSV: access.downloadCSV, guard: test => { unsaved = test; } };
+  window.hub = { icon, count, parcelLine, el, money, day, ago, levels, rank, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, lastDays, isoDay, sparkline, chartPanel, nav, side, page, view, problem, missing,
+    can: (...values) => access.can(...values), super: () => access.current?.user?.type === 'super_admin', downloadCSV: access.downloadCSV, guard: test => { unsaved = test; } };
 })();

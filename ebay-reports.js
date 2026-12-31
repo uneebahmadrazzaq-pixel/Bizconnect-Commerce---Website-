@@ -11,7 +11,6 @@ const form = document.querySelector('#report-form');
 const mode = document.querySelector('#report-mode');
 const message = document.querySelector('#report-message');
 const formError = document.querySelector('#report-form-error');
-const demo = document.querySelector('#report-demo');
 const fields = ['account', 'month', 'currency', 'level', 'forecast', 'sales', 'costs', 'cases', 'feedback'];
 const amounts = ['sales', 'costs'];
 const counts = ['cases', 'feedback'];
@@ -24,8 +23,6 @@ let records = [];
 let accounts = [];
 let storageAvailable = false;
 let editingId;
-let showSamples = false;
-let previousFilters;
 
 function validReport(record) {
   return record && typeof record.id === 'string' && typeof record.account === 'string'
@@ -36,12 +33,6 @@ function validReport(record) {
     && counts.every(key => Number.isSafeInteger(record[key]) && record[key] >= 0 && record[key] <= 999999999)
     && typeof record.updated === 'string' && Number.isFinite(Date.parse(record.updated));
 }
-
-const sampleReports = [
-  { account: 'Sample store A', level: 'Top Rated', forecast: 'Top Rated', sales: 862000, costs: 624500, cases: 0, feedback: 1 },
-  { account: 'Sample store B', level: 'Above Standard', forecast: 'Below Standard', sales: 475000, costs: 392000, cases: 3, feedback: 2 },
-  { account: 'Sample store C', level: 'Below Standard', forecast: 'Below Standard', sales: 195000, costs: 212500, cases: 5, feedback: 4 }
-].map(report => ({ ...report, month: thisMonth, currency: 'GBP' }));
 
 function needsAttention(report) {
   return report.cases > 0 || report.level === 'Below Standard' || report.forecast === 'Below Standard';
@@ -71,7 +62,7 @@ async function load() {
     storageAvailable = false;
     message.textContent = 'Reports could not be loaded. ' + error.message;
   }
-  if (add) add.disabled = showSamples || !storageAvailable;
+  if (add) add.disabled = !storageAvailable;
   document.querySelector('#report-accounts').replaceChildren(...accounts.map(account => new Option(account.name, account.name)));
   renderAccounts();
   offerImport();
@@ -157,7 +148,7 @@ document.querySelector('#report-export')?.addEventListener('click', async () => 
 function render() {
   const format = new Intl.NumberFormat(undefined, { style: 'currency', currency: currency.value });
   const money = pennies => format.format(pennies / 100);
-  const selected = (showSamples ? sampleReports : records).filter(report =>
+  const selected = records.filter(report =>
     report.month === month.value && report.currency === currency.value &&
     (status.value === 'all' || status.value === report.level || (status.value === 'attention' && needsAttention(report)))
   ).sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a)) || a.account.localeCompare(b.account));
@@ -173,7 +164,7 @@ function render() {
       ? 'Below Standard · At risk' : report.forecast;
     const values = [
       report.account, report.level, forecast, money(report.sales), money(report.sales - report.costs),
-      report.cases, report.feedback, report.updated ? new Date(report.updated).toLocaleDateString() : 'Sample'
+      report.cases, report.feedback, new Date(report.updated).toLocaleDateString()
     ];
     for (const value of values) {
       const cell = row.insertCell();
@@ -181,7 +172,7 @@ function render() {
       if (typeof value === 'string' && value.startsWith('Below Standard')) cell.classList.add('ebay-attention');
     }
     const actions = row.insertCell();
-    if (showSamples || !(can('reports.monthly', 'edit') || can('reports.monthly', 'delete'))) {
+    if (!(can('reports.monthly', 'edit') || can('reports.monthly', 'delete'))) {
       actions.textContent = '—';
       continue;
     }
@@ -283,22 +274,6 @@ form.addEventListener('submit', async event => {
 const add = document.querySelector('#report-add');
 add?.addEventListener('click', () => openEditor());
 document.querySelector('#report-cancel').addEventListener('click', () => dialog.close());
-demo.addEventListener('click', () => {
-  showSamples = !showSamples;
-  if (showSamples) {
-    previousFilters = [month.value, currency.value, status.value];
-    month.value = thisMonth;
-    currency.value = 'GBP';
-    status.value = 'all';
-  } else {
-    [month.value, currency.value, status.value] = previousFilters;
-  }
-  if (add) add.disabled = showSamples || !storageAvailable;
-  demo.setAttribute('aria-pressed', String(showSamples));
-  demo.textContent = showSamples ? 'Show saved reports' : 'Show sample data';
-  mode.textContent = showSamples ? 'Sample data for demonstration.' : 'Account reports are entered manually and shared with the people who can see that account.';
-  render();
-});
 [month, currency, status].forEach(filter => filter.addEventListener('change', render));
 month.value = thisMonth;
 window.siteAccess.hasUnsavedWork = () => dialog.open;

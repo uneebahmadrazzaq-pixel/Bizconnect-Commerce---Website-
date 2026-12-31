@@ -31,7 +31,6 @@
       <label>Currency<select id="report-currency"><option>GBP</option><option>USD</option><option>EUR</option><option>CAD</option><option>AUD</option></select></label>
       <label>Account status<select id="report-status"><option value="all">All accounts</option><option value="attention">Needs attention</option><option value="Top Rated">Top Rated</option><option value="Above Standard">Above Standard</option><option value="Below Standard">Below Standard</option></select></label>
       <div class="ebay-actions">
-        <button class="tool-link" type="button" id="report-demo" aria-pressed="false">Show sample data</button>
         <button class="tool-link" type="button" id="report-export" data-access="reports.monthly:export">Export CSV</button>
         <button class="tool-link" type="button" id="report-import" hidden>Import reports saved in this browser</button>
         <button class="tool-link tool-link-primary" type="button" id="report-add" data-access="reports.monthly:add">Add account report</button>
@@ -82,6 +81,6 @@
     </dialog>
     <noscript><p>Enable JavaScript to enter and review account reports.</p></noscript>
   </main>
-  <script type="text/access" src="ebay-reports.js?v=access-control"></script>
+  <script type="text/access" src="ebay-reports.js?v=no-samples"></script>
 </body>
 </html>

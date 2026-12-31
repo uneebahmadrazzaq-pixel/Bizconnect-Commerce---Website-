@@ -6,7 +6,7 @@ window.hubListing = (() => {
   async function start(account, openDraft) {
     const drafts = [];
     for (const section of ['drafts', 'pending', 'approved', 'failed', 'rejected']) {
-      if (window.hub.sampleMode || can('listings.' + section)) drafts.push(...(await rpc('listing_find', { p_section: section, p_store: account.id, p_filters: {}, p_sort: 'updated_at', p_desc: true, p_offset: 0 })).rows);
+      if (can('listings.' + section)) drafts.push(...(await rpc('listing_find', { p_section: section, p_store: account.id, p_filters: {}, p_sort: 'updated_at', p_desc: true, p_offset: 0 })).rows);
     }
     const link = el('input', { type: 'url', name: 'link', required: true, placeholder: 'https://www.aliexpress.com/item/…', maxLength: 2000 });
     const form = el('form', { class: 'hub-start', onsubmit: run(async () => {
@@ -186,7 +186,7 @@ window.hubListing = (() => {
         facts.size ? el('details', {}, el('summary', {}, 'What the supplier says (' + facts.size + ')'), table('Supplier details', ['Name', 'Value'], draft.source.facts.map(fact => [fact.name, fact.value]))) : null),
       panel('Price and stock', null, pricing, field('Ad rate (%)', adRate, 'Promoted Listings: eBay charges this share of the sale only when the advert leads to it. From 2%. Leave it empty for no advert.')),
       panel('Postage, returns and place', null, policyFields, el('div', { class: 'hub-grid' }, field('Item country (two letters)', input(content.location, 'country', { maxLength: 2, placeholder: 'GB', oninput: event => { event.target.value = event.target.value.toUpperCase(); content.location.country = event.target.value; touched(); } })), field('Town', input(content.location, 'city', { maxLength: 100 })), field('Postcode', input(content.location, 'postalCode', { maxLength: 12 }))),
-        !locked && (window.hub.sampleMode || can('listings.templates', 'edit')) && el('label', { class: 'hub-check' }, remember, 'Use these policies, place and condition for every new listing in this account')),
+        !locked && can('listings.templates', 'edit') && el('label', { class: 'hub-check' }, remember, 'Use these policies, place and condition for every new listing in this account')),
       el('div', { class: 'hub-bar' }, !locked && button('Save draft', async () => { await save(); say('Draft saved.'); }), draft.status !== 'published' && list,
         draft.status === 'pending' && account.permissions.includes('approve') && button('Send back', async () => { const reason = window.prompt('What should be changed?'); if (reason) { await rpc('listing_decide', { p_id: id, p_revision: draft.revision, p_approve: false, p_reason: reason }); dirty = false; close(); } }),
         !locked && button('Delete draft', async () => { if (window.confirm('Delete this draft?')) { await rpc('listing_discard', { p_id: id }); dirty = false; close(); } }, { class: 'hub-button danger' }))
