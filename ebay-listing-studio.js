@@ -84,7 +84,7 @@ window.listingStudio = (() => {
   }
   // Some suppliers fill in German. eBay UK wants English.
   const english = { edelstahl: 'Stainless Steel', kunststoff: 'Plastic', holz: 'Wood', glas: 'Glass', baumwolle: 'Cotton', leder: 'Leather', keramik: 'Ceramic', silikon: 'Silicone', schwarz: 'Black', weiß: 'White', silber: 'Silver', grau: 'Grey', blau: 'Blue', rot: 'Red', grün: 'Green', gelb: 'Yellow', metall: 'Metal' };
-  const inEnglish = text => String(text).replace(/\p{L}+/gu, word => english[word.toLowerCase()] ?? word);
+  const inEnglish = text => String(text).replace(/^mainland china$/i, 'China').replace(/\p{L}+/gu, word => english[word.toLowerCase()] ?? word);
   // What each source says about one specific.
   function answers(aspect, source) {
     const find = facts => { const list = facts ?? []; return list.find(fact => plain(fact.name) === plain(aspect.name)) ?? list.find(fact => same(fact.name, aspect.name)); };
@@ -313,7 +313,8 @@ window.listingStudio = (() => {
     note.style.cssText = 'position:fixed;z-index:2147483647;left:50%;top:24px;transform:translateX(-50%);padding:16px 26px;border-radius:40px;background:#111;color:#c7ea54;font:700 17px Arial;box-shadow:0 6px 30px #0008';
     document.body.append(note);
     const told = () => all('#product-description, [class*="description--product-description"]').flatMap(box => [box, ...all('*', box)]).map(node => node.shadowRoot).find(Boolean);
-    for (let step = 0; step < 16 && !(step > 5 && told()?.textContent.trim()); step++) { (document.querySelector('#nav-description') ?? document.body).scrollIntoView({ block: step % 2 ? 'start' : 'end' }); if (step > 9) scrollTo(0, (step - 9) * 900); await wait(450); }
+    // AliExpress loads the description once its place has been on the screen, without moving, for a few seconds.
+    for (let step = 0; step < 50 && !told()?.textContent.trim(); step++) { if (step % 16 === 0) (document.querySelector('#nav-description .lazy-load') ?? document.querySelector('#nav-description') ?? document.body).scrollIntoView({ block: 'center' }); await wait(300); }
     all('#nav-specification button, [class*="specification"] button, [class*="sku-item"] button, [class*="extend--wrap"] button').filter(button => /view more|show more/i.test(button.textContent)).forEach(button => button.click());
     await wait(700);
     const heading = document.querySelector('[data-pl="product-title"]') ?? document.querySelector('h1');
@@ -327,7 +328,7 @@ window.listingStudio = (() => {
     for (let at = 0; at < packed.length; at += 8000) letters += String.fromCharCode(...packed.subarray(at, at + 8000));
     location.href = home + '#' + btoa(letters).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   };
-  const bookmark = home => 'javascript:' + encodeURIComponent('(' + grab.toString().replace(/\n\s+/g, '\n') + ')(' + JSON.stringify(home) + ')');
+  const bookmark = home => 'javascript:' + encodeURIComponent('(' + grab.toString().replace(/^\s*\/\/.*$/gm, '').replace(/\n\s+/g, '\n') + ')(' + JSON.stringify(home) + ')');
 
   return { readPage, makeTitle, bookmark, inEnglish, fullPicture, answers, personal, phrases, phraseLines, badges, drawLogos, looks, accents, describe, firstParts, same };
 })();
