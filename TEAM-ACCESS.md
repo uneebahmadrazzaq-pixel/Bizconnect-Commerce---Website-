@@ -19,6 +19,8 @@ Open **People** and click someone's name. Their details, permissions, records, a
 
 A page works only when "Open this module", the page's View box and the action itself are all ticked. Ticking an action ticks the View boxes for you.
 
+- **eBay accounts:** what each person can do in each eBay account is set under eBay Reports & Listing → Team.
+
 ## Rules that cannot be switched off
 
 - The last active Super Admin cannot be suspended, changed or removed.

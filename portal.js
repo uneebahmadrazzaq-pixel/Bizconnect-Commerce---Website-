@@ -67,7 +67,8 @@ function setupTeamPortal() {
   if (new URLSearchParams(location.search).has('denied')) document.querySelector('#portal-denied').hidden = false;
   const list = document.querySelector('#tool-list');
   const icons = { stores: 'assets/ebay.svg', reports: 'assets/ebay.svg' };
-  const modules = resources.filter(entry => entry.kind === 'module');
+  // Listing happens inside each account of eBay Reports & Listing, so it has no card of its own.
+  const modules = resources.filter(entry => entry.kind === 'module' && entry.key !== 'listings');
   for (const module of modules) {
     const pages = resources.filter(entry => entry.route && entry.key.startsWith(module.key + '.'));
     const item = document.createElement('li');

@@ -112,8 +112,18 @@ Deno.serve(async request => {
     const event = JSON.parse(body.toString('utf8'));
     if (event.metadata?.topic !== 'MARKETPLACE_ACCOUNT_DELETION') return new Response(null, { status: 400 });
 
-    // This integration does not persist eBay member data on the server.
-    // Do not log or retain any notification identifiers or payload fields.
+    // Remove what the website holds about this member, as a buyer and as a seller (ebay-hub.sql).
+    // Do not log or retain any notification identifiers or payload fields. An error makes eBay send the notification again.
+    phase = 'removal';
+    const { username, userId } = event.notification?.data ?? {};
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const removal = await fetch(Deno.env.get('SUPABASE_URL') + '/rest/v1/rpc/hub_srv_forget', {
+      method: 'POST',
+      headers: { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_username: username ?? null, p_ebay_id: userId ?? null }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!removal.ok) throw new Error('Removal failed');
     return new Response(null, { status: 204 });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
