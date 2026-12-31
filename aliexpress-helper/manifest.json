@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Bizconnect AliExpress helper",
+  "version": "1.0.0",
+  "description": "Reads one AliExpress product for a new eBay listing, only when you press the button on bizconnectcommerce.com.",
+  "minimum_chrome_version": "111",
+  "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" },
+  "permissions": ["scripting"],
+  "host_permissions": ["https://*.aliexpress.com/*", "https://*.aliexpress.us/*", "https://*.aliexpress.ru/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["https://www.bizconnectcommerce.com/ebay-account.html*", "https://bizconnectcommerce.com/ebay-account.html*"], "js": ["site.js"], "run_at": "document_start" }]
+}

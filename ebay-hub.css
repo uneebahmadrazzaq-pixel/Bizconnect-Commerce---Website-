@@ -380,5 +380,7 @@
 .hub-helper { margin: 12px 0; padding: 12px 16px; border: 1px solid #6b8426; border-radius: 12px; background: #1d2210; }
 .hub-helper ol { margin: 10px 0 2px; padding-left: 20px; }
 .hub-helper li + li { margin-top: 12px; }
-.hub .hub-grab { cursor: grab; border-color: var(--workspace-lime); background: var(--workspace-lime); color: #101012; }
 .hub .hub-templates button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+.hub-adds { margin: 10px 0 2px; padding-left: 20px; }
+.hub-adds li + li { margin-top: 12px; }
+.hub-begin .hub-helper { margin-top: 22px; }

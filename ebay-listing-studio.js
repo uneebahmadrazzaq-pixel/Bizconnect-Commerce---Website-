@@ -302,33 +302,5 @@ window.listingStudio = (() => {
     return { headline: title, intro: [...rest, ...(rest.length ? [] : [sentences.join(' ')])].join('\n'), points, uses, included: ownBox.length ? ownBox : contents(rival?.text), care: '' };
   }
 
-  // ---------------------------------------------------------------- "Get product", the button in the bookmarks bar
-  // It runs only when the person presses it, on the AliExpress product they are looking at, and brings that page's product back here.
-  // The product travels after the # of the address, which browsers do not send to any server.
-  const grab = async home => {
-    if (!/(^|\.)aliexpress\.(com|us|ru)$/.test(location.hostname) || !/\/item\//.test(location.pathname)) { alert('Open a product on AliExpress first, then press Get product.'); return; }
-    const wait = time => new Promise(done => setTimeout(done, time)), all = (where, from = document) => [...from.querySelectorAll(where)];
-    const note = document.createElement('div');
-    note.textContent = 'Getting the product. This takes a few seconds…';
-    note.style.cssText = 'position:fixed;z-index:2147483647;left:50%;top:24px;transform:translateX(-50%);padding:16px 26px;border-radius:40px;background:#111;color:#c7ea54;font:700 17px Arial;box-shadow:0 6px 30px #0008';
-    document.body.append(note);
-    const told = () => all('#product-description, [class*="description--product-description"]').flatMap(box => [box, ...all('*', box)]).map(node => node.shadowRoot).find(Boolean);
-    // AliExpress loads the description once its place has been on the screen, without moving, for a few seconds.
-    for (let step = 0; step < 50 && !told()?.textContent.trim(); step++) { if (step % 16 === 0) (document.querySelector('#nav-description .lazy-load') ?? document.querySelector('#nav-description') ?? document.body).scrollIntoView({ block: 'center' }); await wait(300); }
-    all('#nav-specification button, [class*="specification"] button, [class*="sku-item"] button, [class*="extend--wrap"] button').filter(button => /view more|show more/i.test(button.textContent)).forEach(button => button.click());
-    await wait(700);
-    const heading = document.querySelector('[data-pl="product-title"]') ?? document.querySelector('h1');
-    const pieces = [...all('[class*="slider--img"]'), ...all('[class*="sku-item--property"]'), ...all('[class*="specification--prop"]'), ...all('[class*="price-default--current"]').slice(0, 1)].map(node => node.outerHTML);
-    const shadow = told(), light = document.querySelector('#product-description');
-    const words = (shadow ?? light)?.innerHTML ?? '';
-    const html = '<h1>' + (heading?.textContent ?? '').replace(/[<&]/g, ' ') + '</h1>' + pieces.join('') + '<div id="product-description">' + words.replace(/<(style|script)[\s\S]*?<\/\1>/gi, '').replace(/ style="[^"]*"/gi, '') + '</div>';
-    const product = JSON.stringify({ url: location.origin + location.pathname, html: html.slice(0, 400000), text: document.body.innerText.slice(0, 40000) });
-    const packed = new Uint8Array(await new Response(new Blob([product]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
-    let letters = '';
-    for (let at = 0; at < packed.length; at += 8000) letters += String.fromCharCode(...packed.subarray(at, at + 8000));
-    location.href = home + '#' + btoa(letters).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  };
-  const bookmark = home => 'javascript:' + encodeURIComponent('(' + grab.toString().replace(/^\s*\/\/.*$/gm, '').replace(/\n\s+/g, '\n') + ')(' + JSON.stringify(home) + ')');
-
-  return { readPage, makeTitle, bookmark, inEnglish, fullPicture, answers, personal, phrases, phraseLines, badges, drawLogos, looks, accents, describe, firstParts, same };
+  return { readPage, makeTitle, inEnglish, fullPicture, answers, personal, phrases, phraseLines, badges, drawLogos, looks, accents, describe, firstParts, same };
 })();

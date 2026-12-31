@@ -6,39 +6,33 @@ window.hubListing = (() => {
   const small = (url, properties = {}) => el('img', { src: url, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', ...properties });
 
   // ---------------------------------------------------------------- the two sources
-  // AliExpress does not let a server read its pages. "Get product" reads the page the person has open and brings it here (see listingStudio.bookmark).
-  const arrived = () => { const [product, waiting] = [remembered.read('product'), remembered.read('waiting')]; return product && waiting && Date.now() - product.at < 3600000 ? { ...waiting, ...product } : null; };
-  const used = () => { remembered.write('product', null); remembered.write('waiting', null); remembered.write('helper', true); };
-  function sourceForm({ account, draft = null, competitor = '', link = '', product = null, onread, before } = {}) {
-    let read = null;
-    const waits = () => remembered.write('waiting', { account, draft, competitor: rival.value.trim(), link: supplier.value.trim() });
-    const rival = el('input', { type: 'url', value: competitor, placeholder: 'https://www.ebay.co.uk/itm/…', maxLength: 2000, oninput: waits });
-    const supplier = el('input', { type: 'url', value: link, placeholder: 'https://www.aliexpress.com/item/…', maxLength: 2000, oninput: waits });
-    const visitable = () => /^https:\/\/([a-z0-9-]+\.)*aliexpress\.(com|us|ru)\/\S+$/.test(supplier.value.trim()) ? supplier.value.trim() : null;
-    // The product opens in this same tab, and Get product comes back to it.
-    const visit = button('Open product', async () => { const to = visitable(); if (!to) throw new Error('Paste the AliExpress link first.'); await before?.(); waits(); window.hub.guard(() => false); location.href = to; }, { class: 'hub-button primary' });
-    const result = el('div', { 'aria-live': 'polite' });
-    const take = (html, text) => {
-      read = studio.readPage(html, text);
-      if (!read.title || (!read.facts.length && !read.images.length)) { read = null; result.replaceChildren(el('div', { class: 'hub-problems warn' }, el('b', {}, 'That was not a full product page'), el('p', {}, 'Open the product on AliExpress, wait until its pictures show, and try again.'))); return; }
-      const some = (count, one, many) => count ? count + ' ' + (count === 1 ? one : many) : null;
-      result.replaceChildren(el('div', { class: 'hub-read' }, read.images[0] ? small(read.images[0]) : null, el('div', {}, el('b', {}, read.title), el('p', { class: 'hub-muted' }, [some(read.images.length, 'picture', 'pictures'), some(read.options.reduce((sum, group) => sum + group.values.length, 0), 'option', 'options'), some(read.facts.length, 'specific', 'specifics'), read.text ? 'the description' : null].filter(Boolean).join(', ') + ' found.'))));
-      onread?.(read);
-    };
-    const paste = el('textarea', { rows: 2, class: 'hub-paste', 'aria-label': 'Paste the copied AliExpress page', placeholder: 'Click here and press Ctrl + V', onpaste: event => { event.preventDefault(); take(event.clipboardData.getData('text/html'), event.clipboardData.getData('text/plain')); paste.value = ''; } });
-    const helper = el('a', { class: 'hub-button hub-grab', href: studio.bookmark(new URL('ebay-listing-receive.html', location.href).href), onclick: event => { event.preventDefault(); say('Do not press it here. Drag it up to your bookmarks bar.', true); } }, 'Get product');
-    waits();
-    if (product) queueMicrotask(() => take(product.html, product.text));
-    return {
-      nodes: [
-        el('div', { class: 'hub-source' }, el('span', { class: 'mark' }, '1'), el('div', {}, field('eBay competitor link', rival, 'Used for its category, missing specifics, search words and the facts in its description.'))),
-        el('div', { class: 'hub-source' }, el('span', { class: 'mark' }, '2'), el('div', {}, field('AliExpress product link', supplier), el('div', { class: 'hub-row' }, visit))),
-        el('div', { class: 'hub-source' }, el('span', { class: 'mark' }, '3'), el('div', {}, el('b', {}, 'On the AliExpress page, press “Get product” in your bookmarks bar'), el('p', { class: 'hub-muted' }, 'It brings the pictures, options, specifics and description, and opens this page again.'), result,
-          el('details', { class: 'hub-helper', open: !remembered.read('helper') }, el('summary', {}, 'First time: add the button, once'), el('ol', {}, el('li', {}, 'Press Ctrl + Shift + B to show the bookmarks bar.'), el('li', {}, 'Drag this button onto that bar: ', helper))),
-          el('details', {}, el('summary', {}, 'It does not work? Copy the page instead'), el('p', { class: 'hub-muted' }, 'On AliExpress, scroll to the end, then press Ctrl + A and Ctrl + C. This way has no description.'), paste)))],
-      values: () => ({ competitor: rival.value.trim(), link: supplier.value.trim(), read })
-    };
+  // AliExpress does not let a server read its pages. The helper in the person's own Chrome (folder aliexpress-helper) opens the product, reads it and closes it again.
+  const askHelper = (link, time) => new Promise((done, failed) => {
+    const ask = crypto.randomUUID();
+    const finish = (settle, value) => { clearTimeout(timer); window.removeEventListener('message', hear); settle(value); };
+    const hear = event => { if (event.source !== window || event.origin !== location.origin || event.data?.from !== 'bizconnect-helper' || event.data.ask !== ask) return; if (event.data.error) finish(failed, new Error(event.data.error)); else finish(done, event.data); };
+    const timer = setTimeout(() => finish(failed, new Error('The AliExpress helper did not answer. Reload this page (F5) and try again.')), time);
+    window.addEventListener('message', hear);
+    window.postMessage({ to: 'bizconnect-helper', ask, link }, location.origin);
+  });
+  const hasHelper = () => askHelper(null, 500).then(() => true, () => false);
+  const cleanLink = text => { const link = /https:\/\/[^\s"'<>]+/.exec(text)?.[0] ?? ''; const id = /aliexpress\.(?:com|us|ru)\/(?:item|i)\/(?:[^/]*\/)?(\d{8,20})/.exec(link)?.[1]; return id ? 'https://www.aliexpress.com/item/' + id + '.html' : /^https:\/\/(a|s\.click)\.aliexpress\.com\//.test(link) ? link : null; };
+  async function fetchProduct(text) {
+    const link = cleanLink(text);
+    if (!link) throw new Error('That is not an AliExpress product link. It looks like https://www.aliexpress.com/item/1005….html');
+    if (!await hasHelper()) { showHelper(); throw new Error('Add the AliExpress helper to Chrome once. Then the links are enough.'); }
+    say('Reading the product on AliExpress. A window opens and closes by itself…');
+    const { url, html, text: words } = await askHelper(link, 190000);
+    const read = studio.readPage(html, words);
+    if (!read.title || !read.images.length) throw new Error('AliExpress did not show the whole product. Try again.');
+    return { url, read };
   }
+  const helperSteps = () => el('ol', { class: 'hub-adds' }, el('li', {}, el('a', { class: 'hub-button primary', href: 'aliexpress-helper.zip', download: '' }, 'Download the helper'), ' Then right-click the file and choose Extract All.'), el('li', {}, 'Open a new tab, type ', el('b', {}, 'chrome://extensions'), ' and press Enter.'), el('li', {}, 'Switch on ', el('b', {}, 'Developer mode'), ' at the top right.'), el('li', {}, 'Press ', el('b', {}, 'Load unpacked'), ' and choose the folder ', el('b', {}, 'aliexpress-helper'), '.'), el('li', {}, 'Come back here and reload this page (F5).'));
+  const showHelper = () => open('Add the AliExpress helper, once', el('p', {}, 'AliExpress blocks websites from reading its products. This helper reads them in your own Chrome, only when you press the button here. Keep its folder: Chrome uses it.'), helperSteps());
+  // The supplier's price is only a cost when it is in the account's own currency.
+  const costOf = (price, currency) => { const mark = { GBP: /^(£|￡|GBP)/, USD: /^(US ?\$|\$)/, EUR: /€/ }[currency]; const value = Number(String(price).replace(/[^\d.]/g, '')); return mark?.test(String(price).trim()) && value > 0 ? value : null; };
+  const priced = new Map();
+
   // Every mix of the chosen options, such as Black / M.
   const mix = (groups, sku) => groups.length ? { traits: groups.map(group => group.name), imageTrait: groups.find(group => group.values.some(value => value.image))?.name ?? '', images: Object.fromEntries((groups.find(group => group.values.some(value => value.image))?.values ?? []).filter(value => value.image).map(value => [value.name, [value.image]])),
     items: groups.reduce((sets, group) => sets.flatMap(set => group.values.map(value => ({ ...set, [group.name]: value.name }))), [{}]).slice(0, 120).map((traits, index) => ({ sku: sku + '-' + (index + 1), traits, price: null, quantity: null })) } : null;
@@ -49,35 +43,31 @@ window.hubListing = (() => {
     for (const section of ['drafts', 'pending', 'approved', 'failed', 'rejected']) {
       if (can('listings.' + section)) drafts.push(...(await rpc('listing_find', { p_section: section, p_store: account.id, p_filters: {}, p_sort: 'updated_at', p_desc: true, p_offset: 0 })).rows);
     }
-    const chosen = el('div', {});
-    const back = arrived(), here = back?.account === account.id && !back.draft ? back : null;
-    let pictures = new Set(), options = [];
-    const form = sourceForm({ account: account.id, competitor: here?.competitor, link: here?.url ?? here?.link, product: here, onread: read => {
-      pictures = new Set(read.images.slice(0, 12)); options = read.options.map(group => new Set(group.values.map(option => option.name)));
-      const pick = (set, key, title, node) => { const box = el('button', { type: 'button', class: 'hub-pick', 'aria-pressed': String(set.has(key)), 'aria-label': title, onclick: () => { if (set.has(key)) set.delete(key); else set.add(key); box.setAttribute('aria-pressed', String(set.has(key))); } }, node); return box; };
-      chosen.replaceChildren(...[read.images.length && el('h3', {}, 'Pictures to use'), read.images.length && el('div', { class: 'hub-picks' }, read.images.map((url, index) => pick(pictures, url, 'Picture ' + (index + 1), small(url)))),
-        ...read.options.flatMap((group, at) => [el('h3', {}, group.name + ' options to sell'), el('div', { class: 'hub-picks named' }, group.values.map(option => pick(options[at], option.name, option.name, el('span', {}, option.image ? small(option.image) : null, option.name))))]), read.options.length && el('p', { class: 'hub-muted' }, 'With one option or none, the listing has a single price.')].filter(Boolean));
-    } });
-    const without = button('Go on without AliExpress', () => makeListing(true), { hidden: true });
+    const rival = el('input', { type: 'url', name: 'competitor', placeholder: 'https://www.ebay.co.uk/itm/…', maxLength: 2000 }), supplier = el('input', { type: 'url', name: 'supplier', placeholder: 'https://www.aliexpress.com/item/…', maxLength: 2000 });
+    const notice = el('div', {}), without = button('Go on without AliExpress', () => makeListing(true), { hidden: true });
+    hasHelper().then(there => { if (!there) notice.replaceChildren(el('div', { class: 'hub-helper' }, el('b', {}, 'One time only: add the AliExpress helper'), el('p', { class: 'hub-muted' }, 'AliExpress blocks websites from reading its products. With this small helper in your Chrome, the two links are enough.'), helperSteps())); });
     async function makeListing(anyway) {
-      const { competitor, link, read } = form.values();
-      if (!competitor && !link && !read) throw new Error('Add the eBay competitor link, the AliExpress link, or both.');
-      if (!read && !anyway) { without.hidden = false; throw new Error('The AliExpress product is not here yet. Press Open product, then Get product in your bookmarks bar.'); }
-      say('Reading both sources…');
-      const groups = (read?.options ?? []).map((group, at) => ({ name: group.name, values: group.values.filter(option => options[at].has(option.name)) })).filter(group => group.values.length > 1);
-      const wanted = { store: account.id, competitor, link, source: read && { title: read.title, facts: read.facts, text: read.text }, images: read?.images.filter(url => pictures.has(url)) ?? [], options: groups };
+      const [competitor, link] = [rival.value.trim(), supplier.value.trim()];
+      if (!competitor && !link) throw new Error('Paste the eBay competitor link and the AliExpress link.');
+      let product = null;
+      if (link && !anyway) { without.hidden = false; product = await fetchProduct(link); }
+      say('Reading the competitor and making the listing…');
+      const read = product?.read;
+      const wanted = { store: account.id, competitor, link: product ? cleanLink(product.url) : cleanLink(link) ?? '', source: read && { title: read.title, facts: read.facts, text: read.text }, images: read?.images.slice(0, 12) ?? [], options: read?.options ?? [] };
       let made = await server('start', wanted);
       if (made.duplicate) {
         if (!window.confirm('This product is already in this account. Start another listing for it?')) return;
         made = await server('start', { ...wanted, again: true });
       }
-      if (made.id) { if (read) used(); openDraft(made.id); }
+      if (!made.id) return;
+      if (read) priced.set(made.id, costOf(read.price, account.currency));
+      openDraft(made.id);
     }
     const make = button('Make listing', () => makeListing(false), { class: 'hub-button primary big' });
     const status = { draft: ['Draft', ''], pending: ['Waiting for approval', 'warn'], approved: ['Approved', 'good'], failed: ['Not published', 'bad'], rejected: ['Rejected', 'bad'], publishing: ['Publishing', 'info'] };
     return [
-      account.permissions.includes('create') && el('section', { class: 'hub-panel hub-begin' }, el('div', {}, el('h2', {}, 'Start a new listing'), form.nodes, chosen, el('div', { class: 'hub-row' }, make, without, button('Start with an empty form', async () => openDraft(await rpc('listing_create', { p_store: account.id }))))),
-        el('aside', {}, el('h3', {}, 'What happens next'), el('ol', {}, ['Item specifics come from AliExpress. Gaps are filled from the competitor, and what neither has stays empty for you.', 'The title and description are filled in from both sources. You choose one of 4 designs.', 'You press one of 20 logo designs, and it goes on the first picture.', 'ChatGPT can write all of it better, once it is connected on Setup.', 'Hidden details are removed from every picture. The product itself is never changed.', 'eBay checks everything before it goes live.'].map(text => el('li', {}, text))))),
+      account.permissions.includes('create') && el('section', { class: 'hub-panel hub-begin' }, el('div', {}, el('h2', {}, 'Start a new listing'), field('eBay competitor link', rival), field('AliExpress product link', supplier), el('div', { class: 'hub-row' }, make, without, button('Start with an empty form', async () => openDraft(await rpc('listing_create', { p_store: account.id })))), notice),
+        el('aside', {}, el('h3', {}, 'What happens next'), el('ol', {}, ['Pictures, options, specifics and the description come from AliExpress. Gaps are filled from the competitor, and what neither has stays empty for you.', 'The title and description are filled in from both sources. You choose one of 4 designs.', 'You press one of 20 logo designs, and it goes on the first picture.', 'ChatGPT can write all of it better, once it is connected on Setup.', 'Hidden details are removed from every picture. The product itself is never changed.', 'eBay checks everything before it goes live.'].map(text => el('li', {}, text))))),
       panel('Not on eBay yet', null, table('Drafts', ['', 'Title', 'Status', 'Price', 'Changed', ''], drafts.map(draft => [draft.image ? small(draft.image, { class: 'hub-thumb' }) : '', el('span', {}, draft.title || 'No title yet', draft.note && el('small', {}, draft.note)), badge(...(status[draft.status] ?? [draft.status])), draft.price === null ? '—' : money(draft.price, draft.currency), ago(draft.updated_at), button('Open', () => openDraft(draft.id), { 'aria-label': 'Open ' + (draft.title || 'draft') })]), 'No drafts.'))
     ];
   }
@@ -95,7 +85,7 @@ window.hubListing = (() => {
     content.parcel ??= { grams: null, length: null, width: null, height: null };
     content.multibuy ??= [];
     const had = content.studio ?? {}, last = remembered.read('design') ?? {};
-    const design = content.studio = { look: had.look ?? (content.description ? 'own' : last.look ?? 'clean'), accent: had.accent ?? last.accent ?? '#1d3f8f', parts: had.parts ?? null, logo: { places: ['', ''], size: 1, ...(had.logo ?? { template: last.template ?? 0, keys: last.keys?.some(key => studio.phrases[key]) ? last.keys : ['best-seller', 'fast-delivery'], places: last.places ?? ['', ''], size: last.size ?? 1, where: 'none', picture: null }) }, origins: had.origins ?? null, cost: had.cost ?? null, fee: had.fee ?? last.fee ?? null, postage: had.postage ?? null };
+    const design = content.studio = { look: had.look ?? (content.description ? 'own' : last.look ?? 'clean'), accent: had.accent ?? last.accent ?? '#1d3f8f', parts: had.parts ?? null, logo: { places: ['', ''], size: 1, ...(had.logo ?? { template: last.template ?? 0, keys: last.keys?.some(key => studio.phrases[key]) ? last.keys : ['best-seller', 'fast-delivery'], places: last.places ?? ['', ''], size: last.size ?? 1, where: 'none', picture: null }) }, origins: had.origins ?? null, cost: had.cost ?? priced.get(id) ?? null, fee: had.fee ?? last.fee ?? null, postage: had.postage ?? null };
     let source = draft.source ?? null;
     const home = account.marketplace.slice(5);
     let policies = Array.isArray(account.policies?.shipping) ? account.policies : null;
@@ -114,15 +104,23 @@ window.hubListing = (() => {
       sourceBox.replaceChildren(el('div', { class: 'hub-sources' },
         el('article', {}, el('h3', {}, 'AliExpress'), source?.title ? el('p', {}, source.title) : el('p', { class: 'hub-muted' }, 'Nothing pasted yet.'), el('p', { class: 'hub-muted' }, (source?.facts?.length ?? 0) + ' specifics'), source?.url ? el('a', { class: 'hub-link', href: source.url, target: '_blank', rel: 'noopener noreferrer' }, 'See the product') : null),
         el('article', {}, el('h3', {}, 'eBay competitor'), rival ? el('div', { class: 'hub-rival' }, rival.image ? small(rival.image) : null, el('div', {}, el('p', {}, rival.title), el('p', { class: 'hub-muted' }, [rival.price && money(rival.price, rival.currency ?? account.currency), rival.postage === 0 ? 'free delivery' : rival.postage ? money(rival.postage, rival.currency ?? account.currency) + ' delivery' : null, rival.sold ? rival.sold + ' sold' : null, rival.facts.length + ' specifics'].filter(Boolean).join(', ')), el('a', { class: 'hub-link', href: rival.url, target: '_blank', rel: 'noopener noreferrer' }, 'See the listing'))) : el('p', { class: 'hub-muted' }, 'No competitor yet.'))),
-        source && !source.title && !locked ? el('div', { class: 'hub-problems warn' }, el('b', {}, 'The AliExpress product is not here yet'), el('p', {}, 'That is why pictures and supplier specifics are missing.'), button('Get it now', changeSources, { class: 'hub-button primary' })) : '',
+        source && !source.title && !locked ? el('div', { class: 'hub-problems warn' }, el('b', {}, 'The AliExpress product is not here yet'), el('p', {}, 'That is why pictures and supplier specifics are missing.'), button('Get it now', () => useLinks(source.competitor?.url ?? '', source.url), { class: 'hub-button primary' })) : '',
         !locked ? el('div', { class: 'hub-row' }, button(source ? 'Change or add a source' : 'Add sources', changeSources)) : '');
     }
     function changeSources() {
-      const form = sourceForm({ account: account.id, draft: id, competitor: source?.competitor?.url ?? '', link: source?.url ?? '', before: async () => { if (dirty) await save(); } });
-      open('Sources of this listing', ...form.nodes, button('Use these', async () => { await useSource(form.values()); dialog.close(); }, { class: 'hub-button primary' }));
+      const rival = el('input', { type: 'url', value: source?.competitor?.url ?? '', maxLength: 2000 }), supplier = el('input', { type: 'url', value: source?.url ?? '', maxLength: 2000 });
+      open('Sources of this listing', field('eBay competitor link', rival), field('AliExpress product link', supplier), button('Use these', async () => { const [competitor, link] = [rival.value.trim(), supplier.value.trim()]; dialog.close(); await useLinks(competitor, link); }, { class: 'hub-button primary' }));
+    }
+    async function useLinks(competitor, link) {
+      const product = link && (link !== source?.url || !source?.title) ? await fetchProduct(link) : null;
+      if (product) design.cost ??= costOf(product.read.price, account.currency);
+      await useSource({ competitor, link: product ? cleanLink(product.url) : '', read: product?.read });
+      if (product) drawPricing();
     }
     async function useSource({ competitor, link, read }) {
       if (dirty) await save();
+      // A description made before the supplier's product was here is made again.
+      if (read && !source?.title) untouched = true;
       const found = await server('source', { id, revision: draft.revision, competitor: competitor === source?.competitor?.url ? '' : competitor, link, source: read && { title: read.title, facts: read.facts, text: read.text } });
       source = { ...source, ...found };
       if (read) {
@@ -145,6 +143,7 @@ window.hubListing = (() => {
       drawWordsOfDescription(); drawPreview(); drawTemplates();
       if (last.where === 'picture' && design.logo.where === 'none' && !had.logo && content.images.length) await placeLogos('picture').catch(error => say(error.message, true));
       touched(); await save();
+      if (source.title) say('Filled in from your links. Check it, choose a logo design and set the price.');
     }
 
     // ------------------------------------------------ pictures and logos
@@ -499,13 +498,8 @@ window.hubListing = (() => {
     }, { class: 'hub-button primary' });
 
     drawSources(); drawPictures(); drawTemplates(); drawLogoChoice(); countLetters(); drawSpecifics(); drawLooks(); drawWordsOfDescription(); drawPreview(); drawPricing(); drawPolicies(); summary();
-    // The product that Get product just brought for this draft.
-    const back = arrived(), comes = !locked && back?.draft === id ? back : null;
-    if (back?.draft === id) used();
-    if (comes) { say('Filling in the AliExpress product…'); }
     // These need eBay, so the form opens first and they follow.
-    const ready = Promise.allSettled([loadCategory(), server('policies', { store: account.id }).then(found => { policies = found; drawPolicies(); drawLogoChoice(); drawPreview(); summary(); }), locked ? null : loadWords().catch(() => {})]).then(outcome => { const failed = outcome.find(entry => entry.status === 'rejected'); if (failed) say(failed.reason.message, true); return !comes && !had.look && firstDraft(); }).catch(error => say(error.message, true));
-    if (comes) ready.then(() => useSource({ competitor: comes.competitor, link: comes.url, read: studio.readPage(comes.html, comes.text) })).then(() => say('The AliExpress product is in.')).catch(error => say(error.message, true));
+    Promise.allSettled([loadCategory(), server('policies', { store: account.id }).then(found => { policies = found; drawPolicies(); drawLogoChoice(); drawPreview(); summary(); }), locked ? null : loadWords().catch(() => {})]).then(outcome => { const failed = outcome.find(entry => entry.status === 'rejected'); if (failed) say(failed.reason.message, true); return !had.look && firstDraft(); }).catch(error => say(error.message, true));
 
     const everything = askAI('Do it all with ChatGPT', async () => {
       say('ChatGPT is looking for missing specifics…'); await findMissing();
@@ -572,7 +566,5 @@ window.hubListing = (() => {
     ];
   }
   const pager = (total, where, size, redraw) => total > size ? el('div', { class: 'hub-row pager' }, el('button', { type: 'button', class: 'hub-button', disabled: !where.offset, onclick: () => { where.offset -= size; redraw(); } }, 'Newer'), el('span', { class: 'hub-muted' }, (where.offset + 1) + ' to ' + Math.min(where.offset + size, total) + ' of ' + total), el('button', { type: 'button', class: 'hub-button', disabled: where.offset + size >= total, onclick: () => { where.offset += size; redraw(); } }, 'Older')) : null;
-  // The draft a product was fetched for, when the person has just come back with it.
-  const returning = account => { const back = arrived(); return back?.account === account.id && back.draft || null; };
-  return { start, editor, listings, pager, returning };
+  return { start, editor, listings, pager };
 })();
