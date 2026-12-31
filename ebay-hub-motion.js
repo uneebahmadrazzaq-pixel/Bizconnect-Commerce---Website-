@@ -41,7 +41,7 @@ window.hubMotion = (() => {
 
   // ---------------------------------------------------------------- parcel line
   // Orders as parcels on a belt. Every pile is a real count, up to nine parcels high; red parcels are late or in dispute.
-  const card = { top: '#f0c792', left: '#c98f52', right: '#a9713a', tape: '#fbe4c1' };
+  const card = { top: '#c7ea54', left: '#8fae35', right: '#6a8325', tape: '#eef9c9' };
   const late = { top: '#ff9d8c', left: '#e2604c', right: '#b9412f', tape: '#ffd9d1' };
   const spots = [[0, 0], [-1, 0], [1, 0], [-0.5, 1], [0.5, 1], [0, 2], [-2, 0], [2, 0], [-1.5, 1]];
   let quiet = false;
@@ -77,9 +77,9 @@ window.hubMotion = (() => {
       pen.lineCap = 'round';
       // The belt runs through the journey. Problems stand beside it.
       const steps = stations.filter(station => !station.apart).length;
-      pen.strokeStyle = '#33435e'; pen.lineWidth = 3;
+      pen.strokeStyle = '#3a3a41'; pen.lineWidth = 3;
       pen.beginPath(); pen.moveTo(12, y + 5); pen.lineTo(centre(steps - 1) + width / stations.length * 0.42, y + 5); pen.stroke();
-      pen.strokeStyle = '#6c83a8'; pen.lineWidth = 3; pen.setLineDash([2, 22]); pen.lineDashOffset = -time / 38;
+      pen.strokeStyle = '#92929c'; pen.lineWidth = 3; pen.setLineDash([2, 22]); pen.lineDashOffset = -time / 38;
       pen.beginPath(); pen.moveTo(12, y + 5); pen.lineTo(centre(steps - 1) + width / stations.length * 0.42, y + 5); pen.stroke(); pen.setLineDash([]);
       stations.forEach((station, index) => {
         const shown = Math.min(station.count, spots.length);
