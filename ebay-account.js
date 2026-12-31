@@ -223,7 +223,7 @@
 
   // ---------------------------------------------------------------- frame
   const openDraft = draftId => { draft = draftId; if (location.hash === '#new-listing') show(); else go('new-listing'); };
-  const newListing = () => draft ? editor(account, draft, () => { draft = null; window.hub.guard(() => false); show(); }) : start(account, openDraft).then(content => [head('New Listing'), ...content]);
+  const newListing = () => (draft ??= window.hubListing.returning(account)) ? editor(account, draft, () => { draft = null; window.hub.guard(() => false); show(); }) : start(account, openDraft).then(content => [head('New Listing'), ...content]);
   const sections = [['overview', 'Overview', overview, () => true], ['new-listing', 'New Listing', newListing, () => may('create') || may('approve')], ['listings', 'Listings', () => listings(account, show, openDraft), () => may('view_listings')], ['orders', 'Orders', orders, () => may('view_orders')], ['messages', 'Messages', messages, () => may('view_messages')],
     ['health', 'Account Health', health, () => may('view_health') || may('view_orders')], ['bank', 'Bank Check', bankCheck, () => may('view_reports') && may('view_costs')], ['reports', 'Reports', reports, () => may('view_reports')]];
   let turn = 0;

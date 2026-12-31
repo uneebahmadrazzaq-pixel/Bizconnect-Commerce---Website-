@@ -823,12 +823,15 @@ async function handle(action: string, input: Any, session: string, user: string)
       const images = (Array.isArray(input.images) ? input.images : []).filter((url: unknown) => typeof url === 'string' && /^https:\/\/([a-z0-9-]+\.)*(alicdn\.com|aliexpress-media\.com)\//.test(url)).slice(0, 24);
       const source = { ...givenSource(input.source), ...(product ? { productId: product, url: 'https://www.aliexpress.com/item/' + product + '.html' } : {}), ...(rival ? { competitor: rival } : {}) };
       const sku = 'AE' + (product ?? crypto.randomUUID().slice(0, 8).toUpperCase());
-      const options = (Array.isArray(input.options?.values) ? input.options.values : []).slice(0, 60).map((option: Any) => ({ name: String(option?.name ?? '').trim().slice(0, 65), image: images.includes(option?.image) || /^https:\/\/([a-z0-9-]+\.)*(alicdn\.com|aliexpress-media\.com)\//.test(option?.image ?? '') ? option.image : null })).filter((option: Any) => option.name);
-      const trait = String(input.options?.name ?? 'Colour').trim().slice(0, 40) || 'Colour';
+      const groups = (Array.isArray(input.options) ? input.options : input.options ? [input.options] : []).slice(0, 2).map((group: Any) => ({ name: String(group?.name ?? 'Colour').trim().slice(0, 40) || 'Colour',
+        values: (Array.isArray(group?.values) ? group.values : []).slice(0, 60).map((option: Any) => ({ name: String(option?.name ?? '').trim().slice(0, 65), image: /^https:\/\/([a-z0-9-]+\.)*(alicdn\.com|aliexpress-media\.com)\//.test(option?.image ?? '') ? option.image : null })).filter((option: Any) => option.name) })).filter((group: Any) => group.values.length > 1);
+      const pictured = groups.find((group: Any) => group.values.some((option: Any) => option.image));
+      // Every mix, such as Black / M.
+      const mixes = groups.reduce((sets: Any[], group: Any) => sets.flatMap(set => group.values.map((option: Any) => ({ ...set, [group.name]: option.name }))), [{}]).slice(0, 120);
       const quantity = store.settings?.quantity ?? null;
       const content = { title: '', images, sku, specifics: [], ...(rival?.categoryId ? { categoryId: rival.categoryId, categoryName: rival.categoryName ?? '' } : {}),
-        ...(options.length > 1 ? { variations: { traits: [trait], imageTrait: options.some((option: Any) => option.image) ? trait : '', images: Object.fromEntries(options.filter((option: Any) => option.image).map((option: Any) => [option.name, [option.image]])),
-          items: options.map((option: Any, index: number) => ({ sku: sku + '-' + (index + 1), traits: { [trait]: option.name }, price: null, quantity })) } } : {}) };
+        ...(groups.length ? { variations: { traits: groups.map((group: Any) => group.name), imageTrait: pictured?.name ?? '', images: Object.fromEntries((pictured?.values ?? []).filter((option: Any) => option.image).map((option: Any) => [option.name, [option.image]])),
+          items: mixes.map((traits: Any, index: number) => ({ sku: sku + '-' + (index + 1), traits, price: null, quantity })) } } : {}) };
       return server('listing_srv_import', { p_user: user, p_store: store.id, p_source: source, p_content: content, p_again: input.again === true });
     }
     // Adds or replaces a link on a draft that exists already.

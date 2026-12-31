@@ -35,12 +35,12 @@ window.listingStudio = (() => {
     facts = facts.map(fact => /^brand( name)?$/i.test(fact.name) && useless.test(fact.value) ? { name: 'Brand', value: 'Unbranded' } : fact).filter(fact => fact.name && fact.value && fact.name.length <= 65 && !useless.test(fact.value) && !/high-concerned chemical|hign-concerned|choice|semi_choice/i.test(fact.name))
       .filter((fact, index, all) => all.findIndex(other => other.name.toLowerCase() === fact.name.toLowerCase()) === index).slice(0, 80);
 
-    // Options with a picture, such as colours. Sold out ones stay out.
+    // What a buyer can choose, one group for each row, such as colour and size. Sold out ones stay out.
+    const groupName = text => /^colou?r/i.test(text) ? 'Colour' : tidy(text).replace(/^./, first => first.toUpperCase()).slice(0, 40);
+    const optionsOf = items => { const seen = new Set(); return items.filter(item => !/soldout/i.test(item.className)).map(item => { const image = item.querySelector('img'); return { name: tidy(image?.getAttribute('alt') || item.getAttribute('title') || item.textContent).slice(0, 65), image: fullPicture(image?.getAttribute('src')) }; }).filter(option => option.name && !seen.has(option.name.toLowerCase()) && seen.add(option.name.toLowerCase())).slice(0, 60); };
     const label = lines.map(line => /^(colou?r|size|style|type|model|length|plug|quantity|pack(age)?|set|power|voltage|capacity|material|specification)s?\s*[:：]\s*(.+)$/i.exec(line)).find(Boolean);
-    const seen = new Set();
-    const values = [...page.querySelectorAll('[class*="sku-item"]')].filter(item => !/soldout/i.test(item.className)).map(item => { const image = item.querySelector('img'); return { name: tidy(image?.getAttribute('alt') || item.getAttribute('title') || item.textContent).slice(0, 65), image: fullPicture(image?.getAttribute('src')) }; })
-      .filter(option => option.name && !seen.has(option.name.toLowerCase()) && seen.add(option.name.toLowerCase()));
-    const options = values.length > 1 ? { name: /^colou?r/i.test(label?.[1] ?? 'color') ? 'Colour' : tidy(label[1]).replace(/^./, first => first.toUpperCase()), values: values.slice(0, 60) } : null;
+    const rows = [...page.querySelectorAll('[data-sku-row]')].map(row => ({ name: groupName(tidy(row.closest('[class*="sku-item--property"]')?.querySelector('[class*="sku-item--title"]')?.textContent).split(/[:：]/)[0] || 'Style'), values: optionsOf([...row.querySelectorAll('[data-sku-col]')]) }));
+    const options = (rows.length ? rows : [{ name: groupName(label?.[1] ?? 'color'), values: optionsOf([...page.querySelectorAll('[class*="sku-item"]')]) }]).filter(group => group.values.length > 1).slice(0, 2);
 
     const gallery = pictures('[class*="slider--img"] img');
     const inText = pictures('[class*="description"] img, #product-description img, .detailmodule_image img');
@@ -48,10 +48,10 @@ window.listingStudio = (() => {
 
     // The supplier's own words. Reviews, prices and menus are not part of them.
     const part = (from, to) => { const start = lines.findLastIndex(line => from.test(line)); if (start < 0) return []; const end = lines.findIndex((line, index) => index > start && to.test(line)); return lines.slice(start + 1, end < 0 ? start + 200 : end); };
-    const story = [...page.querySelectorAll('[class*="description--"] p, #product-description')].map(node => tidy(node.textContent));
+    const written = [...page.querySelectorAll('[class*="description--"] p, #product-description p, #product-description li')], story = (written.length ? written : [...page.querySelectorAll('#product-description')]).map(node => tidy(node.textContent)).filter(line => line.length < 2500);
     const told = [...part(/^ai overview of item$/i, /^(view (more|less)|customer reviews.*)$/i).filter(line => !/^disclaimer/i.test(line)), ...story, ...part(/^description$/i, /^(report|view (more|less)|sold by|store|more to love|message)$/i)];
     const price = tidy(page.querySelector('[class*="price-default--current"]')?.textContent) || lines.find(line => /^(£|\$|€|US ?\$|GBP|Rs\.?|PKR)\s?[\d,.]+$/i.test(line)) || '';
-    return { title, facts, options, images, price, text: [...new Set(told.filter(line => line.length > 12))].join('\n').slice(0, 12000) };
+    return { title, facts, options, images, price, text: [...new Set(told.filter(line => line.length > (story.includes(line) ? 2 : 12)))].join('\n').slice(0, 12000) };
   }
 
   // ---------------------------------------------------------------- item specifics: AliExpress first, then the competitor
@@ -71,111 +71,163 @@ window.listingStudio = (() => {
     }).filter(value => value && value.length <= 65);
     return [...new Set(values)].slice(0, aspect.several ? 10 : 1);
   }
+  // Many descriptions have a list such as "Capacity: 2.2 L", or the name on one line and the value on the next.
+  const listOf = new Map();
+  function factsIn(text) {
+    if (!text) return [];
+    if (!listOf.has(text)) {
+      const lines = text.split('\n').map(line => tidy(line.replace(/^[^\p{L}\p{N}]+/u, ''))).filter(Boolean), found = [];
+      lines.forEach((line, at) => { const pair = /^([\p{L}][^:：]{1,40})\s*[:：]\s*(.{1,65})$/u.exec(line); if (pair) found.push({ name: pair[1], value: pair[2] }); else if (line.length <= 30 && lines[at + 1]?.length <= 65) found.push({ name: line, value: lines[at + 1], loose: true }); });
+      listOf.set(text, found);
+    }
+    return listOf.get(text);
+  }
+  // Some suppliers fill in German. eBay UK wants English.
+  const english = { edelstahl: 'Stainless Steel', kunststoff: 'Plastic', holz: 'Wood', glas: 'Glass', baumwolle: 'Cotton', leder: 'Leather', keramik: 'Ceramic', silikon: 'Silicone', schwarz: 'Black', weiß: 'White', silber: 'Silver', grau: 'Grey', blau: 'Blue', rot: 'Red', grün: 'Green', gelb: 'Yellow', metall: 'Metal' };
+  const inEnglish = text => String(text).replace(/\p{L}+/gu, word => english[word.toLowerCase()] ?? word);
   // What each source says about one specific.
   function answers(aspect, source) {
     const find = facts => { const list = facts ?? []; return list.find(fact => plain(fact.name) === plain(aspect.name)) ?? list.find(fact => same(fact.name, aspect.name)); };
-    const [own, other] = [find(source?.facts), find(source?.competitor?.facts)];
+    const told = text => { const list = factsIn(text); return list.find(fact => plain(fact.name) === plain(aspect.name)) ?? list.find(fact => !fact.loose && same(fact.name, aspect.name)); };
+    const [own, other] = [find(source?.facts) ?? told(source?.text), find(source?.competitor?.facts) ?? told(source?.competitor?.text)];
     const isBrand = /^brand$/i.test(aspect.name);
-    const supplier = own ? fitting(aspect, own.value) : [];
+    const supplier = own ? fitting(aspect, inEnglish(own.value)) : [];
     const competitor = other ? fitting(aspect, other.value) : [];
     const safe = !personal.test(aspect.name) || (isBrand && /^(unbranded|does not apply|generic)$/i.test(competitor[0] ?? ''));
     return { supplier, competitor, safe };
   }
 
   // ---------------------------------------------------------------- logos for the first picture
-  // "needs" says when a logo is true. The page does not offer one that is not.
+  // "needs" says when a logo is true. One that the listing already contradicts is not offered.
   const phrases = {
-    'free-delivery': { lines: ['FREE', 'DELIVERY'], icon: 'van', needs: 'free' }, 'free-postage': { lines: ['FREE', 'POSTAGE'], icon: 'van', needs: 'free' }, 'home-stock': { lines: ['UK', 'STOCK'], icon: 'flag', needs: 'home' }, 'home-seller': { lines: ['UK', 'SELLER'], icon: 'flag', needs: 'home' }, 'sent-home': { lines: ['SENT', 'FROM UK'], icon: 'flag', needs: 'home' },
-    fast: { lines: ['FAST', 'DISPATCH'], icon: 'clock', needs: 'fast' }, returns: { lines: ['EASY', 'RETURNS'], icon: 'back', needs: 'returns' }, multi: { lines: ['BUY MORE', 'SAVE MORE'], icon: 'percent', needs: 'multi' }, 'brand-new': { lines: ['BRAND', 'NEW'], icon: 'star', needs: 'new' }, 'top-seller': { lines: ['TOP RATED', 'SELLER'], icon: 'shield', needs: 'top' },
-    'best-seller': { lines: ['BEST', 'SELLER'], icon: 'star', needs: 'claim' }, 'hot-seller': { lines: ['HOT', 'SELLER'], icon: 'flame', needs: 'claim' }, 'hot-sale': { lines: ['HOT', 'SALE'], icon: 'flame', needs: 'claim' }, popular: { lines: ['POPULAR', 'CHOICE'], icon: 'heart', needs: 'claim' }, value: { lines: ['GREAT', 'VALUE'], icon: 'percent' }, quality: { lines: ['QUALITY', 'CHECKED'], icon: 'shield', needs: 'claim' }
+    'best-seller': { lines: ['BEST', 'SELLER'], icon: 'crown', needs: 'claim' }, 'fast-delivery': { lines: ['FAST', 'DELIVERY'], icon: 'van', needs: 'claim' }, 'free-delivery': { lines: ['FREE', 'DELIVERY'], icon: 'van', needs: 'free' }, 'free-postage': { lines: ['FREE', 'POSTAGE'], icon: 'van', needs: 'free' }, 'home-stock': { lines: ['UK', 'STOCK'], icon: 'flag', needs: 'home' },
+    'home-seller': { lines: ['UK', 'SELLER'], icon: 'flag', needs: 'home' }, 'sent-home': { lines: ['SENT', 'FROM UK'], icon: 'flag', needs: 'home' }, 'hot-sale': { lines: ['HOT', 'SALE'], icon: 'flame', needs: 'claim' }, 'hot-seller': { lines: ['HOT', 'SELLER'], icon: 'flame', needs: 'claim' }, popular: { lines: ['POPULAR', 'CHOICE'], icon: 'heart', needs: 'claim' },
+    fast: { lines: ['FAST', 'DISPATCH'], icon: 'van', needs: 'fast' }, returns: { lines: ['EASY', 'RETURNS'], icon: 'back', needs: 'returns' }, multi: { lines: ['BUY MORE', 'SAVE MORE'], icon: 'percent', needs: 'multi' }, 'brand-new': { lines: ['BRAND', 'NEW'], icon: 'star', needs: 'new' }, 'top-seller': { lines: ['TOP RATED', 'SELLER'], icon: 'crown', needs: 'top' },
+    value: { lines: ['GREAT', 'VALUE'], icon: 'percent' }, quality: { lines: ['QUALITY', 'CHECKED'], icon: 'tick', needs: 'claim' }
   };
   const phraseLines = (key, country) => phrases[key].lines.map(line => country && country !== 'GB' ? line.replace('UK', country).replace('POSTAGE', 'SHIPPING') : line);
-  // Two logos each: shape, colours (back, text, edge) and corner.
+  // The metal of an edge runs from light to dark and back, which makes it shine.
+  const metals = { gold: ['#fff6c8', '#e9b93a', '#9a6410', '#f7d774', '#b57a18'], silver: ['#ffffff', '#c9ced6', '#7d8590', '#eef1f5', '#969da8'], rose: ['#ffe9df', '#e3a58c', '#94523c', '#f4c8b5', '#b06a51'], bronze: ['#ffe0b8', '#c98544', '#70400f', '#e5ab6d', '#8f571f'], white: ['#ffffff', '#ffffff', '#e4e7eb', '#ffffff', '#f1f3f5'] };
+  // Surfaces: light, dark, and the colour of the words.
+  const paints = { black: ['#4a4a4a', '#050505', '#ffffff'], blue: ['#2f6be0', '#0a2a86', '#ffffff'], red: ['#f0394a', '#97081a', '#ffffff'], green: ['#2fae5f', '#0a5a2c', '#ffffff'], teal: ['#1fb3a5', '#07574f', '#ffffff'], purple: ['#8a55e0', '#3a1382', '#ffffff'], orange: ['#ffa02e', '#d44a00', '#ffffff'], yellow: ['#fff06a', '#f5b400', '#1b1300'], white: ['#ffffff', '#e8ebef', '#15181d'], gold: ['#ffe58a', '#c98a16', '#2a1900'], navy: ['#27477f', '#071634', '#ffffff'], lime: ['#dcf787', '#a3c935', '#11150a'], pink: ['#ff6fa5', '#b3134f', '#ffffff'] };
+  // Two logos each: shape, metal, surface, colour of the ribbon or bow, then the corners they start in.
   const badges = [
-    ['Red ribbon', 'ribbon', ['#d7263d', '#fff', '#8f1022'], 'pill', ['#111', '#fff', '#fff'], 'tl', 'br'], ['Royal seal', 'seal', ['#1d3f8f', '#fff', '#f2c14e'], 'seal', ['#c9252d', '#fff', '#fff'], 'tl', 'br'], ['Green tag', 'tag', ['#1f8a4c', '#fff', '#0f5a2f'], 'tag', ['#ffd447', '#1b1b1b', '#c89a00'], 'tl', 'bl'],
-    ['Sun burst', 'burst', ['#ff8a00', '#fff', '#c75f00'], 'pill', ['#1b1b1b', '#ffd447', '#ffd447'], 'tr', 'bl'], ['Night pills', 'pill', ['#111', '#fff', '#c7ea54'], 'pill', ['#c7ea54', '#111', '#111'], 'tl', 'tr'], ['Blue shield', 'shield', ['#0b5cad', '#fff', '#fff'], 'strip', ['#0b5cad', '#fff', '#083d74'], 'tr', 'bl'],
-    ['Post stamp', 'stamp', ['#fff', '#b3202c', '#b3202c'], 'stamp', ['#fff', '#1d3f8f', '#1d3f8f'], 'tl', 'br'], ['Gold medal', 'seal', ['#d9a21b', '#2a1c00', '#fff2c2'], 'strip', ['#2a1c00', '#ffd76a', '#120c00'], 'tr', 'bl'], ['Corner block', 'corner', ['#d7263d', '#fff', '#d7263d'], 'corner', ['#1d3f8f', '#fff', '#1d3f8f'], 'tl', 'br'],
-    ['Violet hexagon', 'hexagon', ['#5a2ca0', '#fff', '#d9c5ff'], 'hexagon', ['#fff', '#5a2ca0', '#5a2ca0'], 'tl', 'br'], ['Paper ticket', 'ticket', ['#fff4d6', '#3a2a00', '#d9a21b'], 'ticket', ['#d7263d', '#fff', '#fff'], 'tl', 'br'], ['Speech bubble', 'bubble', ['#00857a', '#fff', '#fff'], 'pill', ['#fff', '#00857a', '#00857a'], 'tr', 'bl'],
-    ['Black Friday', 'burst', ['#111', '#ffd447', '#ffd447'], 'strip', ['#ffd447', '#111', '#c89a00'], 'tl', 'br'], ['Soft pastel', 'pill', ['#ffd9e2', '#8f1748', '#f29ab5'], 'seal', ['#d7ecff', '#12487d', '#8fc1ee'], 'tl', 'br'], ['Flag strip', 'strip', ['#1d3f8f', '#fff', '#12295e'], 'strip', ['#c9252d', '#fff', '#861319'], 'tl', 'bl'],
-    ['Lime ribbon', 'ribbon', ['#c7ea54', '#111', '#8fae35'], 'pill', ['#111', '#c7ea54', '#c7ea54'], 'tr', 'bl'], ['Copper seal', 'seal', ['#a4522a', '#fff', '#ffd9c2'], 'tag', ['#2b2b2b', '#fff', '#000'], 'tr', 'bl'], ['Bottom bar', 'bar', ['#111', '#fff', '#d7263d'], 'pill', ['#d7263d', '#fff', '#fff'], 'b', 'tl'],
-    ['Teal shield', 'shield', ['#0f766e', '#fff', '#99f6e4'], 'ticket', ['#0f766e', '#fff', '#99f6e4'], 'tl', 'br'], ['Clean outline', 'pill', ['#fff', '#111', '#111'], 'pill', ['#fff', '#d7263d', '#d7263d'], 'tl', 'tr']
-  ].map(([name, first, one, second, two, from, to]) => ({ name, first, one, second, two, from, to }));
+    ['Gold medal and blue plate', ['medal', 'gold', 'black', 'red'], ['pill', 'gold', 'blue'], 'tl', 'br'], ['Gold medal and red plate', ['medal', 'gold', 'red', 'blue'], ['pill', 'gold', 'red'], 'tl', 'br'], ['Silver medal and black plate', ['medal', 'silver', 'navy', 'navy'], ['pill', 'silver', 'black'], 'tl', 'br'], ['Royal blue medal', ['medal', 'gold', 'blue', 'blue'], ['banner', 'gold', 'blue'], 'tl', 'br'],
+    ['Green medal', ['medal', 'gold', 'green', 'green'], ['pill', 'gold', 'green'], 'tl', 'br'], ['Rose gold', ['medal', 'rose', 'black', 'pink'], ['pill', 'rose', 'black'], 'tl', 'br'], ['Red burst and black plate', ['burst', 'gold', 'red'], ['pill', 'gold', 'black'], 'tl', 'br'], ['Yellow burst and red ribbon', ['burst', 'white', 'yellow'], ['banner', 'white', 'red'], 'tl', 'br'],
+    ['Orange burst and blue plate', ['burst', 'white', 'orange'], ['pill', 'white', 'blue'], 'tl', 'br'], ['Gold shield', ['shield', 'gold', 'navy'], ['pill', 'gold', 'navy'], 'tl', 'br'], ['Silver shield and red ribbon', ['shield', 'silver', 'red'], ['banner', 'silver', 'red'], 'tl', 'br'], ['Teal shield', ['shield', 'white', 'teal'], ['pill', 'white', 'teal'], 'tl', 'br'],
+    ['Solid gold', ['medal', 'bronze', 'gold', 'black'], ['pill', 'bronze', 'gold'], 'tl', 'br'], ['Purple rosette', ['rosette', 'gold', 'purple', 'purple'], ['pill', 'gold', 'purple'], 'tl', 'br'], ['Red rosette and blue tag', ['rosette', 'white', 'red', 'red'], ['tag', 'white', 'blue'], 'tl', 'br'], ['Black Friday', ['burst', 'gold', 'black'], ['tag', 'gold', 'black'], 'tl', 'br'],
+    ['White and red', ['round', 'white', 'red'], ['pill', 'white', 'white'], 'tl', 'br'], ['Lime and black', ['round', 'white', 'lime'], ['pill', 'white', 'black'], 'tl', 'br'], ['Gold ribbon', ['round', 'gold', 'black'], ['banner', 'bronze', 'gold'], 'tl', 'br'], ['Corner sash and plate', ['sash', 'gold', 'red'], ['pill', 'gold', 'blue'], 'tl', 'br']
+  ].map(([name, one, two, from, to]) => ({ name, one, two, from, to, colours: [one, two].map(([, metal, paint]) => [paints[paint][1] === '#e8ebef' ? '#ffffff' : paints[paint][1], paints[paint][2], metals[metal][1] === '#ffffff' ? paints[paint][0] : metals[metal][1]]) }));
 
-  const icons = { van: 'M1 6h12v10H1zM13 9h5l4 4v3h-9zM5 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z', flag: 'M4 2v20M4 3h16l-4 5 4 5H4z', clock: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 3', back: 'M9 5L3 11l6 6M3 11h11a6 6 0 010 11h-3', percent: 'M5 19L19 5M7.5 10a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM16.5 19a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
-    star: 'M12 2l3 7 7.5.6-5.7 5 1.8 7.4L12 18l-6.6 4 1.8-7.4-5.7-5L9 9z', shield: 'M12 2l9 3v6c0 5.5-3.7 9.5-9 11-5.3-1.5-9-5.5-9-11V5zM8 12l3 3 5-6', flame: 'M12 22c-4.5 0-7-3-7-6.5C5 11 9 9 9 3c4 2 5 5 5 7 1-.5 1.5-1.5 1.5-3C18 9 19 12 19 15.5 19 19 16.5 22 12 22z', heart: 'M12 21S3 15 3 8.5C3 5.5 5.3 4 7.5 4 9.5 4 11 5 12 7c1-2 2.5-3 4.5-3C18.7 4 21 5.5 21 8.5 21 15 12 21 12 21z' };
-  function outline(pen, shape, w, h) {
-    pen.beginPath();
-    const round = (x, y, wide, tall, r) => pen.roundRect(x, y, wide, tall, r);
-    if (shape === 'pill') round(0, 0, w, h, h / 2);
-    else if (shape === 'seal') { for (let step = 0; step <= 72; step++) { const angle = step / 72 * Math.PI * 2, far = w / 2 * (step % 4 < 2 ? 1 : 0.94); pen.lineTo(w / 2 + Math.cos(angle) * far, h / 2 + Math.sin(angle) * far); } }
-    else if (shape === 'burst') { for (let step = 0; step < 32; step++) { const angle = step / 32 * Math.PI * 2, far = w / 2 * (step % 2 ? 0.84 : 1); pen.lineTo(w / 2 + Math.cos(angle) * far, h / 2 + Math.sin(angle) * far); } }
-    else if (shape === 'stamp') round(0, 0, w, h, h * 0.12);
-    else if (shape === 'tag') { pen.moveTo(0, 0); pen.lineTo(w * 0.86, 0); pen.lineTo(w, h / 2); pen.lineTo(w * 0.86, h); pen.lineTo(0, h); }
-    else if (shape === 'strip') { pen.moveTo(0, 0); pen.lineTo(w, 0); pen.lineTo(w * 0.92, h / 2); pen.lineTo(w, h); pen.lineTo(0, h); }
-    else if (shape === 'shield') { pen.moveTo(0, h * 0.08); pen.lineTo(w / 2, 0); pen.lineTo(w, h * 0.08); pen.lineTo(w, h * 0.58); pen.quadraticCurveTo(w * 0.95, h * 0.86, w / 2, h); pen.quadraticCurveTo(w * 0.05, h * 0.86, 0, h * 0.58); }
-    else if (shape === 'hexagon') { [[0.25, 0.04], [0.75, 0.04], [1, 0.5], [0.75, 0.96], [0.25, 0.96], [0, 0.5]].forEach(([x, y]) => pen.lineTo(w * x, h * y)); }
-    else if (shape === 'ticket') { const r = h * 0.14; pen.moveTo(0, 0); pen.lineTo(w, 0); pen.lineTo(w, h / 2 - r); pen.arc(w, h / 2, r, -Math.PI / 2, Math.PI / 2, true); pen.lineTo(w, h); pen.lineTo(0, h); pen.lineTo(0, h / 2 + r); pen.arc(0, h / 2, r, Math.PI / 2, -Math.PI / 2, true); }
-    else if (shape === 'bubble') { round(0, 0, w, h * 0.84, h * 0.2); pen.moveTo(w * 0.6, h * 0.8); pen.lineTo(w * 0.8, h); pen.lineTo(w * 0.8, h * 0.8); }
-    else round(0, 0, w, h, 0);
-    if (shape !== 'bubble') pen.closePath();
+  // Drawn on a field 100 wide. The badge is then scaled to the picture.
+  const icons = {
+    flame: 'M12 23c-4.7 0-7.5-3-7.5-7C4.5 11 9 9 8.5 2c4.5 2 6 5.5 6 8 1-.6 1.7-1.8 1.7-3.3C18.5 9 19.5 12 19.5 16c0 4-2.8 7-7.5 7z', heart: 'M12 21S3 15 3 8.5C3 5.5 5.3 4 7.5 4 9.5 4 11 5 12 7c1-2 2.5-3 4.5-3C18.7 4 21 5.5 21 8.5 21 15 12 21 12 21z',
+    star: 'M12 1.5l3.2 7 7.6.7-5.8 5 1.8 7.5L12 17.7l-6.8 4 1.8-7.5-5.8-5 7.6-.7z', crown: 'M2 7l5 4.5L12 3l5 8.5L22 7l-2.2 11H4.2zM4.2 19.5h15.6V22H4.2z', back: 'M9.5 3L2 9.5 9.5 16v-4h5a4 4 0 010 8H7v3.5h7.5a7.5 7.5 0 000-15h-5z', tick: 'M9.3 20L2 12.7l3-3 4.3 4.3L19 4.3l3 3z',
+    percent: 'M18.3 3l2.7 2.7L5.7 21 3 18.3zM7 3a4 4 0 110 8 4 4 0 010-8zm0 2.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM17 13a4 4 0 110 8 4 4 0 010-8zm0 2.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3z'
+  };
+  const shine = (pen, colours, x1, y1, x2, y2) => { const made = pen.createLinearGradient(x1, y1, x2, y2); colours.forEach((colour, at) => made.addColorStop(at / (colours.length - 1), colour)); return made; };
+  function unionFlag(pen, x, y, w, h, r) {
+    pen.save(); pen.beginPath(); if (r) pen.roundRect(x, y, w, h, r); else pen.arc(x + w / 2, y + h / 2, h / 2, 0, Math.PI * 2); pen.clip();
+    pen.fillStyle = '#012169'; pen.fillRect(x, y, w, h);
+    const lines = (colour, thick, list) => { pen.strokeStyle = colour; pen.lineWidth = thick * h; list.forEach(([a, b, c, d]) => { pen.beginPath(); pen.moveTo(x + a * w, y + b * h); pen.lineTo(x + c * w, y + d * h); pen.stroke(); }); };
+    const [cross, plus] = [[[0, 0, 1, 1], [0, 1, 1, 0]], [[0.5, 0, 0.5, 1], [0, 0.5, 1, 0.5]]];
+    lines('#fff', 0.2, cross); lines('#c8102e', 0.07, cross); lines('#fff', 0.34, plus); lines('#c8102e', 0.2, plus);
+    pen.restore();
   }
-  // Wide shapes have the icon beside the words, square ones above them.
-  const sizes = { pill: [0.46, 0.13], tag: [0.48, 0.145], strip: [0.48, 0.14], ticket: [0.47, 0.15], stamp: [0.32, 0.24], bubble: [0.33, 0.27], corner: [0.34, 0.24], bar: [1, 0.13], seal: [0.32, 0.32], burst: [0.36, 0.36], shield: [0.29, 0.34], hexagon: [0.35, 0.31], ribbon: [0.7, 0.115] };
-  function badge(pen, side, wide, tall, shape, [back, ink, edge], place, key, country) {
-    const lines = phraseLines(key, country);
-    const [w, h] = shape === 'bar' ? [wide, side * sizes.bar[1]] : sizes[shape].map(part => part * side);
-    const gap = ['corner', 'bar', 'strip', 'tag'].includes(shape) ? 0 : side * 0.025;
+  // A picture beside or above the words, "far" high, with its middle at x and y. Gives back how wide it is.
+  const iconWidth = (name, far, country) => name === 'van' ? far * 1.75 : name === 'flag' ? (country === 'GB' ? far * 1.5 : 0) : far;
+  function drawIcon(pen, name, x, y, far, colour, country) {
     pen.save();
-    if (shape === 'ribbon') {
-      const right = place.includes('r');
-      pen.translate(right ? wide - side * 0.19 : side * 0.19, side * 0.19);
-      pen.rotate(right ? Math.PI / 4 : -Math.PI / 4);
-      pen.translate(-w / 2, -h / 2);
-    } else {
-      const edgeGap = ['strip', 'tag'].includes(shape) ? side * 0.05 : gap;
-      pen.translate(place.includes('r') ? wide - w - gap : place === 'b' ? 0 : gap, place.includes('b') ? tall - h - edgeGap : edgeGap);
-      if (shape === 'stamp') { pen.translate(w / 2, h / 2); pen.rotate(-0.09); pen.translate(-w / 2, -h / 2); }
-    }
-    outline(pen, shape, w, h);
-    pen.shadowColor = 'rgba(0,0,0,.28)'; pen.shadowBlur = side * 0.012; pen.shadowOffsetY = side * 0.004;
-    pen.fillStyle = back; pen.fill(); pen.shadowColor = 'transparent';
-    pen.lineWidth = Math.max(1.5, side * 0.0055); pen.strokeStyle = edge; pen.lineJoin = 'round';
-    if (shape === 'bar') { pen.fillStyle = edge; pen.fillRect(0, 0, w, h * 0.07); } else if (shape === 'seal') { pen.beginPath(); pen.arc(w / 2, h / 2, w * 0.41, 0, Math.PI * 2); pen.stroke(); }
-    else { if (shape === 'stamp') pen.setLineDash([side * 0.012, side * 0.008]); pen.stroke(); pen.setLineDash([]); }
+    if (name === 'flag') { if (country === 'GB') { unionFlag(pen, x - far * 0.75, y - far / 2, far * 1.5, far, far * 0.12); } }
+    else if (name === 'van') {
+      const unit = far / 16; pen.translate(x - far * 0.875, y - far / 2); pen.scale(unit, unit); pen.fillStyle = colour; pen.strokeStyle = colour; pen.lineCap = 'round';
+      pen.lineWidth = 1.3; [[0.7, 3, 6.5], [2.5, 6.2, 6.5], [0.7, 9.4, 6.5]].forEach(([from, height, to]) => { pen.beginPath(); pen.moveTo(from, height); pen.lineTo(to, height); pen.stroke(); });
+      pen.beginPath(); pen.roundRect(8, 0.8, 11, 11.2, 1); pen.fill();
+      pen.beginPath(); pen.moveTo(19.8, 3.6); pen.lineTo(23.8, 3.6); pen.lineTo(27.5, 7.6); pen.lineTo(27.5, 12); pen.lineTo(19.8, 12); pen.closePath(); pen.moveTo(21.2, 5); pen.lineTo(21.2, 7.9); pen.lineTo(25.7, 7.9); pen.lineTo(23.2, 5); pen.closePath(); pen.fill('evenodd');
+      [12, 23.5].forEach(wheel => { pen.beginPath(); pen.arc(wheel, 12.6, 3, 0, Math.PI * 2); pen.save(); pen.globalCompositeOperation = 'source-over'; pen.fillStyle = colour; pen.fill(); pen.lineWidth = 1; pen.strokeStyle = pen.back; pen.stroke(); pen.beginPath(); pen.arc(wheel, 12.6, 1.1, 0, Math.PI * 2); pen.fillStyle = pen.back; pen.fill(); pen.restore(); });
+    } else { pen.translate(x - far / 2, y - far / 2); pen.scale(far / 24, far / 24); pen.fillStyle = colour; pen.fill(new Path2D(icons[name]), 'evenodd'); }
+    pen.restore();
+  }
+  function write(pen, text, x, y, size, room, colour, { slant = 0, edge = null } = {}) {
+    const font = big => { pen.font = '800 ' + big + 'px THICCCBOI, "Arial Black", Arial, sans-serif'; };
+    font(size); const wide = pen.measureText(text).width; if (wide > room) font(size * room / wide);
+    pen.save(); pen.translate(x, y); if (slant) pen.transform(1, 0, slant, 1, 0, 0);
+    if (edge) { pen.lineJoin = 'round'; pen.lineWidth = size * 0.13; pen.strokeStyle = edge; pen.strokeText(text, 0, 0); }
+    pen.fillStyle = colour; pen.fillText(text, 0, 0); pen.restore();
+  }
+  const fits = (pen, texts, size, room) => { pen.font = '800 ' + size + 'px THICCCBOI, "Arial Black", Arial, sans-serif'; return size * Math.min(1, room / Math.max(...texts.map(text => pen.measureText(text).width))); };
+  const wavy = (pen, x, y, far, count, depth) => { pen.beginPath(); for (let step = 0; step <= count * 8; step++) { const angle = step / (count * 8) * Math.PI * 2, r = far * (1 - depth / 2 + depth / 2 * Math.cos(angle * count)); pen.lineTo(x + Math.cos(angle) * r, y + Math.sin(angle) * r); } pen.closePath(); };
+  const spiky = (pen, x, y, far, count, depth) => { pen.beginPath(); for (let step = 0; step < count * 2; step++) { const angle = step / count * Math.PI - Math.PI / 2, r = step % 2 ? far * (1 - depth) : far; pen.lineTo(x + Math.cos(angle) * r, y + Math.sin(angle) * r); } pen.closePath(); };
+  const circle = (pen, x, y, r) => { pen.beginPath(); pen.arc(x, y, r, 0, Math.PI * 2); };
+  const shieldPath = (pen, x, y, w, h) => { pen.beginPath(); pen.moveTo(x, y + h * 0.1); pen.quadraticCurveTo(x + w * 0.3, y + h * 0.1, x + w / 2, y); pen.quadraticCurveTo(x + w * 0.7, y + h * 0.1, x + w, y + h * 0.1); pen.lineTo(x + w, y + h * 0.55); pen.quadraticCurveTo(x + w * 0.96, y + h * 0.85, x + w / 2, y + h); pen.quadraticCurveTo(x + w * 0.04, y + h * 0.85, x, y + h * 0.55); pen.closePath(); };
+  const heights = { medal: 118, rosette: 124, burst: 100, shield: 112, round: 100, sash: 100, pill: 31, banner: 32, tag: 30 };
+  const spans = { medal: 0.27, rosette: 0.27, burst: 0.3, shield: 0.25, round: 0.26, sash: 0.4, pill: 0.42, banner: 0.46, tag: 0.42 };
 
-    const square = w / h < 1.5, line = !square || shape === 'ribbon' || shape === 'bar';
-    const text = line ? [lines.join(' ')] : lines;
-    const room = shape === 'bubble' ? h * 0.84 : shape === 'shield' ? h * 0.9 : h;
-    const mark = line ? h * 0.46 : room * 0.24;
-    const space = (shape === 'ribbon' ? w * 0.62 : square ? w * (shape === 'burst' ? 0.6 : 0.65) : w * (shape === 'tag' || shape === 'strip' ? 0.8 : 0.86)) - (line ? mark * 1.35 : 0);
-    let size = line ? h * 0.46 : room * 0.25;
-    const font = () => { pen.font = '800 ' + size + 'px THICCCBOI, Arial, sans-serif'; };
-    font();
-    const widest = Math.max(...text.map(words => pen.measureText(words).width));
-    if (widest > space) { size *= space / widest; font(); }
-    pen.fillStyle = ink; pen.textBaseline = 'middle'; pen.textAlign = line ? 'left' : 'center';
-    const draw = (x, y, far) => { pen.save(); pen.translate(x, y); pen.scale(far / 24, far / 24); pen.lineWidth = 2.4; pen.lineCap = 'round'; pen.lineJoin = 'round'; pen.strokeStyle = ink; const path = new Path2D(icons[phrases[key].icon]); if (['star', 'flame', 'heart', 'van', 'flag'].includes(phrases[key].icon)) pen.fill(path); pen.stroke(path); pen.restore(); };
-    if (line) {
-      const total = mark * 1.35 + pen.measureText(text[0]).width, middle = shape === 'tag' ? w * 0.45 : shape === 'strip' ? w * 0.47 : w / 2;
-      draw(middle - total / 2, h / 2 - mark / 2, mark);
-      pen.fillText(text[0], middle - total / 2 + mark * 1.35, h / 2 + size * 0.05);
+  function badge(pen, side, wide, tall, [shape, metalName, paintName, tailName], place, key, country, size = 1) {
+    const [metal, [light, dark, ink]] = [metals[metalName], paints[paintName]], lines = phraseLines(key, country), icon = phrases[key].icon;
+    const scale = spans[shape] * size * side / 100, w = 100 * scale, h = heights[shape] * scale, gap = shape === 'sash' ? 0 : side * 0.03;
+    const right = place.includes('r'), low = place.includes('b');
+    pen.save(); pen.translate(right ? wide - w - gap : gap, low ? tall - h - gap : gap); pen.scale(scale, scale); pen.back = dark;
+    const shade = on => { pen.shadowColor = on ? 'rgba(0,0,0,.38)' : 'transparent'; pen.shadowBlur = on ? 5 * scale : 0; pen.shadowOffsetY = on ? 2 * scale : 0; };
+    const fill = (style, shadow) => { shade(shadow); pen.fillStyle = style; pen.fill(); shade(false); };
+    const edge = shine(pen, metal, 0, 0, 100, heights[shape]), goldInk = metalName === 'white' ? ink : metalName === 'bronze' ? ink : shine(pen, [metal[0], metal[3], metal[1]], 0, 20, 0, 80);
+    pen.textBaseline = 'middle'; pen.textAlign = 'center';
+
+    if (['pill', 'banner', 'tag'].includes(shape)) {
+      const H = heights[shape];
+      const path = inset => { pen.beginPath(); if (shape === 'pill') pen.roundRect(inset, inset, 100 - inset * 2, H - inset * 2, H / 2 - inset); else if (shape === 'tag') { pen.moveTo(inset * 1.6, inset); pen.lineTo(88, inset); pen.lineTo(100 - inset * 1.4, H / 2); pen.lineTo(88, H - inset); pen.lineTo(inset * 1.6, H - inset); pen.closePath(); } else pen.roundRect(9 + inset, inset, 82 - inset * 2, 27 - inset * 2, 1.5); };
+      if (shape === 'banner') for (const flip of [1, -1]) { pen.save(); if (flip < 0) { pen.translate(100, 0); pen.scale(-1, 1); } pen.beginPath(); pen.moveTo(0, 6); pen.lineTo(18, 6); pen.lineTo(18, 32); pen.lineTo(0, 32); pen.lineTo(6, 19); pen.closePath(); fill(shine(pen, [dark, light, dark], 0, 0, 18, 0), true); pen.beginPath(); pen.moveTo(9, 27); pen.lineTo(18, 27); pen.lineTo(18, 32); pen.closePath(); fill('rgba(0,0,0,.55)'); pen.restore(); }
+      path(0); fill(edge, true);
+      path(1.7); fill(shine(pen, [light, dark], 0, 0, 0, H));
+      // The light on the upper half.
+      pen.save(); path(1.7); pen.clip(); pen.beginPath(); pen.ellipse(50, -H * 0.12, 62, H * 0.58, 0, 0, Math.PI * 2); pen.fillStyle = shine(pen, ['rgba(255,255,255,.42)', 'rgba(255,255,255,.04)'], 0, 0, 0, H * 0.46); pen.fill(); pen.restore();
+      const middle = shape === 'banner' ? 13.5 : H / 2, left = shape === 'banner' ? 14 : shape === 'tag' ? 6 : 9, end = shape === 'banner' ? 86 : shape === 'tag' ? 89 : 93;
+      const far = H * 0.52, span = iconWidth(icon, far, country), room = end - left - (span ? span + 4 : 0), letters = fits(pen, lines, H * 0.42, room);
+      pen.font = '800 ' + letters + 'px THICCCBOI, "Arial Black", Arial, sans-serif';
+      const words = Math.max(...lines.map(line => pen.measureText(line).width)), start = left + (end - left - words - (span ? span + 4 : 0)) / 2;
+      if (span) drawIcon(pen, icon, start + span / 2, middle, far, ink, country);
+      const centre = start + (span ? span + 4 : 0) + words / 2;
+      lines.forEach((line, at) => write(pen, line, centre, middle + (at - 0.5) * letters * 0.98 + 0.4, letters, room, ink, { slant: -0.14 }));
+    } else if (shape === 'sash') {
+      pen.beginPath(); pen.rect(0, 0, 100, 100); pen.clip(); if (right) { pen.translate(100, 0); } pen.translate(right ? -34 : 34, 34); pen.rotate(right ? Math.PI / 4 : -Math.PI / 4);
+      pen.beginPath(); pen.rect(-75, -13, 150, 26); fill(edge, true); pen.beginPath(); pen.rect(-75, -10.8, 150, 21.6); fill(shine(pen, [light, dark], 0, -11, 0, 11)); pen.beginPath(); pen.rect(-75, -10.8, 150, 9); fill('rgba(255,255,255,.16)');
+      write(pen, lines.join(' '), 0, 0.8, 14, 78, ink);
     } else {
-      const block = mark + room * 0.05 + size * 1.02 * text.length, top = (room - block) / 2;
-      draw(w / 2 - mark / 2, top, mark);
-      text.forEach((words, index) => pen.fillText(words, w / 2, top + mark + room * 0.05 + size * (0.55 + index * 1.02)));
+      const cx = 50, cy = 50;
+      if (shape === 'medal' || shape === 'rosette') {
+        const [tailLight, tailDark] = paints[tailName];
+        for (const flip of [1, -1]) { pen.save(); pen.translate(cx, cy); pen.scale(flip, 1); pen.rotate(0.34); pen.beginPath(); pen.moveTo(-12, 24); pen.lineTo(13, 24); pen.lineTo(13, 71); pen.lineTo(0.5, 62); pen.lineTo(-12, 71); pen.closePath(); fill(shine(pen, [tailDark, tailLight, tailDark], -12, 0, 13, 0), true); pen.restore(); }
+      }
+      if (shape === 'medal') { wavy(pen, cx, cy, 49, 26, 0.07); fill(edge, true); circle(pen, cx, cy, 42.5); fill(shine(pen, [...metal].reverse(), 0, 0, 100, 100)); }
+      else if (shape === 'rosette') { const [a, b] = [light, dark]; wavy(pen, cx, cy, 49.5, 14, 0.16); fill(shine(pen, [a, b], 0, 0, 100, 100), true); for (let step = 0; step < 28; step++) { const angle = step / 28 * Math.PI * 2; pen.beginPath(); pen.moveTo(cx, cy); pen.lineTo(cx + Math.cos(angle) * 47, cy + Math.sin(angle) * 47); pen.lineWidth = 0.7; pen.strokeStyle = 'rgba(0,0,0,.28)'; pen.stroke(); } circle(pen, cx, cy, 41); fill(edge, true); }
+      else if (shape === 'burst') { spiky(pen, cx, cy, 50, 22, 0.13); fill(edge, true); spiky(pen, cx, cy, 47, 22, 0.13); fill(shine(pen, [light, dark], 15, 5, 85, 95)); }
+      else if (shape === 'shield') { shieldPath(pen, 2, 0, 96, 112); fill(edge, true); shieldPath(pen, 6, 5, 88, 102); fill(shine(pen, [...metal].reverse(), 0, 0, 100, 112)); shieldPath(pen, 8, 7.5, 84, 97); }
+      else { circle(pen, cx, cy, 49); fill(edge, true); }
+      const inner = { medal: 39, rosette: 37.5, burst: 0, shield: 0, round: 45 }[shape];
+      if (inner) circle(pen, cx, cy, inner);
+      if (shape !== 'burst') { fill(shine(pen, [light, dark], 20, 8, 80, 95)); }
+      pen.save(); if (inner) circle(pen, cx, cy, inner); else if (shape === 'shield') shieldPath(pen, 8, 7.5, 84, 97); else { spiky(pen, cx, cy, 47, 22, 0.13); } pen.clip();
+      pen.beginPath(); pen.ellipse(cx - 8, cy - 40, 52, 38, -0.2, 0, Math.PI * 2); pen.fillStyle = shine(pen, ['rgba(255,255,255,.34)', 'rgba(255,255,255,.03)'], 0, 0, 0, 50); pen.fill(); pen.restore();
+      if (inner) { circle(pen, cx, cy, inner - 3); pen.lineWidth = 0.8; pen.strokeStyle = goldInk; pen.stroke(); }
+      const room = { medal: 62, rosette: 60, burst: 70, shield: 72, round: 76 }[shape], letters = fits(pen, lines, 20, room), mid = shape === 'shield' ? 53 : 52;
+      const isFlag = icon === 'flag' && country !== 'GB';
+      if (!isFlag) drawIcon(pen, icon, cx, mid - letters - 9.5, icon === 'van' ? 12 : 15, goldInk, country);
+      lines.forEach((line, at) => write(pen, line, cx, mid + (at - 0.5) * letters * 1.03 + 1, letters, room, goldInk, { edge: metalName !== 'white' && metalName !== 'bronze' ? 'rgba(0,0,0,.35)' : null }));
+      const starsAt = mid + letters + 8; [[-9, 5], [0, 7], [9, 5]].forEach(([x, big]) => drawIcon(pen, 'star', cx + x, starsAt - Math.abs(x) * 0.12, big, goldInk));
+      if (shape === 'medal' || shape === 'round') { const reach = inner - 6.5; for (const flip of [1, -1]) for (let leaf = 0; leaf < 7; leaf++) { const angle = 0.42 + leaf * 0.17; pen.save(); pen.translate(cx + flip * Math.sin(Math.PI - angle) * reach * 1, cy + Math.cos(angle) * reach); if (Math.cos(angle) * reach < letters + 5) { pen.restore(); continue; } pen.rotate(flip * (Math.PI / 2 - angle + 0.5)); pen.beginPath(); pen.ellipse(0, 0, 1.1, 2.8, 0, 0, Math.PI * 2); pen.fillStyle = goldInk; pen.fill(); pen.restore(); } }
     }
     pen.restore();
   }
   // Draws the untouched picture and the two logos over its corners.
-  function drawLogos(canvas, image, template, keys, country, longest = Infinity) {
+  function drawLogos(canvas, image, template, keys, country, { longest = Infinity, places = [], size = 1 } = {}) {
     const scale = Math.min(1, longest / Math.max(image.naturalWidth, image.naturalHeight));
     const [wide, tall] = [Math.round(image.naturalWidth * scale), Math.round(image.naturalHeight * scale)];
     canvas.width = wide; canvas.height = tall;
     const pen = canvas.getContext('2d'), side = Math.min(wide, tall);
     pen.fillStyle = '#fff'; pen.fillRect(0, 0, wide, tall); pen.drawImage(image, 0, 0, wide, tall);
-    const { first, one, second, two, from, to } = badges[template] ?? badges[0];
-    if (keys[0]) badge(pen, side, wide, tall, first, one, from, keys[0], country);
-    if (keys[1]) badge(pen, side, wide, tall, second, two, to, keys[1], country);
+    const { one, two, from, to } = badges[template] ?? badges[0];
+    if (phrases[keys[0]]) badge(pen, side, wide, tall, one, places[0] || from, keys[0], country, size);
+    if (phrases[keys[1]]) badge(pen, side, wide, tall, two, places[1] || to, keys[1], country, size);
     return canvas;
   }
 
@@ -213,8 +265,69 @@ window.listingStudio = (() => {
     const heading = title => `<h2 style="margin:28px 0 12px;padding-bottom:7px;border-bottom:3px solid ${colour};font-size:20px">${title}</h2>`;
     return wrap(`<h1 style="margin:0 0 14px;font-size:28px;line-height:1.25;color:${colour}">${safe(parts.headline)}</h1>${chips}${paragraphs}` + part('Key features', each(point => `<div style="padding:7px 0 7px 26px;text-indent:-26px"><span style="display:inline-block;width:26px;text-indent:0;color:${colour};font-weight:bold">&#10003;</span>${text(point)}</div>`), heading) + part('Ideal for', items(uses, '&#8226;'), heading) + part('Specification', spec, heading) + part('What is in the box', items(box), heading) + part('Safety and care', parts.care && `<p style="margin:0">${safe(parts.care)}</p>`, heading) + part('Delivery and returns', items(delivery), heading));
   }
-  // A first version without ChatGPT: only what the supplier said.
-  const firstParts = (title, source) => ({ headline: title, intro: '', points: (source?.facts ?? []).slice(0, 6).map(fact => ({ name: fact.name, text: fact.value })), uses: [], included: [], care: '' });
+  // ---------------------------------------------------------------- a first title and description, without ChatGPT
+  const small = new Set('a an and as at by for from in of on or the to use with your'.split(' '));
+  const proud = word => small.has(word.toLowerCase()) ? word.toLowerCase() : word.replace(/^\p{Ll}/u, first => first.toUpperCase());
+  // The supplier's words without repeats, then the words buyers' favourites use, as long as the sources say they are true.
+  function makeTitle(source, market = []) {
+    const words = String(source?.title || '').replace(/[,;|/()[\]]+/g, ' ').split(/\s+/).map(word => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%"]+$/gu, '')).filter(Boolean);
+    const stem = word => word.toLowerCase().replace(/(?<=\p{L}{3})s$/u, '');
+    const used = new Set(), kept = [];
+    let title = '';
+    const add = word => { const longer = title ? title + ' ' + word : word; if (longer.length > 80) return false; title = longer; kept.push(word); return true; };
+    words.forEach((word, at) => {
+      const low = word.toLowerCase();
+      if (small.has(low)) { const next = words[at + 1]; if (low === 'for' && !used.has('for') && next && !used.has(stem(next)) && !small.has(next.toLowerCase())) { used.add('for'); add('for'); } return; }
+      if (used.has(stem(word)) || /^(new|hot|sale|\d{4})$/i.test(word) && kept.length > 3) return;
+      used.add(stem(word)); add(proud(word));
+    });
+    const true_ = (' ' + [source?.title, source?.text, ...(source?.facts ?? []).map(fact => fact.value), ...(source?.competitor?.facts ?? []).map(fact => fact.value)].join(' ').toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, ' ') + ' ');
+    for (const { word } of market) if (!word.includes(' ') && !used.has(stem(word)) && true_.includes(' ' + word + ' ')) { used.add(stem(word)); add(proud(word)); }
+    return title.replace(/ (for|with|and)$/i, '');
+  }
+  const boxHeading = /^(package (includes?|contents?)|packing list|what.?s (in the box|included)|in the box|box contents?|included)\s*[:：]?$/i;
+  function firstParts(title, source) {
+    const lines = text => String(text ?? '').split('\n').map(line => tidy(line)).filter(Boolean);
+    const own = lines(source?.text), rival = source?.competitor, facts = [...(source?.facts ?? []), ...(rival?.facts ?? [])];
+    const fact = (...names) => inEnglish(facts.find(entry => names.some(name => same(entry.name, name)))?.value ?? '');
+    // "Name: a sentence" is how suppliers write their selling points.
+    const points = own.map(line => /^([^:：]{3,60})[:：]\s*(.{15,})$/.exec(line)).filter(Boolean).map(([, name, text]) => ({ name: tidy(name), text: tidy(text) })).slice(0, 8);
+    const rest = own.filter(line => line.length > 60 && !/^[^:：]{3,60}[:：]/.test(line)).slice(0, 2);
+    if (points.length < 3) for (const entry of facts) if (points.length < 7 && !personal.test(entry.name) && !points.some(point => same(point.name, entry.name)) && !/personali|unit/i.test(entry.name)) points.push({ name: entry.name, text: inEnglish(entry.value) });
+    const kind = fact('Type').toLowerCase(), made = fact('Material'), holds = fact('Capacity'), power = fact('Power Source'), features = fact('Features').split(/\s*,\s*/).filter(Boolean).slice(0, 3).join(', ');
+    const sentences = [title && title + '.', [made && 'Made of ' + made.toLowerCase(), holds && (made ? 'with a capacity of ' : 'Capacity ') + holds, power && (made || holds ? 'powered by ' : 'Powered by ') + power].filter(Boolean).join(', '), features && 'It has: ' + features + '.'].filter(Boolean).map(line => /[.!]$/.test(line) ? line : line + '.');
+    const uses = [...new Set([fact('Suitable For'), kind && fact('Room') && 'Use: ' + fact('Room')].filter(Boolean).flatMap(value => value.split(/\s*,\s*/)))].slice(0, 8);
+    const contents = text => { const list = lines(text), at = list.findIndex(line => boxHeading.test(line)); if (at < 0) return []; const found = []; for (const line of list.slice(at + 1, at + 9)) { const item = tidy(line.replace(/^[^\p{L}\p{N}]+/u, '')); if (!/^(\d|1x|x\d|a )/i.test(item) || item.length > 90) break; found.push(item); } return found; };
+    const ownBox = contents(source?.text);
+    return { headline: title, intro: [...rest, ...(rest.length ? [] : [sentences.join(' ')])].join('\n'), points, uses, included: ownBox.length ? ownBox : contents(rival?.text), care: '' };
+  }
 
-  return { readPage, fullPicture, answers, personal, phrases, phraseLines, badges, drawLogos, looks, accents, describe, firstParts, same };
+  // ---------------------------------------------------------------- "Get product", the button in the bookmarks bar
+  // It runs only when the person presses it, on the AliExpress product they are looking at, and brings that page's product back here.
+  // The product travels after the # of the address, which browsers do not send to any server.
+  const grab = async home => {
+    if (!/(^|\.)aliexpress\.(com|us|ru)$/.test(location.hostname) || !/\/item\//.test(location.pathname)) { alert('Open a product on AliExpress first, then press Get product.'); return; }
+    const wait = time => new Promise(done => setTimeout(done, time)), all = (where, from = document) => [...from.querySelectorAll(where)];
+    const note = document.createElement('div');
+    note.textContent = 'Getting the product. This takes a few seconds…';
+    note.style.cssText = 'position:fixed;z-index:2147483647;left:50%;top:24px;transform:translateX(-50%);padding:16px 26px;border-radius:40px;background:#111;color:#c7ea54;font:700 17px Arial;box-shadow:0 6px 30px #0008';
+    document.body.append(note);
+    const told = () => all('#product-description, [class*="description--product-description"]').flatMap(box => [box, ...all('*', box)]).map(node => node.shadowRoot).find(Boolean);
+    for (let step = 0; step < 16 && !(step > 5 && told()?.textContent.trim()); step++) { (document.querySelector('#nav-description') ?? document.body).scrollIntoView({ block: step % 2 ? 'start' : 'end' }); if (step > 9) scrollTo(0, (step - 9) * 900); await wait(450); }
+    all('#nav-specification button, [class*="specification"] button, [class*="sku-item"] button, [class*="extend--wrap"] button').filter(button => /view more|show more/i.test(button.textContent)).forEach(button => button.click());
+    await wait(700);
+    const heading = document.querySelector('[data-pl="product-title"]') ?? document.querySelector('h1');
+    const pieces = [...all('[class*="slider--img"]'), ...all('[class*="sku-item--property"]'), ...all('[class*="specification--prop"]'), ...all('[class*="price-default--current"]').slice(0, 1)].map(node => node.outerHTML);
+    const shadow = told(), light = document.querySelector('#product-description');
+    const words = (shadow ?? light)?.innerHTML ?? '';
+    const html = '<h1>' + (heading?.textContent ?? '').replace(/[<&]/g, ' ') + '</h1>' + pieces.join('') + '<div id="product-description">' + words.replace(/<(style|script)[\s\S]*?<\/\1>/gi, '').replace(/ style="[^"]*"/gi, '') + '</div>';
+    const product = JSON.stringify({ url: location.origin + location.pathname, html: html.slice(0, 400000), text: document.body.innerText.slice(0, 40000) });
+    const packed = new Uint8Array(await new Response(new Blob([product]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    let letters = '';
+    for (let at = 0; at < packed.length; at += 8000) letters += String.fromCharCode(...packed.subarray(at, at + 8000));
+    location.href = home + '#' + btoa(letters).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  const bookmark = home => 'javascript:' + encodeURIComponent('(' + grab.toString().replace(/\n\s+/g, '\n') + ')(' + JSON.stringify(home) + ')');
+
+  return { readPage, makeTitle, bookmark, inEnglish, fullPicture, answers, personal, phrases, phraseLines, badges, drawLogos, looks, accents, describe, firstParts, same };
 })();

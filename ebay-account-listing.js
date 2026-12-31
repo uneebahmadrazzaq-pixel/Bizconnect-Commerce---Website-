@@ -6,30 +6,42 @@ window.hubListing = (() => {
   const small = (url, properties = {}) => el('img', { src: url, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', ...properties });
 
   // ---------------------------------------------------------------- the two sources
-  // AliExpress does not let a server read its pages. The person copies the page they are looking at, and it is read here.
-  function sourceForm({ competitor = '', link = '', onread } = {}) {
+  // AliExpress does not let a server read its pages. "Get product" reads the page the person has open and brings it here (see listingStudio.bookmark).
+  const arrived = () => { const [product, waiting] = [remembered.read('product'), remembered.read('waiting')]; return product && waiting && Date.now() - product.at < 3600000 ? { ...waiting, ...product } : null; };
+  const used = () => { remembered.write('product', null); remembered.write('waiting', null); remembered.write('helper', true); };
+  function sourceForm({ account, draft = null, competitor = '', link = '', product = null, onread, before } = {}) {
     let read = null;
-    const rival = el('input', { type: 'url', value: competitor, placeholder: 'https://www.ebay.co.uk/itm/…', maxLength: 2000 });
-    const supplier = el('input', { type: 'url', value: link, placeholder: 'https://www.aliexpress.com/item/…', maxLength: 2000, oninput: () => { visit.href = visitable() ?? '#'; visit.classList.toggle('off', !visitable()); } });
+    const waits = () => remembered.write('waiting', { account, draft, competitor: rival.value.trim(), link: supplier.value.trim() });
+    const rival = el('input', { type: 'url', value: competitor, placeholder: 'https://www.ebay.co.uk/itm/…', maxLength: 2000, oninput: waits });
+    const supplier = el('input', { type: 'url', value: link, placeholder: 'https://www.aliexpress.com/item/…', maxLength: 2000, oninput: waits });
     const visitable = () => /^https:\/\/([a-z0-9-]+\.)*aliexpress\.(com|us|ru)\/\S+$/.test(supplier.value.trim()) ? supplier.value.trim() : null;
-    const visit = el('a', { class: 'hub-button' + (visitable() ? '' : ' off'), href: visitable() ?? '#', target: '_blank', rel: 'noopener noreferrer', onclick: event => { if (!visitable()) { event.preventDefault(); say('Paste the AliExpress link first.', true); } } }, icon('open'), 'Open product');
+    // The product opens in this same tab, and Get product comes back to it.
+    const visit = button('Open product', async () => { const to = visitable(); if (!to) throw new Error('Paste the AliExpress link first.'); await before?.(); waits(); window.hub.guard(() => false); location.href = to; }, { class: 'hub-button primary' });
     const result = el('div', { 'aria-live': 'polite' });
     const take = (html, text) => {
       read = studio.readPage(html, text);
-      if (!read.title || (!read.facts.length && !read.images.length)) { read = null; result.replaceChildren(el('div', { class: 'hub-problems warn' }, el('b', {}, 'That does not look like a product page'), el('p', {}, 'Open the product on AliExpress, press Ctrl + A and Ctrl + C there, then paste here again.'))); return; }
+      if (!read.title || (!read.facts.length && !read.images.length)) { read = null; result.replaceChildren(el('div', { class: 'hub-problems warn' }, el('b', {}, 'That was not a full product page'), el('p', {}, 'Open the product on AliExpress, wait until its pictures show, and try again.'))); return; }
       const some = (count, one, many) => count ? count + ' ' + (count === 1 ? one : many) : null;
-      result.replaceChildren(el('div', { class: 'hub-read' }, read.images[0] ? small(read.images[0]) : null, el('div', {}, el('b', {}, read.title), el('p', { class: 'hub-muted' }, [some(read.images.length, 'picture', 'pictures'), some(read.options?.values.length, 'option', 'options'), some(read.facts.length, 'specific', 'specifics')].filter(Boolean).join(', ') + ' found.' + (read.facts.length <= 8 ? ' AliExpress hides some specifics until you press “View more” under Specifications. Press it there, then copy again for the full list.' : '')))));
+      result.replaceChildren(el('div', { class: 'hub-read' }, read.images[0] ? small(read.images[0]) : null, el('div', {}, el('b', {}, read.title), el('p', { class: 'hub-muted' }, [some(read.images.length, 'picture', 'pictures'), some(read.options.reduce((sum, group) => sum + group.values.length, 0), 'option', 'options'), some(read.facts.length, 'specific', 'specifics'), read.text ? 'the description' : null].filter(Boolean).join(', ') + ' found.'))));
       onread?.(read);
     };
     const paste = el('textarea', { rows: 2, class: 'hub-paste', 'aria-label': 'Paste the copied AliExpress page', placeholder: 'Click here and press Ctrl + V', onpaste: event => { event.preventDefault(); take(event.clipboardData.getData('text/html'), event.clipboardData.getData('text/plain')); paste.value = ''; } });
+    const helper = el('a', { class: 'hub-button hub-grab', href: studio.bookmark(new URL('ebay-listing-receive.html', location.href).href), onclick: event => { event.preventDefault(); say('Do not press it here. Drag it up to your bookmarks bar.', true); } }, 'Get product');
+    waits();
+    if (product) queueMicrotask(() => take(product.html, product.text));
     return {
       nodes: [
-        el('div', { class: 'hub-source' }, el('span', { class: 'mark' }, '1'), el('div', {}, field('eBay competitor link', rival, 'Used for its category, missing specifics and search words. Its pictures and sentences are never copied.'))),
-        el('div', { class: 'hub-source' }, el('span', { class: 'mark' }, '2'), el('div', {}, field('AliExpress product link', supplier), el('div', { class: 'hub-row' }, visit, el('span', { class: 'hub-muted' }, 'Then press “View more” under Specifications, and copy the page with Ctrl + A and Ctrl + C.')))),
-        el('div', { class: 'hub-source' }, el('span', { class: 'mark' }, '3'), el('div', {}, el('div', { class: 'hub-field' }, el('span', {}, 'Paste the AliExpress page'), paste), result))],
+        el('div', { class: 'hub-source' }, el('span', { class: 'mark' }, '1'), el('div', {}, field('eBay competitor link', rival, 'Used for its category, missing specifics, search words and the facts in its description.'))),
+        el('div', { class: 'hub-source' }, el('span', { class: 'mark' }, '2'), el('div', {}, field('AliExpress product link', supplier), el('div', { class: 'hub-row' }, visit))),
+        el('div', { class: 'hub-source' }, el('span', { class: 'mark' }, '3'), el('div', {}, el('b', {}, 'On the AliExpress page, press “Get product” in your bookmarks bar'), el('p', { class: 'hub-muted' }, 'It brings the pictures, options, specifics and description, and opens this page again.'), result,
+          el('details', { class: 'hub-helper', open: !remembered.read('helper') }, el('summary', {}, 'First time: add the button, once'), el('ol', {}, el('li', {}, 'Press Ctrl + Shift + B to show the bookmarks bar.'), el('li', {}, 'Drag this button onto that bar: ', helper))),
+          el('details', {}, el('summary', {}, 'It does not work? Copy the page instead'), el('p', { class: 'hub-muted' }, 'On AliExpress, scroll to the end, then press Ctrl + A and Ctrl + C. This way has no description.'), paste)))],
       values: () => ({ competitor: rival.value.trim(), link: supplier.value.trim(), read })
     };
   }
+  // Every mix of the chosen options, such as Black / M.
+  const mix = (groups, sku) => groups.length ? { traits: groups.map(group => group.name), imageTrait: groups.find(group => group.values.some(value => value.image))?.name ?? '', images: Object.fromEntries((groups.find(group => group.values.some(value => value.image))?.values ?? []).filter(value => value.image).map(value => [value.name, [value.image]])),
+    items: groups.reduce((sets, group) => sets.flatMap(set => group.values.map(value => ({ ...set, [group.name]: value.name }))), [{}]).slice(0, 120).map((traits, index) => ({ sku: sku + '-' + (index + 1), traits, price: null, quantity: null })) } : null;
 
   // ---------------------------------------------------------------- start
   async function start(account, openDraft) {
@@ -38,31 +50,34 @@ window.hubListing = (() => {
       if (can('listings.' + section)) drafts.push(...(await rpc('listing_find', { p_section: section, p_store: account.id, p_filters: {}, p_sort: 'updated_at', p_desc: true, p_offset: 0 })).rows);
     }
     const chosen = el('div', {});
-    let pictures = new Set(), options = new Set();
-    const form = sourceForm({ onread: read => {
-      pictures = new Set(read.images.slice(0, 12)); options = new Set(read.options?.values.map(option => option.name) ?? []);
+    const back = arrived(), here = back?.account === account.id && !back.draft ? back : null;
+    let pictures = new Set(), options = [];
+    const form = sourceForm({ account: account.id, competitor: here?.competitor, link: here?.url ?? here?.link, product: here, onread: read => {
+      pictures = new Set(read.images.slice(0, 12)); options = read.options.map(group => new Set(group.values.map(option => option.name)));
       const pick = (set, key, title, node) => { const box = el('button', { type: 'button', class: 'hub-pick', 'aria-pressed': String(set.has(key)), 'aria-label': title, onclick: () => { if (set.has(key)) set.delete(key); else set.add(key); box.setAttribute('aria-pressed', String(set.has(key))); } }, node); return box; };
       chosen.replaceChildren(...[read.images.length && el('h3', {}, 'Pictures to use'), read.images.length && el('div', { class: 'hub-picks' }, read.images.map((url, index) => pick(pictures, url, 'Picture ' + (index + 1), small(url)))),
-        read.options && el('h3', {}, read.options.name + ' options to sell'), read.options && el('div', { class: 'hub-picks named' }, read.options.values.map(option => pick(options, option.name, option.name, el('span', {}, option.image ? small(option.image) : null, option.name)))), read.options && el('p', { class: 'hub-muted' }, 'With one option or none, the listing has a single price.')].filter(Boolean));
+        ...read.options.flatMap((group, at) => [el('h3', {}, group.name + ' options to sell'), el('div', { class: 'hub-picks named' }, group.values.map(option => pick(options[at], option.name, option.name, el('span', {}, option.image ? small(option.image) : null, option.name))))]), read.options.length && el('p', { class: 'hub-muted' }, 'With one option or none, the listing has a single price.')].filter(Boolean));
     } });
-    const make = button('Make listing', async () => {
+    const without = button('Go on without AliExpress', () => makeListing(true), { hidden: true });
+    async function makeListing(anyway) {
       const { competitor, link, read } = form.values();
       if (!competitor && !link && !read) throw new Error('Add the eBay competitor link, the AliExpress link, or both.');
-      if (link && !read && !window.confirm('The AliExpress page is not pasted yet, so there will be no pictures or supplier specifics. Go on without them?')) return;
+      if (!read && !anyway) { without.hidden = false; throw new Error('The AliExpress product is not here yet. Press Open product, then Get product in your bookmarks bar.'); }
       say('Reading both sources…');
-      const values = read?.options?.values.filter(option => options.has(option.name)) ?? [];
-      const wanted = { store: account.id, competitor, link, source: read && { title: read.title, facts: read.facts, text: read.text }, images: read?.images.filter(url => pictures.has(url)) ?? [], options: values.length > 1 ? { name: read.options.name, values } : null };
+      const groups = (read?.options ?? []).map((group, at) => ({ name: group.name, values: group.values.filter(option => options[at].has(option.name)) })).filter(group => group.values.length > 1);
+      const wanted = { store: account.id, competitor, link, source: read && { title: read.title, facts: read.facts, text: read.text }, images: read?.images.filter(url => pictures.has(url)) ?? [], options: groups };
       let made = await server('start', wanted);
       if (made.duplicate) {
         if (!window.confirm('This product is already in this account. Start another listing for it?')) return;
         made = await server('start', { ...wanted, again: true });
       }
-      if (made.id) openDraft(made.id);
-    }, { class: 'hub-button primary big' });
+      if (made.id) { if (read) used(); openDraft(made.id); }
+    }
+    const make = button('Make listing', () => makeListing(false), { class: 'hub-button primary big' });
     const status = { draft: ['Draft', ''], pending: ['Waiting for approval', 'warn'], approved: ['Approved', 'good'], failed: ['Not published', 'bad'], rejected: ['Rejected', 'bad'], publishing: ['Publishing', 'info'] };
     return [
-      account.permissions.includes('create') && el('section', { class: 'hub-panel hub-begin' }, el('div', {}, el('h2', {}, 'Start a new listing'), form.nodes, chosen, el('div', { class: 'hub-row' }, make, button('Start with an empty form', async () => openDraft(await rpc('listing_create', { p_store: account.id }))))),
-        el('aside', {}, el('h3', {}, 'What happens next'), el('ol', {}, ['Item specifics come from AliExpress. Gaps are filled from the competitor, and what neither has stays empty for you.', 'You choose logos and a description design.', 'ChatGPT can write the title and description and look for missing specifics.', 'Hidden details are removed from every picture. The product itself is never changed.', 'eBay checks everything before it goes live.'].map(text => el('li', {}, text))))),
+      account.permissions.includes('create') && el('section', { class: 'hub-panel hub-begin' }, el('div', {}, el('h2', {}, 'Start a new listing'), form.nodes, chosen, el('div', { class: 'hub-row' }, make, without, button('Start with an empty form', async () => openDraft(await rpc('listing_create', { p_store: account.id }))))),
+        el('aside', {}, el('h3', {}, 'What happens next'), el('ol', {}, ['Item specifics come from AliExpress. Gaps are filled from the competitor, and what neither has stays empty for you.', 'The title and description are filled in from both sources. You choose one of 4 designs.', 'You press one of 20 logo designs, and it goes on the first picture.', 'ChatGPT can write all of it better, once it is connected on Setup.', 'Hidden details are removed from every picture. The product itself is never changed.', 'eBay checks everything before it goes live.'].map(text => el('li', {}, text))))),
       panel('Not on eBay yet', null, table('Drafts', ['', 'Title', 'Status', 'Price', 'Changed', ''], drafts.map(draft => [draft.image ? small(draft.image, { class: 'hub-thumb' }) : '', el('span', {}, draft.title || 'No title yet', draft.note && el('small', {}, draft.note)), badge(...(status[draft.status] ?? [draft.status])), draft.price === null ? '—' : money(draft.price, draft.currency), ago(draft.updated_at), button('Open', () => openDraft(draft.id), { 'aria-label': 'Open ' + (draft.title || 'draft') })]), 'No drafts.'))
     ];
   }
@@ -80,7 +95,7 @@ window.hubListing = (() => {
     content.parcel ??= { grams: null, length: null, width: null, height: null };
     content.multibuy ??= [];
     const had = content.studio ?? {}, last = remembered.read('design') ?? {};
-    const design = content.studio = { look: had.look ?? (content.description ? 'own' : last.look ?? 'clean'), accent: had.accent ?? last.accent ?? '#1d3f8f', parts: had.parts ?? null, logo: had.logo ?? { template: last.template ?? 0, keys: last.keys ?? ['', ''], where: 'none', picture: null }, origins: had.origins ?? null, cost: had.cost ?? null, fee: had.fee ?? last.fee ?? null, postage: had.postage ?? null };
+    const design = content.studio = { look: had.look ?? (content.description ? 'own' : last.look ?? 'clean'), accent: had.accent ?? last.accent ?? '#1d3f8f', parts: had.parts ?? null, logo: { places: ['', ''], size: 1, ...(had.logo ?? { template: last.template ?? 0, keys: last.keys?.some(key => studio.phrases[key]) ? last.keys : ['best-seller', 'fast-delivery'], places: last.places ?? ['', ''], size: last.size ?? 1, where: 'none', picture: null }) }, origins: had.origins ?? null, cost: had.cost ?? null, fee: had.fee ?? last.fee ?? null, postage: had.postage ?? null };
     let source = draft.source ?? null;
     const home = account.marketplace.slice(5);
     let policies = Array.isArray(account.policies?.shipping) ? account.policies : null;
@@ -99,19 +114,37 @@ window.hubListing = (() => {
       sourceBox.replaceChildren(el('div', { class: 'hub-sources' },
         el('article', {}, el('h3', {}, 'AliExpress'), source?.title ? el('p', {}, source.title) : el('p', { class: 'hub-muted' }, 'Nothing pasted yet.'), el('p', { class: 'hub-muted' }, (source?.facts?.length ?? 0) + ' specifics'), source?.url ? el('a', { class: 'hub-link', href: source.url, target: '_blank', rel: 'noopener noreferrer' }, 'See the product') : null),
         el('article', {}, el('h3', {}, 'eBay competitor'), rival ? el('div', { class: 'hub-rival' }, rival.image ? small(rival.image) : null, el('div', {}, el('p', {}, rival.title), el('p', { class: 'hub-muted' }, [rival.price && money(rival.price, rival.currency ?? account.currency), rival.postage === 0 ? 'free delivery' : rival.postage ? money(rival.postage, rival.currency ?? account.currency) + ' delivery' : null, rival.sold ? rival.sold + ' sold' : null, rival.facts.length + ' specifics'].filter(Boolean).join(', ')), el('a', { class: 'hub-link', href: rival.url, target: '_blank', rel: 'noopener noreferrer' }, 'See the listing'))) : el('p', { class: 'hub-muted' }, 'No competitor yet.'))),
+        source && !source.title && !locked ? el('div', { class: 'hub-problems warn' }, el('b', {}, 'The AliExpress product is not here yet'), el('p', {}, 'That is why pictures and supplier specifics are missing.'), button('Get it now', changeSources, { class: 'hub-button primary' })) : '',
         !locked ? el('div', { class: 'hub-row' }, button(source ? 'Change or add a source' : 'Add sources', changeSources)) : '');
     }
     function changeSources() {
-      const form = sourceForm({ competitor: source?.competitor?.url ?? '', link: source?.url ?? '' });
-      open('Sources of this listing', ...form.nodes, button('Use these', async () => {
-        const { competitor, link, read } = form.values();
-        if (dirty) await save();
-        const found = await server('source', { id, revision: draft.revision, competitor: competitor === source?.competitor?.url ? '' : competitor, link, source: read && { title: read.title, facts: read.facts, text: read.text } });
-        source = { ...source, ...found };
-        if (read && !content.images.length) { content.images = read.images.slice(0, 12); drawPictures(); }
-        if (!content.categoryId && found.competitor?.categoryId) { content.categoryId = found.competitor.categoryId; content.categoryName = found.competitor.categoryName; categoryName.textContent = content.categoryName; await loadCategory(); }
-        dialog.close(); drawSources(); fillSpecifics(); drawSpecifics(); touched();
-      }, { class: 'hub-button primary' }));
+      const form = sourceForm({ account: account.id, draft: id, competitor: source?.competitor?.url ?? '', link: source?.url ?? '', before: async () => { if (dirty) await save(); } });
+      open('Sources of this listing', ...form.nodes, button('Use these', async () => { await useSource(form.values()); dialog.close(); }, { class: 'hub-button primary' }));
+    }
+    async function useSource({ competitor, link, read }) {
+      if (dirty) await save();
+      const found = await server('source', { id, revision: draft.revision, competitor: competitor === source?.competitor?.url ? '' : competitor, link, source: read && { title: read.title, facts: read.facts, text: read.text } });
+      source = { ...source, ...found };
+      if (read) {
+        const shown = content.images.filter(url => !isLogo(url));
+        content.images = [...content.images, ...read.images.filter(url => !shown.includes(url)).slice(0, Math.max(0, 12 - content.images.length))];
+        if (!content.variations && read.options.length && !(Number(content.price) > 0)) { content.variations = mix(read.options, content.sku || 'AE' + (source.productId ?? '')); drawPricing(); }
+        if (untouched) design.parts = null;
+      }
+      if (!content.categoryId && found.competitor?.categoryId) { content.categoryId = found.competitor.categoryId; content.categoryName = found.competitor.categoryName; categoryName.textContent = content.categoryName; }
+      if (content.categoryId) await loadCategory();
+      drawSources(); drawPictures(); fillSpecifics(); drawSpecifics(); touched();
+      await firstDraft();
+    }
+    // A new listing starts with a title, a description and the logos of last time, so there is something to improve.
+    async function firstDraft() {
+      if (locked || draft.kind !== 'create' || !source) return;
+      if (!marketWords.length) await loadWords().catch(() => {});
+      if (!content.title && source.title) setTitle(studio.makeTitle(source, marketWords));
+      if (untouched || !design.parts) design.parts = studio.firstParts(content.title || source.title || '', source);
+      drawWordsOfDescription(); drawPreview(); drawTemplates();
+      if (last.where === 'picture' && design.logo.where === 'none' && !had.logo && content.images.length) await placeLogos('picture').catch(error => say(error.message, true));
+      touched(); await save();
     }
 
     // ------------------------------------------------ pictures and logos
@@ -136,9 +169,11 @@ window.hubListing = (() => {
     }) });
     const upload = el('button', { type: 'button', class: 'hub-button', disabled: locked, onclick: () => files.click() }, 'Upload pictures');
 
-    const allowed = () => {
-      const shipping = policies?.shipping?.find(policy => policy.id === content.policies.shipping), returns = policies?.return?.find(policy => policy.id === content.policies.return);
-      return { free: shipping?.free ? null : 'needs a free postage policy', home: content.location.country === home ? null : 'needs the item to be in ' + (home === 'GB' ? 'the UK' : home), fast: shipping?.days != null && shipping.days <= 1 ? null : 'needs dispatch within 1 day', returns: returns?.accepted ? null : 'needs a policy that takes returns', multi: content.multibuy.length ? null : 'needs multi-buy', new: String(content.conditionId) === '1000' ? null : 'needs the condition New', top: account.health?.level === 'TOP_RATED' ? null : 'needs a Top Rated account' };
+    // What stands against a logo. Something not chosen yet only stands against it when "strict".
+    const allowed = strict => {
+      const shipping = policies?.shipping?.find(policy => policy.id === content.policies.shipping), returns = policies?.return?.find(policy => policy.id === content.policies.return), country = content.location.country;
+      const open = known => !strict && !known;
+      return { free: shipping?.free || open(shipping) ? null : 'needs a free postage policy', home: country === home || open(country) ? null : 'needs the item to be in ' + (home === 'GB' ? 'the UK' : home), fast: (shipping?.days != null && shipping.days <= 1) || open(shipping) ? null : 'needs dispatch within 1 day', returns: returns?.accepted || open(returns) ? null : 'needs a policy that takes returns', multi: content.multibuy.length || !strict ? null : 'needs multi-buy', new: String(content.conditionId) === '1000' || open(content.conditionId) ? null : 'needs the condition New', top: account.health?.level === 'TOP_RATED' ? null : 'needs a Top Rated account' };
     };
     const logoText = key => studio.phraseLines(key, home).join(' ').toLowerCase().replace(/^./, first => first.toUpperCase()).replace(/\buk\b/gi, 'UK').replace(/\bus\b/gi, 'US');
     const firstPicture = () => design.logo.picture && content.images[0] === design.logo.picture.url ? design.logo.picture.from : content.images[0];
@@ -150,15 +185,17 @@ window.hubListing = (() => {
       if (!url) { templates.replaceChildren(el('p', { class: 'hub-muted' }, 'Add a picture to see the designs on it.')); return; }
       if (thumb?.address !== url) { const image = new Image(); image.referrerPolicy = 'no-referrer'; image.src = url; image.address = url; try { await image.decode(); } catch { templates.replaceChildren(el('p', { class: 'hub-muted' }, 'The first picture could not be shown.')); return; } if (firstPicture() !== url) return; thumb = image; }
       try { await document.fonts.load('800 20px THICCCBOI'); } catch {}
-      const keys = design.logo.keys.some(Boolean) ? design.logo.keys : ['free-delivery', 'home-stock'];
-      templates.replaceChildren(...studio.badges.map((template, index) => { const canvas = el('canvas', { 'aria-hidden': 'true' }); studio.drawLogos(canvas, thumb, index, keys, home, 360); return el('button', { type: 'button', 'aria-pressed': String(design.logo.template === index), disabled: locked, onclick: () => { design.logo.template = index; logoChanged(); } }, canvas, el('span', {}, template.name)); }));
+      const { places, size } = design.logo, keys = design.logo.keys.some(Boolean) ? design.logo.keys : ['best-seller', 'fast-delivery'];
+      templates.replaceChildren(...studio.badges.map((template, index) => { const canvas = el('canvas', { 'aria-hidden': 'true' }); studio.drawLogos(canvas, thumb, index, keys, home, { longest: 360, places, size }); return el('button', { type: 'button', 'aria-pressed': String(design.logo.where !== 'none' && design.logo.template === index), disabled: locked, onclick: run(async () => { design.logo.template = index; if (!design.logo.keys.some(Boolean)) design.logo.keys = [...keys]; drawLogoChoice(); if (design.logo.where === 'description') logoChanged(); else await placeLogos('picture'); }) }, canvas, el('span', {}, template.name)); }));
     }
     function drawLogoChoice() {
       const why = allowed();
       const choice = at => select([['', 'No logo'], ...Object.entries(studio.phrases).map(([key, phrase]) => [key, logoText(key) + (why[phrase.needs] ? ' (' + why[phrase.needs] + ')' : '')])], design.logo.keys[at], { disabled: locked, onchange: event => { design.logo.keys[at] = event.target.value; logoChanged(); drawLogoChoice(); } });
       const boxes = [choice(0), choice(1)];
       boxes.forEach(box => [...box.options].forEach(option => { option.disabled = Boolean(option.value && why[studio.phrases[option.value].needs]); }));
-      logoChoice.replaceChildren(field('First logo', boxes[0]), field('Second logo', boxes[1]));
+      const corners = [['', 'As in the design'], ['tl', 'Top left'], ['tr', 'Top right'], ['bl', 'Bottom left'], ['br', 'Bottom right']];
+      const corner = at => select(corners, design.logo.places[at], { disabled: locked, onchange: event => { design.logo.places[at] = event.target.value; logoChanged(); } });
+      logoChoice.replaceChildren(field('First logo', boxes[0]), field('Second logo', boxes[1]), field('First logo goes', corner(0)), field('Second logo goes', corner(1)), field('Size', select([['0.8', 'Small'], ['1', 'Normal'], ['1.25', 'Large']], String(design.logo.size), { disabled: locked, onchange: event => { design.logo.size = Number(event.target.value); logoChanged(); } })));
       const claims = design.logo.keys.filter(key => studio.phrases[key]?.needs === 'claim');
       const places = [['none', 'No logos'], ['description', 'In the description'], ['picture', 'On the first picture']];
       logoNote.replaceChildren(...[el('div', { class: 'hub-sites', role: 'group', 'aria-label': 'Where the logos go' }, places.map(([key, label]) => el('button', { type: 'button', 'aria-pressed': String(design.logo.where === key), disabled: locked, onclick: run(async () => { await placeLogos(key); }) }, label))),
@@ -180,7 +217,7 @@ window.hubListing = (() => {
         const { type, data } = await server('picture', { store: account.id, url: original });
         const image = new Image(); image.src = 'data:' + type + ';base64,' + data; await image.decode();
         await document.fonts.load('800 20px THICCCBOI').catch(() => {});
-        const canvas = studio.drawLogos(document.createElement('canvas'), image, design.logo.template, design.logo.keys, home);
+        const canvas = studio.drawLogos(document.createElement('canvas'), image, design.logo.template, design.logo.keys, home, { places: design.logo.places, size: design.logo.size });
         const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.95));
         const { url } = await server('upload-picture', { store: account.id, data: await base64(blob) });
         content.images = [url, ...content.images.filter(address => address !== original && address !== picture?.url)];
@@ -321,7 +358,9 @@ window.hubListing = (() => {
       const shipping = policies?.shipping?.find(policy => policy.id === content.policies.shipping), returns = policies?.return?.find(policy => policy.id === content.policies.return);
       return [shipping && (shipping.free ? 'Free delivery' : shipping.cost ? 'Delivery ' + money(shipping.cost, account.currency) : null), shipping?.days != null && (shipping.days === 0 ? 'Sent the same working day' : 'Sent within ' + shipping.days + (shipping.days === 1 ? ' working day' : ' working days')), returns?.accepted && returns.days ? returns.days + '-day returns' : null].filter(Boolean);
     };
-    const logosNow = () => design.logo.where !== 'description' ? [] : design.logo.keys.map((key, at) => key && { text: logoText(key), colours: studio.badges[design.logo.template]?.[at ? 'two' : 'one'] ?? ['#111111', '#ffffff', '#111111'] }).filter(Boolean);
+    const logosNow = () => design.logo.where !== 'description' ? [] : design.logo.keys.map((key, at) => key && { text: logoText(key), colours: studio.badges[design.logo.template]?.colours[at] ?? ['#111111', '#ffffff', '#111111'] }).filter(Boolean);
+    // Until someone edits it, the first description follows the title and the sources.
+    let untouched = !had.parts?.points?.length;
     const parts = () => { design.parts ??= studio.firstParts(content.title || source?.title || '', source); return design.parts; };
     const rendered = () => design.look === 'own' ? content.description ?? '' : studio.describe({ look: design.look, accent: design.accent, parts: { ...parts(), headline: parts().headline || content.title }, specifics: filled(), delivery: deliveryLines(), logos: logosNow() });
     let drawing;
@@ -333,7 +372,7 @@ window.hubListing = (() => {
     function drawWordsOfDescription() {
       if (design.look === 'own') { words.replaceChildren(field('Description', el('textarea', { rows: 14, disabled: locked, value: shownText, oninput: event => { content.description = simple ? toHTML(event.target.value) : event.target.value; touched(); drawPreview(); } }), 'Your own text or HTML, without a design.')); return; }
       const now = parts();
-      const area = (label, key, rows, read, note) => field(label, el('textarea', { rows, disabled: locked, value: read ? read.out(now[key]) : now[key] ?? '', oninput: event => { now[key] = read ? read.in(event.target.value) : event.target.value; touched(); drawPreview(); } }), note);
+      const area = (label, key, rows, read, note) => field(label, el('textarea', { rows, disabled: locked, value: read ? read.out(now[key]) : now[key] ?? '', oninput: event => { untouched = false; now[key] = read ? read.in(event.target.value) : event.target.value; touched(); drawPreview(); } }), note);
       const lines = { out: list => (list ?? []).join('\n'), in: text => text.split('\n').map(line => line.trim()).filter(Boolean) };
       const pairs = { out: list => (list ?? []).map(point => [point.name, point.text].filter(Boolean).join(': ')).join('\n'), in: text => text.split('\n').map(line => line.trim()).filter(Boolean).map(line => { const at = line.indexOf(':'); return at > 0 && at < 60 ? { name: line.slice(0, at).trim(), text: line.slice(at + 1).trim() } : { name: '', text: line }; }) };
       words.replaceChildren(area('Headline', 'headline', 1), area('Introduction', 'intro', 4), area('Features, one on each line', 'points', 7, pairs, 'Put the short name first, then a colon.'), el('div', { class: 'hub-grid' }, area('Good for, one on each line', 'uses', 4, lines), area('In the box, one on each line', 'included', 4, lines)), area('Safety or care', 'care', 2), el('p', { class: 'hub-muted' }, 'The specification table, delivery and returns are added from the other sections.'));
@@ -346,6 +385,7 @@ window.hubListing = (() => {
     const colours = el('div', { class: 'hub-colours', role: 'group', 'aria-label': 'Colour' }, Object.entries(studio.accents).map(([name, value]) => el('button', { type: 'button', value, title: name, 'aria-label': name, disabled: locked, style: 'background:' + value, onclick: () => { design.accent = value; touched(); drawLooks(); drawPreview(); } })));
     const writeDescription = async () => {
       if (!marketWords.length) await loadWords().catch(() => {});
+      untouched = false;
       design.parts = await server('write', { id, revision: await saved(), want: 'description', title: content.title, specifics: filled(), words: marketWords.map(entry => entry.word) });
       if (design.look === 'own') design.look = last.look && last.look !== 'own' ? last.look : 'clean';
       drawLooks(); drawWordsOfDescription(); drawPreview(); touched();
@@ -401,7 +441,8 @@ window.hubListing = (() => {
       [content.images.length > 0, 'pictures', 'Add a picture'], [Boolean(content.title), 'title', 'Write a title'], [Boolean(content.categoryId), 'details', 'Choose a category'], [Boolean(content.conditionId), 'details', 'Choose the condition'],
       [!known().some(aspect => aspect.required && !valueOf(aspect.name)?.values.length), 'details', 'Fill in the specifics marked Needed'], [design.look !== 'own' ? Boolean(parts().intro || parts().points.length) : Boolean(content.description), 'description', 'Write the description'],
       [Number.isFinite(lowest()) && lowest() > 0, 'price', 'Set a price'], [content.variations?.items?.length ? content.variations.items.some(item => Number(item.quantity) > 0) : Number(content.quantity) > 0, 'price', 'Set a quantity'],
-      [draft.kind !== 'create' || ['shipping', 'return', 'payment'].every(key => content.policies[key]), 'delivery', 'Choose the three policies'], [draft.kind !== 'create' || Boolean(content.location.country && (content.location.city || content.location.postalCode)), 'delivery', 'Say where the item is']];
+      [draft.kind !== 'create' || ['shipping', 'return', 'payment'].every(key => content.policies[key]), 'delivery', 'Choose the three policies'], [draft.kind !== 'create' || Boolean(content.location.country && (content.location.city || content.location.postalCode)), 'delivery', 'Say where the item is'],
+      ...(design.logo.where === 'none' ? [] : design.logo.keys.filter(Boolean).map(key => [allowed(true)[studio.phrases[key]?.needs], key]).filter(([why]) => why).map(([why, key]) => [false, 'pictures', 'The logo “' + logoText(key) + '” ' + why]))];
     function summary() {
       const price = lowest(), shipping = policies?.shipping?.find(policy => policy.id === content.policies.shipping);
       card.replaceChildren(content.images[0] ? small(content.images[0]) : el('span', { class: 'none' }), el('div', {}, el('p', {}, content.title || 'Your title'), content.subtitle ? el('small', {}, content.subtitle) : '', el('strong', {}, Number.isFinite(price) ? money(price, account.currency) : '—'), el('small', {}, shipping?.free ? 'Free delivery' : shipping?.cost ? '+ ' + money(shipping.cost, account.currency) + ' delivery' : '')));
@@ -432,7 +473,7 @@ window.hubListing = (() => {
       if (wanted !== (rate === null ? null : Number(rate))) { await rpc('hub_ad_rate', { p_draft: id, p_rate: wanted }); rate = wanted; }
       draft = { ...draft, revision };
       dirty = false;
-      remembered.write('design', { look: design.look, accent: design.accent, template: design.logo.template, keys: design.logo.keys, fee: design.fee });
+      remembered.write('design', { look: design.look, accent: design.accent, template: design.logo.template, keys: design.logo.keys, places: design.logo.places, size: design.logo.size, where: design.logo.where, fee: design.fee });
       if (remember.checked) {
         const settings = await rpc('listing_settings', { p_store: account.id });
         await rpc('listing_save_settings', { p_store: account.id, p_settings: { ...settings, policies: content.policies, location: content.location, conditionId: content.conditionId } });
@@ -458,8 +499,13 @@ window.hubListing = (() => {
     }, { class: 'hub-button primary' });
 
     drawSources(); drawPictures(); drawTemplates(); drawLogoChoice(); countLetters(); drawSpecifics(); drawLooks(); drawWordsOfDescription(); drawPreview(); drawPricing(); drawPolicies(); summary();
+    // The product that Get product just brought for this draft.
+    const back = arrived(), comes = !locked && back?.draft === id ? back : null;
+    if (back?.draft === id) used();
+    if (comes) { say('Filling in the AliExpress product…'); }
     // These need eBay, so the form opens first and they follow.
-    Promise.allSettled([loadCategory(), server('policies', { store: account.id }).then(found => { policies = found; drawPolicies(); drawLogoChoice(); drawPreview(); summary(); }), locked ? null : loadWords().catch(() => {})]).then(outcome => { const failed = outcome.find(entry => entry.status === 'rejected'); if (failed) say(failed.reason.message, true); });
+    const ready = Promise.allSettled([loadCategory(), server('policies', { store: account.id }).then(found => { policies = found; drawPolicies(); drawLogoChoice(); drawPreview(); summary(); }), locked ? null : loadWords().catch(() => {})]).then(outcome => { const failed = outcome.find(entry => entry.status === 'rejected'); if (failed) say(failed.reason.message, true); return !comes && !had.look && firstDraft(); }).catch(error => say(error.message, true));
+    if (comes) ready.then(() => useSource({ competitor: comes.competitor, link: comes.url, read: studio.readPage(comes.html, comes.text) })).then(() => say('The AliExpress product is in.')).catch(error => say(error.message, true));
 
     const everything = askAI('Do it all with ChatGPT', async () => {
       say('ChatGPT is looking for missing specifics…'); await findMissing();
@@ -474,7 +520,7 @@ window.hubListing = (() => {
       el('div', { class: 'hub-studio' }, el('div', {},
         section('sources', 'Sources', null, sourceBox),
         section('pictures', 'Pictures and logos', 'The product is never changed. Hidden details are removed from every picture.', pictures, files, !locked && el('div', { class: 'hub-row' }, upload, pictureLink, button('Add picture', () => { if (!/^https:\/\/\S+$/.test(pictureLink.value)) throw new Error('Paste an address that starts with https://.'); content.images.push(pictureLink.value.trim()); pictureLink.value = ''; pictureChanged(); })),
-          el('h3', {}, 'Two logos'), logoChoice, el('h3', {}, 'Design'), templates, el('h3', {}, 'Where they go'), logoNote),
+          el('h3', {}, 'Logos on the first picture'), el('p', { class: 'hub-muted' }, 'Press a design to put it on.'), templates, el('h3', {}, 'Which logos'), logoChoice, el('h3', {}, 'Where they go'), logoNote),
         section('title', 'Title and search words', null, field('Title', title, letters), el('div', { class: 'hub-row' }, askAI('Write titles', writeTitle), button('Find search words', loadWords, { disabled: locked })), ideas, el('h3', {}, 'Words in similar listings'), el('p', { class: 'hub-muted' }, 'Press a word to add it to the title. Use only what is true for your item.'), wordBox, field('Subtitle', subtitle, 'Not needed. eBay charges extra for one.')),
         section('details', 'Category and item specifics', null, el('p', {}, 'Category: ', categoryName), ...categoryPicker(async entry => { content.categoryId = entry.id; content.categoryName = entry.name; categoryName.textContent = entry.name; had.origins = null; await loadCategory(); }, 'What is it?'), field('Condition', condition), el('div', { class: 'hub-panel-head hub-between' }, el('h3', {}, 'Item specifics'), askAI('Find missing ones', findMissing)), el('p', { class: 'hub-muted' }, 'AliExpress first, then the competitor. Empty ones are for you or ChatGPT.'), specifics,
           el('details', {}, el('summary', {}, 'Product codes'), el('div', { class: 'hub-grid' }, field('EAN', input(content.identifiers, 'ean', { maxLength: 14, placeholder: 'Does not apply' })), field('UPC', input(content.identifiers, 'upc', { maxLength: 14 })), field('ISBN', input(content.identifiers, 'isbn', { maxLength: 14 }))))),
@@ -526,5 +572,7 @@ window.hubListing = (() => {
     ];
   }
   const pager = (total, where, size, redraw) => total > size ? el('div', { class: 'hub-row pager' }, el('button', { type: 'button', class: 'hub-button', disabled: !where.offset, onclick: () => { where.offset -= size; redraw(); } }, 'Newer'), el('span', { class: 'hub-muted' }, (where.offset + 1) + ' to ' + Math.min(where.offset + size, total) + ' of ' + total), el('button', { type: 'button', class: 'hub-button', disabled: where.offset + size >= total, onclick: () => { where.offset += size; redraw(); } }, 'Older')) : null;
-  return { start, editor, listings, pager };
+  // The draft a product was fetched for, when the person has just come back with it.
+  const returning = account => { const back = arrived(); return back?.account === account.id && back.draft || null; };
+  return { start, editor, listings, pager, returning };
 })();

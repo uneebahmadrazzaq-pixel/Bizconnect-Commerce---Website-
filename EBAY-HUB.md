@@ -14,10 +14,10 @@ Sign in as a Super Admin and open **eBay Reports & Listing → Setup**. It check
 
 ## New Listing
 
-- Paste the eBay competitor link and the AliExpress link, then open the product, press View more under Specifications, copy the whole page (Ctrl + A, Ctrl + C) and paste it. AliExpress does not let our server read its pages, so nothing is fetched from there.
+- Paste the eBay competitor link and the AliExpress link and press Open product. On the AliExpress page press **Get product** in the bookmarks bar (add it once by dragging it from the New Listing page). It reads the page you have open and brings the pictures, options, specifics and description back through `ebay-listing-receive.html`. AliExpress does not let our server read its pages, so nothing is fetched from there.
 - Item specifics: AliExpress first, then the competitor, and the rest stays empty. Brand, MPN, codes, model and country are never taken from the competitor; they are shown as a hint.
 - ChatGPT needs an OpenAI API key, saved on the Setup page. A specific that ChatGPT finds is only used when its words really are in one of the two texts.
-- The first picture can have two logos from 20 designs. eBay's picture policy bans added text on photos, so the choice that follows the rules is to put them in the description.
+- Pressing one of 20 designs puts two logos on a copy of the first picture. eBay's picture policy bans added text on photos, so the choice that follows the rules is to put them in the description.
 - `ebay-listing-studio.sql` holds the database part, and `ebay-listing-studio-rollback.sql` undoes it.
 
 Keys go into Supabase secrets, never into these files.
