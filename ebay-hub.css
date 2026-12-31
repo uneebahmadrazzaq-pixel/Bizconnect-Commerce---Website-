@@ -139,14 +139,15 @@
 .hub-checks .no small { color: var(--bad); }
 .hub-working { padding: 6px 0 12px; }
 .hub-working::after { content: ''; display: block; height: 4px; margin-top: 18px; border-radius: 9px; background: linear-gradient(90deg, var(--raised) 30%, var(--workspace-lime) 50%, var(--raised) 70%) 0 / 300% 100%; animation: hub-busy 1.3s linear infinite; }
-.hub-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px; margin-top: 18px; }
-.hub-choices section { padding: 18px; border-radius: 12px; background: var(--raised); }
-.hub-choices h3 { margin: 10px 0 6px; }
-.hub-choices p { margin-bottom: 14px; color: var(--workspace-muted); font-size: .94rem; }
-.hub-choices .hub-icon { width: 24px; height: 24px; color: var(--workspace-lime); }
-.hub-choices div > .hub-row { margin-top: 14px; }
-.hub-choices input { flex: 1 1 160px; min-width: 0; }
-.hub-choices div p { margin: 10px 0 0; }
+.hub-sites { display: flex; flex-wrap: wrap; gap: 8px; }
+.hub-sites > * { flex: 1 1 150px; min-height: 46px; padding: 8px 14px; border: 1px solid var(--edge); border-radius: 10px; background: var(--sunk); color: var(--workspace-text); font: inherit; font-weight: 700; cursor: pointer; }
+.hub-sites > button:hover { border-color: var(--workspace-lime); }
+.hub-sites > [aria-pressed=true], .hub-sites > .chosen { border-color: var(--workspace-lime); background: #2a2d20; color: var(--workspace-lime); }
+.hub-way { margin-top: 18px; }
+.hub-way .hub-button { width: 100%; min-height: 48px; font-size: 1rem; }
+.hub-way p { margin-top: 7px; color: var(--workspace-muted); font-size: .9rem; }
+.hub-copy { margin-block: 14px; }
+.hub-copy input { flex: 1 1 200px; min-width: 0; }
 .hub-prose { display: grid; gap: 12px; max-width: 76ch; }
 
 .hub.hub-connect { display: grid; place-items: center; grid-template-columns: minmax(0, 1fr); min-height: 100vh; padding: 24px; background: radial-gradient(ellipse at 0 100%, #284b15 0%, #0a1607 34%, transparent 68%), #050505; }

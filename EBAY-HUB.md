@@ -18,7 +18,7 @@ Keys go into Supabase secrets, never into these files.
 ## UK and US accounts, worked on from Pakistan
 
 - After an account is connected, only the server talks to eBay, with the permission that the owner gave. eBay does not see the computers of the team.
-- The sign-in on eBay is the one step done in a person's own browser. Use **Create link for the owner**: it works once, for 48 hours, and the owner opens it on the computer they normally use. No password is shared.
+- The sign-in on eBay is the one step done in a person's own browser. Use **Create a link for the owner**: it works once, for 48 hours, and the owner opens it on the computer they normally use. No password is shared.
 - The permission lasts about 18 months. It ends earlier if the owner changes the eBay password or username, or removes the app on eBay. Then make a new link.
 - eBay can ask any seller to confirm their details. The registered name, address and bank must be the real owner's.
 - Whoever also needs to open eBay itself should be invited by the owner through eBay's Team Access.

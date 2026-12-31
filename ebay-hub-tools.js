@@ -93,7 +93,7 @@
   const dialog = document.querySelector('#hub-dialog');
   dialog.addEventListener('click', event => { if (event.target === dialog && !dialog.querySelector('form')) dialog.close(); });
   function open(title, ...content) {
-    dialog.replaceChildren(el('div', { class: 'hub-dialog-head' }, el('h2', { id: 'hub-dialog-title' }, title), el('button', { type: 'button', class: 'hub-button', 'aria-label': 'Close', onclick: () => dialog.close() }, icon('close'))), ...content);
+    dialog.replaceChildren(el('div', { class: 'hub-dialog-head' }, el('h2', { id: 'hub-dialog-title' }, title), el('button', { type: 'button', class: 'hub-button', 'aria-label': 'Close', onclick: () => dialog.close() }, icon('close'))), ...content.filter(Boolean));
     if (!dialog.open) dialog.showModal();
   }
   const field = (label, control, note) => el('label', { class: 'hub-field' }, el('span', {}, label), control, note && el('small', {}, note));
