@@ -39,7 +39,9 @@ type Store = { id: string; name: string; environment: string; marketplace: strin
 const host = (store: Store, name = 'api') => 'https://' + name + (store.environment === 'sandbox' ? '.sandbox' : '') + '.ebay.com';
 const ebayApp = (environment: string) => {
   const prefix = environment === 'sandbox' ? 'EBAY_SANDBOX_' : 'EBAY_';
-  const [id, secret, runame] = ['CLIENT_ID', 'CLIENT_SECRET', 'RUNAME'].map(name => Deno.env.get(prefix + name));
+  const [id, secret, named] = ['CLIENT_ID', 'CLIENT_SECRET', 'RUNAME'].map(name => Deno.env.get(prefix + name));
+  // The name of our redirect on eBay. It is part of every sign-in address, so it is not a secret.
+  const runame = named ?? (environment === 'sandbox' ? undefined : 'Ahsan_Naveed-AhsanNav-Bizcon-julemvpr');
   if (!id || !secret || !runame) throw new Refused('The eBay app is not set up yet. Add ' + prefix + 'CLIENT_ID, ' + prefix + 'CLIENT_SECRET and ' + prefix + 'RUNAME to the server function secrets.');
   return { id, secret, runame };
 };

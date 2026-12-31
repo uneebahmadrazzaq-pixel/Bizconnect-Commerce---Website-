@@ -6,7 +6,7 @@ Sign in as a Super Admin and open **eBay Reports & Listing → Setup**. It check
 
 1. **Install the database.** Copy database script, paste it into the Supabase SQL editor, Run.
 2. **Deploy the server function.** Copy ebay-listings into a new Edge Function with that name, and replace the code of `ebay-account-deletion`. **Verify JWT must be off for both**; they check who is calling themselves.
-3. **Add the eBay app keys.** Add the redirect address on eBay, and save the RuName as the secret `EBAY_RUNAME`. `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET` are used already by the eBay search.
+3. **Add the eBay app keys.** The redirect on eBay (RuName) must send people to `https://www.bizconnectcommerce.com/ebay-connect.html`. Its name is in `ebay-listings.ts`; the secret `EBAY_RUNAME` replaces it. `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET` are used already by the eBay search.
 4. **Connect an eBay account.** The first sync reads one year of orders and can take several rounds of a minute each.
 5. **Test each account.** Reads one small thing from every area and changes nothing.
 6. **Allow live listing.** Off until you switch it on. List one trial item first.
