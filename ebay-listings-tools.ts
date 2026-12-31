@@ -133,6 +133,63 @@ export function fromAliExpress(product: Any, id: string, quantity: number | null
   };
 }
 
+// ---------------------------------------------------------------- competitor on eBay
+export function ebayItemId(address: string): string | null {
+  const text = address.trim();
+  if (/^\d{9,15}$/.test(text)) return text;
+  let url: URL;
+  try { url = new URL(text); } catch { return null; }
+  if (url.protocol !== 'https:' || !/(^|\.)ebay\.(com|co\.uk|de|fr|it|es|ie|nl|at|ch|pl|ca|be|com\.au|com\.hk|com\.sg|com\.my|ph)$/.test(url.hostname)) return null;
+  return /\/itm\/(?:[^/]*\/)?(\d{9,15})/.exec(url.pathname)?.[1] ?? null;
+}
+// The words of a page, line by line. Scripts, styling and links to other places are left out.
+export const wordsOf = (html: unknown, max = 12000) => String(html ?? '').replace(/<(script|style|iframe|noscript|head)[\s\S]*?<\/\1\s*>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ')
+  .replace(/<\s*(br|\/p|\/div|\/li|\/tr|\/td|\/h[1-6])[^>]*>/gi, '\n').split('\n').map(plain).filter(line => line && !/https?:|www\./i.test(line)).filter((line, index, all) => all.indexOf(line) === index).join('\n').slice(0, max);
+export function fromCompetitor(item: Any, id: string) {
+  const postage = item.shippingOptions?.[0];
+  return {
+    itemId: id, url: item.itemWebUrl?.split('?')[0] ?? 'https://www.ebay.co.uk/itm/' + id, title: plain(item.title), image: item.image?.imageUrl ?? null, seller: item.seller?.username ?? null,
+    price: Number(item.price?.value) || null, currency: item.price?.currency ?? null, condition: item.condition ?? null, conditionId: item.conditionId ?? null,
+    postage: postage ? Number(postage.shippingCost?.value ?? 0) : null, categoryId: item.categoryId ?? null, categoryName: item.categoryPath?.replaceAll('|', ' > ') ?? null,
+    sold: item.estimatedAvailabilities?.[0]?.estimatedSoldQuantity ?? null,
+    facts: (item.localizedAspects ?? []).map((aspect: Any) => ({ name: plain(aspect.name).slice(0, 65), value: plain(aspect.value).slice(0, 400) })).filter((fact: Any) => fact.name && fact.value).slice(0, 80),
+    text: wordsOf([item.shortDescription, item.description].filter(Boolean).join('<br>'))
+  };
+}
+
+// The words that sellers of the same thing use most in their titles, without brands and filler.
+const filler = new Set('the and for with from a an of in on to by or your you new uk gb usa us free fast delivery postage shipping seller stock sale best hot top quality high genuine item set pcs pc x'.split(' '));
+export function titleWords(titles: string[], brands: string[]) {
+  const avoid = new Set(brands.flatMap(brand => brand.toLowerCase().split(/[^\p{L}\p{N}]+/u)));
+  const seen = new Map<string, number>();
+  for (const title of titles) {
+    const words = title.toLowerCase().split(/[^\p{L}\p{N}.-]+/u).map(word => word.replace(/^[.-]+|[.-]+$/g, '')).filter(Boolean);
+    const found = new Set<string>();
+    words.forEach((word, at) => {
+      const good = (one?: string) => Boolean(one && one.length > 1 && !filler.has(one) && !avoid.has(one) && !/^\d+$/.test(one));
+      if (good(word) && word.length > 2) found.add(word);
+      if (good(word) && good(words[at + 1])) found.add(word + ' ' + words[at + 1]);
+    });
+    found.forEach(word => seen.set(word, (seen.get(word) ?? 0) + 1));
+  }
+  const least = Math.max(2, titles.length * 0.08);
+  return [...seen].filter(([, count]) => count >= least).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, 36).map(([word, count]) => ({ word, share: Math.round(count / titles.length * 100) }));
+}
+
+// ---------------------------------------------------------------- ChatGPT
+const spaced = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}.]+|\.(?!\d)|(?<!\d)\./gu, ' ').replace(/ +/g, ' ').trim();
+// A value counts only when the words it was taken from really are in the text. That keeps guesses out.
+export const isQuoted = (quote: unknown, text: string) => typeof quote === 'string' && spaced(quote).length >= 2 && (' ' + spaced(text) + ' ').includes(' ' + spaced(quote) + ' ');
+export const words = { type: 'string' };
+export const listed = (items: Any) => ({ type: 'array', items });
+export const shape = (properties: Record<string, Any>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+export function answerOf(response: Any) {
+  if (response?.status !== 'completed') return null;
+  const parts = (response.output ?? []).filter((entry: Any) => entry.type === 'message').flatMap((entry: Any) => entry.content ?? []);
+  if (parts.some((part: Any) => part.type === 'refusal')) return null;
+  try { return JSON.parse(parts.filter((part: Any) => part.type === 'output_text').map((part: Any) => part.text).join('')); } catch { return null; }
+}
+
 // ---------------------------------------------------------------- listings
 export const site = (marketplace: string) => marketplace === 'EBAY_BE' ? 'EBAY_BENL' : marketplace;
 const money = (value: unknown) => Number(value).toFixed(2);
@@ -148,7 +205,7 @@ function listingBody(content: Any, hosted: Record<string, string>) {
     product: {
       title: content.title, description: content.description, imageUrls: content.images.map(picture),
       aspects: content.specifics.map((entry: Any) => ({ name: entry.name, values: entry.values })),
-      categories: { primaryCategoryId: content.categoryId },
+      categories: { primaryCategoryId: content.categoryId, ...(content.secondCategoryId ? { secondaryCategoryId: content.secondCategoryId } : {}) },
       itemCondition: { conditionId: content.conditionId, ...(content.conditionDescription ? { conditionDescription: content.conditionDescription } : {}) }
     },
     listingItems: {
@@ -165,19 +222,50 @@ function listingBody(content: Any, hosted: Record<string, string>) {
   };
 }
 
+// Weight and size of the parcel. eBay wants all three sides or none, and weight in whole kilograms and grams.
+function parcelOf(parcel: Any) {
+  const { grams, length, width, height } = parcel ?? {};
+  const sides = Number(length) > 0 && Number(width) > 0 && Number(height) > 0;
+  if (!(Number(grams) > 0) && !sides) return null;
+  return { measurementSystem: 'METRIC', ...(Number(grams) > 0 ? { packageWeight: { majorUnit: Math.floor(Number(grams) / 1000), minorUnit: Number(grams) % 1000 } } : {}),
+    ...(sides ? { packageDimensions: { length: Number(length), width: Number(width), height: Number(height) } } : {}) };
+}
+// Subtitle, offers and the rest are only sent when they are used, so editing an older listing never clears them.
+function extraTerms(content: Any, varied: boolean) {
+  const { on, accept, decline } = content.offers ?? {};
+  return {
+    ...(content.subtitle ? { visualEnhancements: { subtitle: content.subtitle } } : {}),
+    // eBay takes offers on listings without options only.
+    ...(on && !varied ? { bestOfferTerms: { bestOfferEnabled: true, ...(Number(accept) > 0 ? { autoAcceptThreshold: money(accept) } : {}), ...(Number(decline) > 0 ? { autoDeclineThreshold: money(decline) } : {}) } } : {}),
+    ...(Number(content.limit) > 0 ? { buyerRestrictions: { quantityLimitPerBuyer: Number(content.limit) } } : {}),
+    ...(content.private ? { hideParticipation: true } : {}),
+    ...(content.vat != null && content.vat !== '' ? { taxTerms: { vatPercentage: Number(content.vat).toFixed(1) } } : {})
+  };
+}
+// Buy one at the full price, and more with a growing discount.
+export const multiBuy = (marketplace: string, item: string, title: string, tiers: Any[], now = Date.now()) => ({
+  name: ('Multi-buy ' + item + ' ' + title).slice(0, 90).trim(), marketplaceId: site(marketplace), promotionType: 'VOLUME_DISCOUNT', promotionStatus: 'SCHEDULED',
+  // eBay wants a start in the future.
+  startDate: new Date(now + 5 * 60000).toISOString(), endDate: new Date(now + 365 * 86400000).toISOString(), applyDiscountToSingleItemOnly: true,
+  inventoryCriterion: { inventoryCriterionType: 'INVENTORY_BY_VALUE', listingIds: [item] },
+  discountRules: [{ quantity: 1, percent: 0 }, ...tiers].map(tier => ({ ruleOrder: tier.quantity, discountSpecification: { minQuantity: tier.quantity }, discountBenefit: { percentageOffOrder: String(tier.percent) } }))
+});
+
 export function listingRequest(kind: string, target: string | null, marketplace: string, content: Any, hosted: Record<string, string>, key: string, checkOnly: boolean) {
   const { place, policies, ...body } = listingBody(content, hosted);
   const varied = Boolean(body.listingVariations);
+  const parcel = parcelOf(content.parcel);
   const listingTerms: Any = {
     ...(place.country ? { itemLocation: place } : {}),
-    ...(policies.shipping ? { fulfillmentTerms: { shippingTerms: { businessPolicy: { businessPolicyId: policies.shipping } } } } : {}),
+    ...(policies.shipping || parcel ? { fulfillmentTerms: { ...(policies.shipping ? { shippingTerms: { businessPolicy: { businessPolicyId: policies.shipping } } } : {}), ...(parcel ? { packageSpecifications: parcel } : {}) } } : {}),
     ...(policies.return ? { returnTerms: { businessPolicyId: policies.return } } : {}),
-    ...(policies.payment ? { paymentTerms: { businessPolicyId: policies.payment } } : {})
+    ...(policies.payment ? { paymentTerms: { businessPolicyId: policies.payment } } : {}),
+    ...extraTerms(content, varied)
   };
   const shared = { marketplace: site(marketplace), options: { operationMode: checkOnly ? 'VALIDATE' : 'EXECUTE' }, ...body };
   if (kind === 'create') {
     return { ...shared, idempotencyKey: key, ...(varied ? {} : { sku: content.sku }),
-      listingTerms: { ...listingTerms, listingFormat: 'FIXED_PRICE', lifecycleTerms: { listingDurationInDays: 'GTC' } } };
+      listingTerms: { ...listingTerms, listingFormat: 'FIXED_PRICE', lifecycleTerms: { listingDurationInDays: 'GTC', ...(content.startAt && Date.parse(content.startAt) > Date.now() ? { scheduledToStartAt: content.startAt } : {}) } } };
   }
   return { ...shared, listingIdentifier: { listingId: target }, ...(kind === 'relist' ? { idempotencyKey: key } : {}), ...(Object.keys(listingTerms).length ? { listingTerms } : {}) };
 }

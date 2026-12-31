@@ -12,7 +12,13 @@ Sign in as a Super Admin and open **eBay Reports & Listing → Setup**. It check
 5. **Test each account.** Reads one small thing from every area and changes nothing.
 6. **Allow live listing.** Off until you switch it on. List one trial item first.
 
-AliExpress needs its own app with Dropshipping access, the same redirect address, and the secrets `ALIEXPRESS_APP_KEY` and `ALIEXPRESS_APP_SECRET`. AliExpress has to approve the app. Everything except "Get product" works without it.
+## New Listing
+
+- Paste the eBay competitor link and the AliExpress link, then open the product, press View more under Specifications, copy the whole page (Ctrl + A, Ctrl + C) and paste it. AliExpress does not let our server read its pages, so nothing is fetched from there.
+- Item specifics: AliExpress first, then the competitor, and the rest stays empty. Brand, MPN, codes, model and country are never taken from the competitor; they are shown as a hint.
+- ChatGPT needs an OpenAI API key, saved on the Setup page. A specific that ChatGPT finds is only used when its words really are in one of the two texts.
+- The first picture can have two logos from 20 designs. eBay's picture policy bans added text on photos, so the choice that follows the rules is to put them in the description.
+- `ebay-listing-studio.sql` holds the database part, and `ebay-listing-studio-rollback.sql` undoes it.
 
 Keys go into Supabase secrets, never into these files.
 

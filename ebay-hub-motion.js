@@ -6,7 +6,7 @@ window.hubMotion = (() => {
     team: 'M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.5V6zM9 12l2 2 4-4', setup: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', monthly: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4', back: 'M19 12H5M11 6l-6 6 6 6',
     'new-listing': 'M12 5v14M5 12h14', listings: 'M20 12.5L12.5 20 4 11.5V4h7.5zM8 8h.01', orders: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9', messages: 'M4 5h16v11H9l-5 4z', health: 'M3 12h4l3-7 4 14 3-7h4',
     bank: 'M4 10l8-6 8 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18', reports: 'M5 20V10M12 20V4M19 20v-7', sync: 'M20 11a8 8 0 00-14-4.5L4 9M4 4v5h5M4 13a8 8 0 0014 4.5L20 15M20 20v-5h-5', close: 'M6 6l12 12M18 6L6 18', check: 'M5 12.5l4.5 4.5L19 7.5', wait: 'M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z',
-    out: 'M14 4h6v16h-6M10 8l-4 4 4 4M6 12h9', pause: 'M9 6v12M15 6v12', play: 'M8 5l11 7-11 7z', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', link: 'M10 14a4 4 0 006 .5l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6-.5l-3 3a4 4 0 006 6l1-1', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6'
+    out: 'M14 4h6v16h-6M10 8l-4 4 4 4M6 12h9', pause: 'M9 6v12M15 6v12', play: 'M8 5l11 7-11 7z', spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', link: 'M10 14a4 4 0 006 .5l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6-.5l-3 3a4 4 0 006 6l1-1', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6'
   };
   function icon(name) {
     const drawing = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

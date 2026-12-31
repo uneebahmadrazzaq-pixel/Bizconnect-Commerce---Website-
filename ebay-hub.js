@@ -139,8 +139,7 @@
   const switches = () => panel('For Super Admins', null, el('div', { class: 'hub-settings' },
     el('div', {}, el('b', {}, 'Listing on live eBay accounts'), el('p', {}, state.live_publishing ? 'On. People with permission can list, change and end real listings.' : 'Off. Listings can be prepared and checked, but nothing goes live until you switch this on.'),
       liveSwitch()),
-    el('div', {}, el('b', {}, 'AliExpress'), el('p', {}, state.aliexpress ? 'Connected. New Listing can read products from a link.' : 'Not connected. Connect it once, and every account can start a listing from an AliExpress link.'),
-      state.aliexpress ? button('Disconnect', async () => { if (window.confirm('Disconnect AliExpress for every account?')) { await server('disconnect-aliexpress'); await load(); show(); } }) : button('Connect AliExpress', async () => leave(await server('connect-aliexpress')), { class: 'hub-button primary' }))));
+    el('div', {}, el('b', {}, 'ChatGPT'), el('p', {}, 'Writes titles and descriptions, and looks for missing specifics.'), el('a', { class: 'hub-button', href: '#setup' }, 'Open Setup'))));
 
   function leave({ url, state: started }) {
     if (!url) return;
@@ -297,19 +296,37 @@
     if (location.hash === '#setup') show();
   }
 
+  // The key goes straight to the server function, which keeps it encrypted. It is never shown again.
+  const models = [['gpt-6-luna', 'GPT-6 Luna, the cheapest'], ['gpt-6.1-terra', 'GPT-6.1 Terra, better writing'], ['gpt-6.2-sol', 'GPT-6.2 Sol, best writing, costs more']];
+  function chatPanel(chat, ready, possible) {
+    const key = el('input', { type: 'password', autocomplete: 'off', spellcheck: false, placeholder: ready ? 'Saved. Paste a new key to replace it.' : 'sk-…', maxLength: 400 });
+    const model = select(models.some(([name]) => name === chat?.model) || !chat?.model ? models : [[chat.model, chat.model], ...models], chat?.model ?? 'gpt-6-luna');
+    const limit = el('input', { type: 'number', min: 0, max: 5000, step: 1, value: chat?.limit ?? 100 });
+    const form = el('form', { onsubmit: run(async () => {
+      if (!possible) throw new Error('Finish steps 1 and 2 first.');
+      await server('save-ai', { openai: key.value.trim() || null, model: model.value, limit: limit.value });
+      key.value = '';
+      await show();
+      say('ChatGPT is ready in New Listing.');
+    }) }, el('div', { class: 'hub-grid' }, field('OpenAI API key', key), field('Model', model), field('Uses for each person a day', limit)), el('div', { class: 'hub-row' }, el('button', { type: 'submit', class: 'hub-button primary' }, ready ? 'Save changes' : 'Connect ChatGPT'), outside('Get a key', 'https://platform.openai.com/api-keys'), outside('Add credit', 'https://platform.openai.com/settings/organization/billing/overview'),
+      ready && button('Disconnect', async () => { if (window.confirm('Disconnect ChatGPT for everyone?')) { await server('save-ai', { off: true }); await show(); } }, { class: 'hub-button danger' })));
+    return panel('ChatGPT', badge(ready ? 'Connected' : 'Not connected', ready ? 'good' : ''), el('p', {}, 'Everyone who makes listings can use it by pressing a ChatGPT button. A ChatGPT login or a Plus plan does not work for this: OpenAI needs an API key with its own credit. The key is kept encrypted and nobody can read it here.'), form);
+  }
+
   async function setup() {
     let database = Boolean(state);
     if (!database) try { await load(); database = true; } catch (error) { if (!missing(error)) throw error; }
     let checks = null, trouble = '';
     try { ({ checks } = await server('setup', {}, 30000)); } catch (error) { trouble = error.message; }
     const found = key => checks?.find(check => check.key === key);
+    const chat = database ? await rpc('hub_ai').catch(error => { if (!missing(error)) throw error; return null; }) : null;
     const keys = found('ebay-keys'), app = found('ebay-app');
     const list = state?.accounts ?? [];
     const connected = list.filter(account => account.status === 'connected');
     const passed = connected.filter(account => results.get(account.id)?.every(check => check.ok));
     const steps = [
       { title: 'Install the database', done: database, text: 'Copy the script, paste it into the Supabase SQL editor and press Run. It either finishes completely or changes nothing.', note: database ? 'Installed.' : 'Not installed yet.',
-        actions: () => [copyButton('Copy database script', async () => copyText((await fileText('listings.sql')).replace(/^commit;/m, '') + '\n' + (await fileText('ebay-hub.sql')).replace(/^begin;/m, ''), 'Database script copied.')), outside('Open SQL editor', project + 'sql/new')] },
+        actions: () => [copyButton('Copy database script', async () => copyText((await fileText('listings.sql')).replace(/^commit;/m, '') + '\n' + (await fileText('ebay-hub.sql')).replace(/^(begin|commit);/gm, '') + '\n' + (await fileText('ebay-listing-studio.sql')).replace(/^begin;/m, ''), 'Database script copied.')), outside('Open SQL editor', project + 'sql/new')] },
       { title: 'Deploy the server function', done: Boolean(checks), text: 'In Supabase choose Deploy a new function, then Via Editor. Name it ebay-listings, replace everything in the editor with the copied code, and deploy. Then open its settings and switch off “Verify JWT”. Do the same with ebay-account-deletion, which exists already: only replace its code.', note: checks ? 'It answers.' : trouble.includes('deployed') ? 'Not deployed yet.' : trouble,
         actions: () => [copyButton('Copy ebay-listings', async () => copyText(await functionText(), 'Function code copied.')), copyButton('Copy ebay-account-deletion', async () => copyText(await fileText('ebay-account-deletion.ts'), 'Function code copied.')), outside('Open functions', project + 'functions')] },
       { title: 'Add the eBay app keys', done: Boolean(keys?.ok && app?.ok), text: 'On eBay’s developer site open User Tokens for your Production keys, and check that the address below is the “auth accepted URL” and the “auth declined URL” of the redirect. The keys are kept in Supabase as the secrets EBAY_CLIENT_ID and EBAY_CLIENT_SECRET.', note: !checks ? 'Checked after step 2.' : keys.ok ? app.detail : keys.detail,
@@ -327,8 +344,8 @@
       head('Setup', button('Check again', async () => { state = null; await show(); }, {})),
       el('section', { class: 'hub-panel hub-progress' }, el('div', {}, el('h2', {}, done === steps.length ? 'Everything is ready' : done + ' of ' + steps.length + ' steps are done'), el('p', { class: 'hub-muted' }, done === steps.length ? 'You can add more accounts at any time.' : 'Next: ' + steps[current].title[0].toLowerCase() + steps[current].title.slice(1) + '.')), el('div', { class: 'hub-track', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': steps.length, 'aria-valuenow': done, 'aria-label': 'Setup progress' }, el('i', { style: 'width:' + done / steps.length * 100 + '%' }))),
       el('ol', { class: 'hub-steps' }, steps.map((step, index) => el('li', { class: step.done ? 'done' : index === current ? 'now' : '' }, el('span', { class: 'mark' }, step.done ? icon('check') : String(index + 1)), el('details', { open: index === current || (index === 4 && connected.length > 0) }, el('summary', {}, el('b', {}, step.title), el('span', { class: 'hub-muted' }, step.note)), el('p', {}, step.text), step.more?.(), el('div', { class: 'hub-row' }, step.actions()))))),
+      chatPanel(chat, found('chatgpt')?.ok === true, database && Boolean(checks)),
       panel('Not needed for the first test', null, el('div', { class: 'hub-settings' },
-        extra('AliExpress', found('aliexpress-account')?.ok, 'Fills in new listings from a product link. Create a Dropshipping app on AliExpress, use the same redirect address, and save ALIEXPRESS_APP_KEY and ALIEXPRESS_APP_SECRET as secrets.', outside('Open AliExpress developer site', 'https://openservice.aliexpress.com/'), found('aliexpress-keys')?.ok && !found('aliexpress-account')?.ok && button('Connect AliExpress', async () => leave(await server('connect-aliexpress')), { class: 'hub-button primary' })),
         extra('Google Sheet', list.some(account => account.sheet), 'Link it inside an account, under Orders.', copyButton('Copy sheet script', async () => copyText(await fileText('ebay-orders-sheet.gs'), 'Sheet script copied.'))))),
       panel('Working from another country', null, el('div', { class: 'hub-prose' },
         el('p', {}, 'Your team can use this website from Pakistan for UK and US accounts. Orders, listings and messages travel between our server and eBay, using the permission the owner gave. eBay does not see the computers of the people who work here.'),
