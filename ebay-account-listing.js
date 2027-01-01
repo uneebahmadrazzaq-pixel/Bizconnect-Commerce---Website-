@@ -75,7 +75,7 @@ window.hubListing = (() => {
     loadDrafts().then(drafts => draftBox.replaceChildren(table('Drafts', ['', 'Title', 'Status', 'Price', 'Changed', ''], drafts.map(draft => [draft.image ? small(draft.image, { class: 'hub-thumb' }) : '', el('span', {}, draft.title || 'No title yet', draft.note && el('small', {}, draft.note)), badge(...(status[draft.status] ?? [draft.status])), draft.price === null ? '—' : money(draft.price, draft.currency), ago(draft.updated_at), button('Open', () => openDraft(draft.id), { 'aria-label': 'Open ' + (draft.title || 'draft') })]), 'No drafts.'))).catch(error => draftBox.replaceChildren(el('p', { class: 'hub-muted' }, error.message)));
     return [
       account.permissions.includes('create') && el('section', { class: 'hub-panel hub-begin' }, el('div', {}, el('h2', {}, 'Start a new listing'), field('eBay competitor link', rival), field('AliExpress product link', supplier), el('div', { class: 'hub-row' }, make, without, button('Start with an empty form', async () => openDraft(await rpc('listing_create', { p_store: account.id })))), notice),
-        el('aside', {}, el('h3', {}, 'What happens next'), el('ol', {}, ['Pictures, options, specifics and description come from AliExpress. The title comes from the eBay listing, which also fills the gaps.', 'You pick a first picture and a description design.', 'You set the price and press List.'].map(text => el('li', {}, text))))),
+        el('aside', {}, el('h3', {}, 'What happens next'), el('ol', {}, ['Pictures, options, specifics and description come from AliExpress. The title comes from the eBay listing, which also fills the gaps.', 'The main picture gets its logos, and you pick a description design.', 'You set the price and press List.'].map(text => el('li', {}, text))))),
       panel('Not on eBay yet', null, draftBox)
     ];
   }
@@ -90,7 +90,7 @@ window.hubListing = (() => {
     content.offers ??= { on: false, accept: null, decline: null };
     content.parcel ??= { grams: null, length: null, width: null, height: null };
     const had = content.studio ?? {}, last = remembered.read('design') ?? {}, place = remembered.read('place-' + account.id) ?? {};
-    const design = content.studio = { look: studio.looks[had.look] || had.look === 'own' ? had.look : content.description && !had.parts ? 'own' : studio.looks[last.look] ? last.look : 'studio', accent: studio.looks[had.look] && had.accent ? had.accent : '', parts: had.parts ?? null, logo: { ready: had.logo?.ready ?? null, keys: had.logo?.picture ? had.logo.keys ?? [] : [], picture: had.logo?.picture ?? null }, origins: had.origins ?? null, cost: had.cost ?? priced.get(id) ?? null, fee: had.fee ?? last.fee ?? null, postage: had.postage ?? null };
+    const design = content.studio = { look: studio.looks[had.look] || had.look === 'own' ? had.look : content.description && !had.parts ? 'own' : studio.looks[last.look] ? last.look : 'studio', accent: studio.looks[had.look] && had.accent ? had.accent : '', parts: had.parts ?? null, logo: { on: had.logo?.on ?? (draft.kind === 'create' || Boolean(had.logo?.picture)), style: had.logo?.style ?? 0, keys: had.logo?.picture ? had.logo.keys ?? [] : [], picture: had.logo?.picture ?? null }, origins: had.origins ?? null, cost: had.cost ?? priced.get(id) ?? null, fee: had.fee ?? last.fee ?? null, postage: had.postage ?? null };
     // A new listing starts with the usual 1, 2 and 3 percent for buying more and an advert at 4 percent. All of it can be changed.
     content.multibuy ??= [];
     const sell = design.sell = { multi: true, off: [1, 2, 3], advert: true, rate: 4, ...had.sell };
@@ -150,20 +150,24 @@ window.hubListing = (() => {
     async function firstDraft() {
       if (locked || draft.kind !== 'create' || !source) return;
       const own = studio.makeTitle(source);
+      const first = !design.parts;
       if (!content.title || content.title === own) setTitle(source.competitor?.title || own);
-      if (untouched || !design.parts) design.parts = studio.firstParts(own || content.title, source);
+      if (untouched || !design.parts) design.parts = studio.firstParts(content.title || own, source);
       await colourFromPicture();
-      drawWordsOfDescription(); drawLooks(); drawPreview(); drawReady();
+      drawWordsOfDescription(); drawLooks(); drawPreview();
+      await dress().catch(error => say(error.message, true));
       touched(); await save();
-      if (source.title) say('Filled in from your links. Pick a first picture and set the price.');
+      if (source.title && first) say('Filled in from your links. Check it and set the price.');
     }
 
     // ------------------------------------------------ pictures and logos
     const pictures = el('div', { class: 'hub-pictures' });
     const isLogo = url => Boolean(design.logo.picture && design.logo.picture.url === url);
-    const drawPictures = () => pictures.replaceChildren(...content.images.map((url, index) => el('figure', {}, small(url, { alt: 'Picture ' + (index + 1) }), el('figcaption', {}, index === 0 ? el('b', {}, isLogo(url) ? 'Main, with logos' : 'Main picture') : el('button', { type: 'button', class: 'hub-button', disabled: locked, 'aria-label': 'Make picture ' + (index + 1) + ' the main picture', onclick: () => { content.images.splice(index, 1); content.images.unshift(url); pictureChanged(); } }, 'Make main'),
-      el('button', { type: 'button', class: 'hub-button', disabled: locked, 'aria-label': 'Remove picture ' + (index + 1), onclick: () => { content.images.splice(index, 1); if (isLogo(url)) Object.assign(design.logo, { picture: null, ready: null, keys: [] }); pictureChanged(); } }, 'Remove')))), content.images.length ? '' : el('p', { class: 'hub-empty' }, 'No pictures yet.'));
-    const pictureChanged = () => { touched(); drawPictures(); drawReady(); drawPreview(); };
+    const tool = (label, work, more = {}) => el('button', { type: 'button', class: 'hub-button', disabled: locked, onclick: run(work), ...more }, label);
+    const drawPictures = () => pictures.replaceChildren(...content.images.map((url, index) => el('figure', {}, small(url, { alt: 'Picture ' + (index + 1) }), el('figcaption', {}, index === 0 ? el('b', {}, 'Main picture') : tool('Make main', () => { content.images.splice(index, 1); content.images.unshift(url); pictureChanged(); }, { 'aria-label': 'Make picture ' + (index + 1) + ' the main picture' }),
+      index === 0 && !locked && (design.logo.on ? [tool('Logo colour', async () => { design.logo.style = (design.logo.style + 1) % window.listingLogos.styles.length; say('Changing the logos…'); await dress(true); say('Logos: ' + window.listingLogos.styles[design.logo.style].name + '.'); }), tool('No logos', async () => { design.logo.on = false; await dress(); })] : tool('Add logos', async () => { design.logo.on = true; say('Adding the logos…'); await dress(); say('Logos added.'); })),
+      tool('Remove', () => { content.images.splice(index, 1); pictureChanged(); }, { 'aria-label': 'Remove picture ' + (index + 1) })))), content.images.length ? '' : el('p', { class: 'hub-empty' }, 'No pictures yet.'));
+    const pictureChanged = () => { touched(); drawPictures(); drawPreview(); dressLater(); };
     const pictureLink = el('input', { type: 'url', placeholder: 'https://… address of another picture', 'aria-label': 'Address of another picture', disabled: locked });
     const base64 = blob => new Promise((done, failed) => { const reader = new FileReader(); reader.onload = () => done(reader.result.split(',')[1]); reader.onerror = () => failed(new Error('The picture could not be read.')); reader.readAsDataURL(blob); });
     const files = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true, hidden: true, onchange: run(async event => {
@@ -180,68 +184,51 @@ window.hubListing = (() => {
     }) });
     const upload = el('button', { type: 'button', class: 'hub-button', disabled: locked, onclick: () => files.click() }, 'Upload pictures');
 
-    // Why a logo is not true for this listing. What is not chosen yet counts as not true.
-    const untrue = () => {
-      const shipping = policies?.shipping?.find(policy => policy.id === content.policies.shipping);
-      return { free: shipping?.free ? null : 'needs a free delivery policy', home: content.location.country === home ? null : 'needs the item to be in ' + (home === 'GB' ? 'the UK' : home), new: String(content.conditionId) === '1000' ? null : 'needs the condition New' };
-    };
     const firstPicture = () => design.logo.picture && content.images[0] === design.logo.picture.url ? design.logo.picture.from : content.images[0];
     const plainPictures = () => content.images.map(url => isLogo(url) ? design.logo.picture.from : url).filter((url, index, all) => all.indexOf(url) === index);
     // The server gives the picture without its hidden details, and in a form whose colours may be read.
     const loaded = new Map();
     const photo = url => { if (!loaded.has(url)) { const coming = server('picture', { store: account.id, url }).then(async ({ type, data }) => { const image = new Image(); image.src = 'data:' + type + ';base64,' + data; await image.decode(); return image; }); coming.catch(() => loaded.delete(url)); loaded.set(url, coming); } return loaded.get(url); };
-    const readyBox = el('div', { class: 'hub-templates', role: 'group', 'aria-label': 'Main picture' });
     async function colourFromPicture() { const url = firstPicture(); if (url && !design.accent) try { design.accent = studio.colourOf(await photo(url)); } catch {} }
-    async function drawReady() {
-      const url = firstPicture();
-      if (!url || locked) { readyBox.replaceChildren(locked ? '' : el('p', { class: 'hub-muted' }, 'Add a picture first.')); return; }
-      if (!readyBox.childElementCount) readyBox.replaceChildren(el('p', { class: 'hub-muted' }, 'Making your pictures…'));
-      let image; try { [image] = await Promise.all([photo(url), document.fonts.load('800 20px THICCCBOI').catch(() => {})]); } catch { readyBox.replaceChildren(el('p', { class: 'hub-muted' }, 'This picture could not be loaded. Choose another main picture.')); return; }
-      if (firstPicture() !== url) return;
-      const colour = studio.colourOf(image), why = untrue();
-      readyBox.replaceChildren(...[null, ...studio.ready.keys()].map(index => { const canvas = el('canvas', { 'aria-hidden': 'true' }), name = index === null ? 'No logos' : studio.ready[index].name; studio.drawReady(canvas, image, index, index === null ? [] : studio.readyWords(index, why), home, { longest: 420, colour });
-        return el('button', { type: 'button', 'aria-pressed': String((design.logo.picture ? design.logo.ready : null) === index), onclick: run(() => useReady(index)) }, canvas, el('span', {}, name)); }));
-    }
-    // The original is kept. The main picture becomes a copy of it with the logos.
-    async function useReady(index) {
-      const { picture } = design.logo, original = firstPicture(), keys = index === null ? [] : studio.readyWords(index, untrue());
-      if (index === null) {
-        if (picture) content.images = content.images.map(url => url === picture.url ? picture.from : url).filter((url, at, all) => all.indexOf(url) === at);
-        Object.assign(design.logo, { ready: null, picture: null, keys });
-      } else {
-        say('Saving your main picture…');
-        const canvas = studio.drawReady(document.createElement('canvas'), await photo(original), index, keys, home);
+    // Free Shipping goes when the chosen postage policy is not free, and the flag when the item is in another country.
+    const logoKeys = () => [(!content.policies.shipping || !policies || policies.shipping?.find(policy => policy.id === content.policies.shipping)?.free) && 'free', (!content.location.country || content.location.country === home) && 'stock'].filter(Boolean);
+    // The main picture is a copy with the logos. The picture itself is kept, and comes back when they go or another one becomes the main picture.
+    async function dressNow(again) {
+      if (locked) return;
+      const logo = design.logo, keys = logo.on ? logoKeys() : [], old = logo.picture;
+      if (old ? !again && content.images[0] === old.url && keys.join() === logo.keys.join() : !keys.length) return;
+      if (old) content.images = content.images.map(url => url === old.url ? old.from : url).filter((url, at, all) => all.indexOf(url) === at);
+      Object.assign(logo, { picture: null, keys: [] });
+      const from = content.images[0];
+      if (keys.length && from) {
+        let image; try { image = await photo(from); } catch { drawPictures(); throw new Error('The logos could not be put on this picture. Choose another main picture.'); }
+        const canvas = await window.listingLogos.draw(document.createElement('canvas'), image, { style: logo.style, colour: studio.colourOf(image), shipping: keys.includes('free') && ['FREE', 'SHIPPING', 'van'], country: keys.includes('stock') && home });
         const { url } = await server('upload-picture', { store: account.id, data: await base64(await new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.95))) });
-        content.images = [url, ...content.images.filter(address => address !== original && address !== picture?.url)];
-        Object.assign(design.logo, { ready: index, picture: { url, from: original }, keys });
-        say('Main picture ready.');
+        if (content.images[0] !== from) return dressNow(true);
+        content.images[0] = url;
+        Object.assign(logo, { picture: { url, from }, keys });
       }
-      touched(); drawPictures(); drawReady();
+      touched(); drawPictures(); drawPreview();
     }
+    let dressing = Promise.resolve();
+    const dress = again => dressing = dressing.catch(() => {}).then(() => dressNow(again));
+    const dressLater = () => { dress().catch(error => say(error.message, true)); };
 
     // ------------------------------------------------ title and search words
     const letters = el('small', {});
-    const title = input(content, 'title', { maxLength: 80, oninput: event => { content.title = event.target.value; touched(); countLetters(); drawWords(); } });
+    const title = input(content, 'title', { maxLength: 80, oninput: event => retitle(event.target.value) });
     const countLetters = () => { letters.textContent = title.value.length + ' of 80 letters' + (title.value.length && title.value.length < 60 ? '. Longer titles are found by more searches.' : ''); };
-    const setTitle = text => { title.value = text.slice(0, 80); content.title = title.value; touched(); countLetters(); drawWords(); };
+    // The description always carries the title, so it changes with it.
+    const retitle = text => { const before = content.title; content.title = text; if (before && text && design.parts?.intro?.includes(before)) { design.parts.intro = design.parts.intro.replaceAll(before, text); drawWordsOfDescription(); } touched(); countLetters(); drawPreview(); };
+    const setTitle = text => { title.value = text.slice(0, 80); retitle(title.value); };
     const subtitle = input(content, 'subtitle', { maxLength: 55 });
-    const wordBox = el('div', { class: 'hub-words' }), ideas = el('div', {});
-    const inTitle = word => (' ' + title.value.toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, ' ') + ' ').includes(' ' + word + ' ');
-    function drawWords() {
-      wordBox.replaceChildren(...marketWords.slice(0, 24).map(({ word, share }) => el('button', { type: 'button', 'aria-pressed': String(inTitle(word)), disabled: locked, title: share + '% of similar listings use this', onclick: () => {
-        if (inTitle(word)) return;
-        const longer = (title.value.trim() + ' ' + word.replace(/(^| )\p{L}/gu, first => first.toUpperCase())).trim();
-        if (longer.length > 80) { say('That does not fit in 80 letters. Take another word out first.', true); return; }
-        setTitle(longer);
-      } }, word, el('small', {}, share + '%'))));
-    }
+    const ideas = el('div', {});
     async function loadWords() {
       const search = (content.title || source?.competitor?.title || source?.title || '').split(/\s+/).slice(0, 6).join(' ');
       if (!search) throw new Error('Write a title or add a source first.');
       const found = await server('words', { store: account.id, search, category: content.categoryId });
-      wordBox.hidden = false;
       marketWords = found.words; marketPrices = found.prices;
-      drawWords(); drawMarket();
+      drawMarket();
     }
     const writeTitle = async () => {
       if (!marketWords.length) await loadWords().catch(() => {});
@@ -253,7 +240,7 @@ window.hubListing = (() => {
 
     // ------------------------------------------------ category, condition and item specifics
     const specifics = el('div', {});
-    const condition = select([['', 'Choose a condition'], ...(content.conditionId ? [[content.conditionId, 'Condition ' + content.conditionId]] : [])], content.conditionId, { disabled: locked, onchange: event => { content.conditionId = event.target.value; touched(); drawReady(); } });
+    const condition = select([['', 'Choose a condition'], ...(content.conditionId ? [[content.conditionId, 'Condition ' + content.conditionId]] : [])], content.conditionId, { disabled: locked, onchange: event => { content.conditionId = event.target.value; touched(); } });
     const categoryName = el('b', {}, content.categoryName || 'None chosen');
     let aspects = [];
     const quotes = new Map();
@@ -302,14 +289,25 @@ window.hubListing = (() => {
       };
       const order = list => list.map((aspect, at) => [aspect, at]).sort(([a, x], [b, y]) => (b.searches ?? 0) - (a.searches ?? 0) || Number(b.recommended) - Number(a.recommended) || x - y).map(([aspect]) => aspect);
       const needed = order(all.filter(aspect => aspect.required)), others = order(all.filter(aspect => !aspect.required)), empty = all.filter(aspect => !aspect.fixed && !valueOf(aspect.name)?.values.length);
-      const newName = el('input', { placeholder: 'Name, for example Wattage', maxLength: 65, 'aria-label': 'Name of your own specific' });
+      const newName = el('input', { placeholder: 'Name, for example Wattage', maxLength: 65, 'aria-label': 'Name of your own specific' }), newValue = el('input', { placeholder: 'Value, for example 5 W', maxLength: 65, 'aria-label': 'Value of your own specific' });
+      const addOwn = run(() => {
+        const name = newName.value.trim(), value = newValue.value.trim();
+        if (!name || !value) { (name ? newValue : newName).focus(); throw new Error(name ? 'Write the value too.' : 'Write a name first, for example Wattage.'); }
+        if (traitNames().includes(name.toLowerCase())) throw new Error(name + ' is already one of the options of this listing.');
+        // What eBay already asks for is filled in there, so nothing is in the list twice.
+        const there = all.find(aspect => aspect.name.toLowerCase() === name.toLowerCase())?.name ?? valueOf(name)?.name ?? name;
+        setSpecific(there, [value], 'you'); touched(); drawSpecifics(); drawPreview();
+        [...specifics.querySelectorAll('.hub-spec b')].find(label => label.textContent === there)?.closest('.hub-spec').scrollIntoView({ block: 'center' });
+        say(there + ' is added.');
+      });
+      for (const box of [newName, newValue]) box.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addOwn(event); } });
       const facts = (source?.facts ?? []).filter(fact => ![...all, ...extra].some(entry => studio.same(fact.name, entry.name)) && !traitNames().includes(fact.name.toLowerCase()));
       specifics.replaceChildren(...[!aspects.length && el('p', { class: 'hub-muted' }, 'Choose a category to see the specifics eBay asks for.'),
         needed.length && [el('h3', {}, 'Required'), ...needed.map(aspect => row(aspect.name, aspect))],
         others.length && [el('h3', {}, 'Additional (optional)'), el('p', { class: 'hub-muted' }, 'Buyers also search for these details.'), ...others.map(aspect => row(aspect.name, aspect))],
         extra.map(entry => row(entry.name)),
         facts.length && !locked && [el('h3', {}, 'AliExpress also says'), el('div', { class: 'hub-words' }, facts.map(fact => el('button', { type: 'button', onclick: () => { setSpecific(fact.name, [fact.value.slice(0, 65)], 'supplier'); touched(); drawSpecifics(); } }, fact.name + ': ' + fact.value)))],
-        !locked && el('div', { class: 'hub-row' }, empty.length ? el('button', { type: 'button', class: 'hub-button', onclick: () => { empty.forEach(aspect => setSpecific(aspect.name, [/^(mpn|ean|upc|isbn|gtin|manufacturer part number)$/i.test(aspect.name) ? 'Does not apply' : /^brand$/i.test(aspect.name) ? 'Unbranded' : 'See in description'], 'you')); touched(); drawSpecifics(); } }, 'Fill ' + empty.length + ' empty with “See in description”') : null, newName, el('button', { type: 'button', class: 'hub-button', onclick: () => { const name = newName.value.trim(); if (name && !valueOf(name)) { content.specifics.push({ name, values: [] }); drawSpecifics(); } } }, 'Add your own'))].flat().filter(Boolean));
+        !locked && el('div', { class: 'hub-row' }, empty.length ? el('button', { type: 'button', class: 'hub-button', onclick: () => { empty.forEach(aspect => setSpecific(aspect.name, [/^(mpn|ean|upc|isbn|gtin|manufacturer part number)$/i.test(aspect.name) ? 'Does not apply' : /^brand$/i.test(aspect.name) ? 'Unbranded' : 'See in description'], 'you')); touched(); drawSpecifics(); } }, 'Fill ' + empty.length + ' empty with “See in description”') : null), !locked && [el('h3', {}, 'Add your own'), el('div', { class: 'hub-row hub-own' }, newName, newValue, el('button', { type: 'button', class: 'hub-button', onclick: addOwn }, 'Add'))]].flat().filter(Boolean));
     }
     async function findMissing() {
       const missing = known().filter(aspect => !valueOf(aspect.name)?.values.length);
@@ -329,7 +327,7 @@ window.hubListing = (() => {
         condition.value = found.conditions.some(entry => String(entry.id) === String(content.conditionId)) ? content.conditionId : '';
       }
       if (!locked && !had.origins) fillSpecifics();
-      drawSpecifics(); drawReady(); drawPreview(); summary();
+      drawSpecifics(); drawPreview(); summary();
     }
     const categoryPicker = (chosen, placeholder) => {
       const results = el('div', { class: 'hub-options' }), search = el('input', { type: 'search', placeholder, 'aria-label': 'Search for a category', disabled: locked });
@@ -344,10 +342,12 @@ window.hubListing = (() => {
     const preview = el('iframe', { class: 'hub-preview', title: 'Description preview', sandbox: '' });
     const lookBox = el('div', { class: 'hub-looks', role: 'group', 'aria-label': 'Description designs' }), words = el('div', {});
     // Until someone edits it, the first description follows the title and the sources.
-    let untouched = !had.parts?.points?.length;
-    const parts = () => { design.parts ??= studio.firstParts(studio.makeTitle(source) || content.title || '', source); return design.parts; };
+    // One from before this was marked is known by its first words and its points, which are still the supplier's.
+    const older = () => { const own = studio.makeTitle(source), fresh = studio.firstParts(content.title, source).points; return Boolean(own && had.parts.headline && had.parts.intro?.startsWith(own) && had.parts.points.every((point, at) => point.text === fresh[at]?.text)); };
+    let untouched = !had.parts?.points?.length || (had.parts.auto ?? older());
+    const parts = () => { design.parts ??= studio.firstParts(content.title || studio.makeTitle(source) || '', source); return design.parts; };
     const rendered = () => design.look === 'own' ? content.description ?? '' : describeIn(design.look);
-    const describeIn = look => { const [main, ...rest] = plainPictures(); return studio.describe({ look, accent: design.accent, title: content.title, parts: { support: last.support, hours: last.hours, ...parts() }, specifics: filled(), pictures: [...rest, main].filter(Boolean) }); };
+    const describeIn = look => { const [main, ...rest] = plainPictures(); return studio.describe({ look, accent: design.accent, title: content.title, parts: { support: last.support, hours: last.hours, ...parts() }, specifics: studio.allFacts(filled(), source, content.variations?.traits), pictures: [...rest, main].filter(Boolean) }); };
     let drawing;
     const minis = new Map(), paper = html => '<!doctype html><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><body style="margin:12px;background:#fff">' + html;
     const drawPreview = () => { clearTimeout(drawing); drawing = setTimeout(() => { preview.srcdoc = paper(rendered()); minis.forEach((frame, look) => { frame.srcdoc = paper(describeIn(look)); }); }, 350); };
@@ -358,11 +358,11 @@ window.hubListing = (() => {
     function drawWordsOfDescription() {
       if (design.look === 'own') { words.replaceChildren(field('Description', el('textarea', { rows: 14, disabled: locked, value: shownText, oninput: event => { content.description = simple ? toHTML(event.target.value) : event.target.value; touched(); drawPreview(); } }), 'Your own text or HTML, without a design.')); return; }
       const now = parts();
-      const area = (label, key, rows, read, note) => field(label, el('textarea', { rows, disabled: locked, value: read ? read.out(now[key]) : now[key] ?? '', oninput: event => { untouched = false; now[key] = read ? read.in(event.target.value) : event.target.value; touched(); drawPreview(); } }), note);
+      const area = (label, key, rows, read, note) => field(label, el('textarea', { rows, disabled: locked, value: read ? read.out(now[key]) : now[key] ?? '', oninput: event => { untouched = now.auto = false; now[key] = read ? read.in(event.target.value) : event.target.value; touched(); drawPreview(); } }), note);
       const always = (label, key, usual) => field(label, el('textarea', { rows: 3, disabled: locked, value: now[key] ?? last[key] ?? usual, oninput: event => { now[key] = last[key] = event.target.value; touched(); drawPreview(); } }));
       const lines = { out: list => (list ?? []).join('\n'), in: text => text.split('\n').map(line => line.trim()).filter(Boolean) };
       const pairs = { out: list => (list ?? []).map(point => [point.name, point.text].filter(Boolean).join(': ')).join('\n'), in: text => text.split('\n').map(line => line.trim()).filter(Boolean).map(line => { const at = line.indexOf(':'); return at > 0 && at < 60 ? { name: line.slice(0, at).trim(), text: line.slice(at + 1).trim() } : { name: '', text: line }; }) };
-      words.replaceChildren(area('Short name', 'headline', 1), area('Introduction', 'intro', 4), area('Features, one on each line', 'points', 7, pairs, 'Put the short name first, then a colon.'), el('div', { class: 'hub-grid' }, area('Good for, one on each line', 'uses', 4, lines), area('In the box, one on each line', 'included', 4, lines)), area('Safety or care', 'care', 2), el('div', { class: 'hub-grid' }, always('Customer support', 'support', studio.support), always('Working hours', 'hours', studio.hours)));
+      words.replaceChildren(area('Introduction', 'intro', 8), area('Features, one on each line', 'points', 14, pairs, 'Put the short name first, then a colon.'), el('div', { class: 'hub-grid' }, area('Good for, one on each line', 'uses', 4, lines), area('In the box, one on each line', 'included', 4, lines)), area('Safety or care', 'care', 2), el('div', { class: 'hub-grid' }, always('Customer support', 'support', studio.support), always('Working hours', 'hours', studio.hours)));
     }
     function drawLooks() {
       minis.clear();
@@ -422,7 +422,7 @@ window.hubListing = (() => {
 
     // ------------------------------------------------ delivery, returns and place
     const policyFields = el('div', { class: 'hub-grid' }), paymentField = el('div', {}), returnField = el('div', { class: 'hub-grid' });
-    const places = { country: input(content.location, 'country', { maxLength: 2, placeholder: 'GB', oninput: event => { event.target.value = event.target.value.toUpperCase(); content.location.country = event.target.value; touched(); drawReady(); } }), city: input(content.location, 'city', { maxLength: 100 }), postalCode: input(content.location, 'postalCode', { maxLength: 12 }) };
+    const places = { country: input(content.location, 'country', { maxLength: 2, placeholder: 'GB', oninput: event => { event.target.value = event.target.value.toUpperCase(); content.location.country = event.target.value; touched(); if (event.target.value.length !== 1) dressLater(); } }), city: input(content.location, 'city', { maxLength: 100 }), postalCode: input(content.location, 'postalCode', { maxLength: 12 }) };
     // The first listing made here starts where the account's live listings are.
     async function placeFromLive() {
       if (locked || draft.kind !== 'create' || content.location.country || !account.permissions.includes('view_listings')) return;
@@ -430,13 +430,13 @@ window.hubListing = (() => {
       const live = rows[0] && await rpc('listing_live', { p_store: account.id, p_item: rows[0].item_id }), found = (live?.content ?? live)?.location;
       if (!found?.country || content.location.country) return;
       for (const key of Object.keys(places)) { content.location[key] = found[key] ?? ''; places[key].value = content.location[key]; }
-      touched(); drawReady();
+      touched(); dressLater();
     }
     const about = { shipping: policy => [policy.free ? 'free' : policy.cost ? money(policy.cost, account.currency) : null, policy.days != null ? 'sent in ' + policy.days + 'd' : null], return: policy => [policy.accepted ? (policy.days ? policy.days + ' days' : null) : policy.accepted === false ? 'no returns' : null], payment: () => [] };
     const drawPolicies = () => {
       // One policy of a kind leaves nothing to choose. Otherwise the last used one comes back.
       if (policies && !locked && draft.kind === 'create') for (const key of ['shipping', 'return', 'payment']) if (!content.policies[key]) content.policies[key] = policies[key]?.length === 1 ? policies[key][0].id : policies[key]?.find(policy => policy.id === place.policies?.[key])?.id ?? '';
-      const boxes = [['shipping', 'Postage policy'], ['return', 'Returns policy'], ['payment', 'Payment policy']].map(([key, label]) => field(label, select([['', policies ? 'Choose' : 'Loading…'], ...(policies?.[key] ?? []).map(policy => { const more = about[key](policy).filter(Boolean).join(', '); return [policy.id, policy.name + (more ? ' (' + more + ')' : '')]; })], content.policies[key], { disabled: locked, onchange: event => { content.policies[key] = event.target.value; touched(); drawReady(); } })));
+      const boxes = [['shipping', 'Postage policy'], ['return', 'Returns policy'], ['payment', 'Payment policy']].map(([key, label]) => field(label, select([['', policies ? 'Choose' : 'Loading…'], ...(policies?.[key] ?? []).map(policy => { const more = about[key](policy).filter(Boolean).join(', '); return [policy.id, policy.name + (more ? ' (' + more + ')' : '')]; })], content.policies[key], { disabled: locked, onchange: event => { content.policies[key] = event.target.value; touched(); dressLater(); } })));
       policyFields.replaceChildren(boxes[0]); returnField.replaceChildren(boxes[1]); paymentField.replaceChildren(boxes[2]);
     };
     const begins = el('input', { type: 'datetime-local', disabled: locked, value: content.startAt ? new Date(Date.parse(content.startAt) - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '', oninput: event => { content.startAt = event.target.value ? new Date(event.target.value).toISOString() : ''; touched(); } });
@@ -450,8 +450,7 @@ window.hubListing = (() => {
       [!known().some(aspect => aspect.required && !valueOf(aspect.name)?.values.length), 'details', 'Fill in the needed specifics'], [design.look !== 'own' ? Boolean(parts().intro || parts().points.length) : Boolean(content.description), 'description', 'Write the description'],
       [Number.isFinite(lowest()) && lowest() > 0, 'price', 'Set a price'], [content.variations?.items?.length ? content.variations.items.some(item => Number(item.quantity) > 0) : Number(content.quantity) > 0, 'price', 'Set a quantity'],
       ...(draft.kind === 'create' ? [[Boolean(content.policies.shipping), 'delivery', 'Choose the postage policy'], [Boolean(content.policies.payment), 'price', 'Choose the payment policy'], [Boolean(content.location.country && (content.location.city || content.location.postalCode)), 'preferences', 'Say where the item is'], [Boolean(content.policies.return), 'preferences', 'Choose the returns policy']] : []),
-      [rising(), 'price', 'Make each multi-buy discount bigger'], [draft.kind === 'revise' || !sell.advert || Number(sell.rate) >= 2, 'faster', 'Ad rate from 2%'],
-      ...design.logo.keys.map(key => [untrue()[studio.phrases[key]?.needs], key]).filter(([why]) => why).map(([why, key]) => [false, 'pictures', 'The logo “' + studio.phraseText(key, home) + '” ' + why])];
+      [rising(), 'price', 'Make each multi-buy discount bigger'], [draft.kind === 'revise' || !sell.advert || Number(sell.rate) >= 2, 'faster', 'Ad rate from 2%']];
     function summary() {
       const open = missingNow().filter(([done]) => !done);
       todo.replaceChildren(...(open.length ? [el('b', {}, open.length + ' left:'), ...open.slice(0, 3).map(([, section, text]) => el('button', { type: 'button', onclick: () => document.querySelector('#part-' + section).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, text)), open.length > 3 ? el('span', { class: 'hub-muted' }, '+ ' + (open.length - 3)) : ''] : [icon('check'), el('b', { class: 'ready' }, 'Ready to list')]));
@@ -488,7 +487,7 @@ window.hubListing = (() => {
       close();
     }
     const list = button({ create: 'List on eBay', revise: 'Update on eBay', relist: 'Relist on eBay' }[draft.kind], async () => {
-      await save();
+      await dress(); await save();
       showProblems([]);
       const many = content.variations?.items?.length;
       const price = many ? many + ' options from ' + money(lowest(), account.currency) : money(content.price, account.currency);
@@ -497,9 +496,9 @@ window.hubListing = (() => {
       try { await finish(await server('list', { id, revision: draft.revision })); } finally { draft = { ...draft, ...(await rpc('listing_draft', { p_id: id }).catch(() => ({}))) }; }
     }, { class: 'hub-button primary' });
 
-    drawSources(); drawPictures(); drawReady(); countLetters(); drawSpecifics(); drawLooks(); drawWordsOfDescription(); drawPreview(); drawPricing(); drawMulti(); drawMarket(); drawPolicies(); summary();
+    drawSources(); drawPictures(); countLetters(); drawSpecifics(); drawLooks(); drawWordsOfDescription(); drawPreview(); drawPricing(); drawMulti(); drawMarket(); drawPolicies(); summary();
     // These need eBay, so the form opens first and they follow.
-    Promise.allSettled([loadCategory(), placeFromLive(), content.title || source ? loadWords() : null, server('policies', { store: account.id }).then(found => { policies = found; drawPolicies(); drawReady(); summary(); }), locked ? null : loadWords().catch(() => {})]).then(outcome => { const failed = outcome.find(entry => entry.status === 'rejected'); if (failed) say(failed.reason.message, true); return (!had.parts || source && content.title === studio.makeTitle(source)) ? firstDraft() : colourFromPicture().then(() => { markColour(); drawPreview(); }); }).catch(error => say(error.message, true));
+    Promise.allSettled([loadCategory(), placeFromLive(), content.title || source ? loadWords() : null, server('policies', { store: account.id }).then(found => { policies = found; drawPolicies(); dressLater(); summary(); }), locked ? null : loadWords().catch(() => {})]).then(outcome => { const failed = outcome.find(entry => entry.status === 'rejected'); if (failed) say(failed.reason.message, true); if (locked) return; if (source && draft.kind === 'create' && (!had.parts || untouched)) return firstDraft(); const clean = !dirty; return colourFromPicture().then(() => { markColour(); drawPreview(); return dress(); }).then(() => clean && dirty ? save() : null); }).catch(error => say(error.message, true));
 
     const everything = askAI('Do it all with ChatGPT', async () => {
       say('ChatGPT is looking for missing specifics…'); await findMissing();
@@ -514,8 +513,8 @@ window.hubListing = (() => {
       el('div', { class: 'hub-head' }, el('div', {}, el('h1', {}, { create: 'Complete your listing', revise: 'Edit your listing', relist: 'Relist' }[draft.kind]), sourceBox), el('div', { class: 'hub-row' }, useAI && everything, el('button', { type: 'button', class: 'hub-button', onclick: () => { if (!dirty || window.confirm('Leave without saving?')) { dirty = false; close(); } } }, 'All drafts'))),
       problems,
       el('div', { class: 'hub-form' },
-        section('pictures', 'Photos', pictures, files, !locked && el('div', { class: 'hub-row' }, upload, pictureLink, button('Add from link', () => { if (!/^https:\/\/\S+$/.test(pictureLink.value)) throw new Error('Paste an address that starts with https://.'); content.images.push(pictureLink.value.trim()); pictureLink.value = ''; pictureChanged(); })), !locked && [el('h3', {}, 'Main picture'), el('p', { class: 'hub-muted' }, 'Press the one you want. The product is never covered. eBay’s rules do not allow logos on photos, and “Best Seller” or “Fast Delivery” must be true.'), readyBox]),
-        section('title', 'Title', field('Item title', title, letters), el('div', { class: 'hub-grid' }, field('Subtitle (optional)', subtitle, 'eBay charges extra.'), !content.variations && field('Custom label (SKU)', input(content, 'sku', { maxLength: 50 }))), el('p', { class: 'hub-muted' }, 'Words in similar listings. Press one to add it.'), wordBox, useAI && el('div', { class: 'hub-row' }, askAI('More titles', writeTitle)), ideas),
+        section('pictures', 'Photos', pictures, files, !locked && el('div', { class: 'hub-row' }, upload, pictureLink, button('Add from link', () => { if (!/^https:\/\/\S+$/.test(pictureLink.value)) throw new Error('Paste an address that starts with https://.'); content.images.push(pictureLink.value.trim()); pictureLink.value = ''; pictureChanged(); }))),
+        section('title', 'Title', field('Item title', title, letters), el('div', { class: 'hub-grid' }, field('Subtitle (optional)', subtitle, 'eBay charges extra.'), !content.variations && field('Custom label (SKU)', input(content, 'sku', { maxLength: 50 }))), useAI && el('div', { class: 'hub-row' }, askAI('More titles', writeTitle)), ideas),
         section('category', 'Item category', el('div', { class: 'hub-two' }, el('div', {}, el('h3', {}, 'First category'), el('p', {}, categoryName), ...categoryPicker(async entry => { content.categoryId = entry.id; content.categoryName = entry.name; categoryName.textContent = entry.name; had.origins = null; await loadCategory(); }, 'Another category: what is it?')),
           el('div', {}, el('h3', {}, 'Second category (optional)'), el('p', {}, secondName), ...categoryPicker(async entry => { content.secondCategoryId = entry.id; content.secondCategoryName = entry.name; secondName.textContent = entry.name; }, 'eBay may charge for it'), !locked && button('No second category', () => { content.secondCategoryId = ''; content.secondCategoryName = ''; secondName.textContent = 'None'; touched(); })))),
         section('details', 'Item specifics', useAI && el('div', { class: 'hub-row' }, askAI('Find missing ones', findMissing)), codes, specifics),

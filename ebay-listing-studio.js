@@ -1,4 +1,4 @@
-// What New Listing needs to turn two sources into one listing: reading a copied product page, filling in specifics, picture logos and description designs.
+// What New Listing needs to turn two sources into one listing: reading a copied product page, filling in specifics, picture colours and description designs.
 window.listingStudio = (() => {
   // ---------------------------------------------------------------- a copied AliExpress page
   const tidy = text => String(text ?? '').replace(/\s+/g, ' ').trim();
@@ -97,40 +97,6 @@ window.listingStudio = (() => {
     return { supplier, competitor, safe };
   }
 
-  // ---------------------------------------------------------------- ready first pictures
-  // "needs" says when a logo is true. A logo that is not true for the listing is never used.
-  const phrases = {
-    'best-seller': { text: 'Best Seller', icon: 'crown', needs: 'claim' }, 'fast-delivery': { text: 'Fast Delivery', icon: 'van', needs: 'claim' }, 'free-delivery': { text: 'Free Delivery', icon: 'van', needs: 'free' }, 'home-stock': { text: 'UK Stock', icon: 'flag', needs: 'home' },
-    popular: { text: 'Popular Choice', icon: 'heart', needs: 'claim' }, quality: { text: 'Quality Checked', icon: 'tick', needs: 'claim' }, 'brand-new': { text: 'Brand New', icon: 'star', needs: 'new' }
-  };
-  const phraseText = (key, country) => country && country !== 'GB' ? phrases[key].text.replace('UK', country) : phrases[key].text;
-  // Each place takes the first of its logos that is true.
-  const ready = [
-    { name: 'Seal and label', shapes: ['seal', 'pill'], words: [['best-seller'], ['fast-delivery']] },
-    { name: 'White cards', shapes: ['card', 'card'], words: [['home-stock', 'best-seller'], ['free-delivery', 'fast-delivery']] },
-    { name: 'Labels', shapes: ['pill', 'pill'], words: [['best-seller'], ['free-delivery', 'fast-delivery']] },
-    { name: 'Side tags', shapes: ['tag', 'tag'], words: [['home-stock', 'popular'], ['fast-delivery']] },
-    { name: 'White seal', shapes: ['pale', 'pill'], words: [['quality'], ['home-stock', 'fast-delivery']] },
-    { name: 'Seal and card', shapes: ['seal', 'card'], words: [['popular'], ['free-delivery', 'fast-delivery']] },
-    { name: 'Line below', strip: 'dark', words: [['home-stock', 'quality'], ['best-seller'], ['free-delivery', 'fast-delivery']] },
-    { name: 'White line below', strip: 'light', words: [['quality'], ['home-stock', 'popular'], ['free-delivery', 'fast-delivery']] }
-  ];
-  const readyWords = (index, untrue) => ready[index].words.reduce((chosen, options) => [...chosen, options.find(key => !untrue[phrases[key].needs] && !chosen.includes(key))].filter(Boolean), []);
-  const icons = {
-    heart: 'M12 21S3 15 3 8.5C3 5.5 5.3 4 7.5 4 9.5 4 11 5 12 7c1-2 2.5-3 4.5-3C18.7 4 21 5.5 21 8.5 21 15 12 21 12 21z', star: 'M12 1.5l3.2 7 7.6.7-5.8 5 1.8 7.5L12 17.7l-6.8 4 1.8-7.5-5.8-5 7.6-.7z', crown: 'M2 7l5 4.5L12 3l5 8.5L22 7l-2.2 11H4.2zM4.2 19.5h15.6V22H4.2z', tick: 'M9.3 20L2 12.7l3-3 4.3 4.3L19 4.3l3 3z',
-    van: 'M1 5h13.5v12.2H9.6a3.4 3.4 0 00-6.7 0H1zM16 8.2h4l3.6 4.2v4.8h-1.5a3.4 3.4 0 00-6.1-1.6zM6.25 15.6a2.3 2.3 0 110 4.6 2.3 2.3 0 010-4.6zM18.8 15.6a2.3 2.3 0 110 4.6 2.3 2.3 0 010-4.6z'
-  };
-  function unionFlag(pen, x, y, w, h) {
-    pen.save(); pen.beginPath(); pen.roundRect(x, y, w, h, h * 0.14); pen.clip(); pen.fillStyle = '#012169'; pen.fillRect(x, y, w, h);
-    const lines = (colour, thick, list) => { pen.strokeStyle = colour; pen.lineWidth = thick * h; list.forEach(([a, b, c, d]) => { pen.beginPath(); pen.moveTo(x + a * w, y + b * h); pen.lineTo(x + c * w, y + d * h); pen.stroke(); }); };
-    const [cross, plus] = [[[0, 0, 1, 1], [0, 1, 1, 0]], [[0.5, 0, 0.5, 1], [0, 0.5, 1, 0.5]]];
-    lines('#fff', 0.2, cross); lines('#c8102e', 0.07, cross); lines('#fff', 0.34, plus); lines('#c8102e', 0.2, plus); pen.restore();
-  }
-  const iconWide = (name, far) => name === 'flag' ? far * 1.35 : far;
-  function drawIcon(pen, name, x, y, far, colour, country) {
-    if (name === 'flag' && country === 'GB') { unionFlag(pen, x - far * 0.675, y - far * 0.43, far * 1.35, far * 0.86); return; }
-    pen.save(); pen.translate(x - far / 2, y - far / 2); pen.scale(far / 24, far / 24); pen.fillStyle = colour; pen.fill(new Path2D(icons[name] ?? icons.tick)); pen.restore();
-  }
   // ---- colours that belong to the picture
   const hex = ([h, s, l]) => { const a = s * Math.min(l, 1 - l), part = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + part(0) + part(8) + part(4); };
   const pixels = (image, size) => { const canvas = document.createElement('canvas'); canvas.width = canvas.height = size; const pen = canvas.getContext('2d', { willReadFrequently: true }); pen.fillStyle = '#fff'; pen.fillRect(0, 0, size, size); pen.drawImage(image, 0, 0, size, size); return pen.getImageData(0, 0, size, size).data; };
@@ -150,68 +116,6 @@ window.listingStudio = (() => {
     const h = (Math.atan2(best.y, best.x) * 180 / Math.PI + 360) % 360;
     return hex([h, Math.min(0.72, Math.max(0.42, best.s / best.weight)), h > 40 && h < 190 ? 0.25 : 0.31]);
   }
-  // How much is going on in a part of the picture (0 to 1 on each side). Logos go where there is least.
-  function busyness(image) {
-    const size = 72; let data; try { data = pixels(image, size); } catch { return () => 0; }
-    const grey = Array.from({ length: size * size }, (_, at) => (data[at * 4] * 0.3 + data[at * 4 + 1] * 0.59 + data[at * 4 + 2] * 0.11) / 255);
-    return (x, y, w, h) => { let sum = 0, count = 0; for (let row = Math.floor(y * size); row < Math.min(size - 1, (y + h) * size); row++) for (let col = Math.floor(x * size); col < Math.min(size - 1, (x + w) * size); col++) { const at = row * size + col; sum += Math.abs(grey[at] - grey[at + 1]) + Math.abs(grey[at] - grey[at + size]); count++; } return count ? sum / count : 1; };
-  }
-  const face = (pen, size) => { pen.font = '800 ' + size + 'px THICCCBOI, "Arial Black", Arial, sans-serif'; };
-  // Draws the whole untouched picture. Logos go in its emptiest corners, or on a line under it.
-  function drawReady(canvas, image, index, keys, country, { longest = Infinity, colour = colourOf(image) } = {}) {
-    const design = ready[index], scale = Math.min(1, longest / Math.max(image.naturalWidth, image.naturalHeight));
-    const wide = Math.round(image.naturalWidth * scale), tall = Math.round(image.naturalHeight * scale), side = Math.min(wide, tall), line = design?.strip ? Math.round(wide * 0.115) : 0;
-    canvas.width = wide; canvas.height = tall + line;
-    const pen = canvas.getContext('2d');
-    pen.fillStyle = '#fff'; pen.fillRect(0, 0, wide, tall + line); pen.drawImage(image, 0, 0, wide, tall);
-    if (!design) return canvas;
-    pen.textBaseline = 'middle'; pen.textAlign = 'left';
-    const texts = keys.map(key => phraseText(key, country));
-    if (design.strip) {
-      const dark = design.strip === 'dark', ink = dark ? '#ffffff' : colour;
-      pen.fillStyle = dark ? colour : '#ffffff'; pen.fillRect(0, tall, wide, line);
-      if (!dark) { pen.fillStyle = colour; pen.fillRect(0, tall, wide, Math.max(1, line * 0.05)); }
-      const cell = wide / keys.length, far = line * 0.4;
-      let letters = line * 0.33; face(pen, letters);
-      letters *= Math.min(1, ...texts.map((text, at) => (cell * 0.8 - iconWide(phrases[keys[at]].icon, far) - far * 0.35) / pen.measureText(text).width)); face(pen, letters);
-      keys.forEach((key, at) => { const icon = iconWide(phrases[key].icon, far), width = icon + far * 0.35 + pen.measureText(texts[at]).width, x = cell * at + (cell - width) / 2, y = tall + line * 0.52; drawIcon(pen, phrases[key].icon, x + icon / 2, y, far, ink, country); pen.fillStyle = ink; pen.fillText(texts[at], x + icon + far * 0.35, y + letters * 0.04); if (at) { pen.globalAlpha = 0.3; pen.fillRect(cell * at, tall + line * 0.28, Math.max(1, wide / 700), line * 0.46); pen.globalAlpha = 1; } });
-      return canvas;
-    }
-    const boxes = keys.map((key, at) => {
-      const shape = design.shapes[at], icon = phrases[key].icon;
-      if (shape === 'seal' || shape === 'pale') return { shape, key, text: texts[at], icon, w: side * 0.205, h: side * 0.205 };
-      const h = side * (shape === 'card' ? 0.088 : 0.078), letters = h * 0.42, far = h * 0.5; face(pen, letters);
-      return { shape, key, text: texts[at], icon, h, letters, far, w: h * 0.42 + iconWide(icon, far) + h * 0.24 + pen.measureText(texts[at]).width + h * 0.52 };
-    });
-    const busy = busyness(image), gap = side * 0.028, corners = ['tl', 'tr', 'bl', 'br'];
-    const spot = (box, corner) => { const edge = box.shape === 'tag' ? 0 : gap; return [corner[1] === 'r' ? wide - box.w - edge : edge, corner[0] === 'b' ? tall - box.h - gap : gap]; };
-    const cost = (box, corner) => { const [x, y] = spot(box, corner); return busy(x / wide, y / tall, box.w / wide, box.h / tall); };
-    // The usual places win when it makes little difference.
-    let best = null;
-    for (const one of corners) for (const two of corners) if (one !== two) { const total = cost(boxes[0], one) + (boxes[1] ? cost(boxes[1], two) : 0) + (one === 'tl' ? 0 : 0.006) + (two === 'br' ? 0 : 0.006); if (!best || total < best.total) best = { total, at: [one, two] }; }
-    boxes.forEach((box, number) => {
-      const corner = best.at[number], [x, y] = spot(box, corner), { shape, w, h } = box, white = shape === 'card' || shape === 'pale', ink = white ? colour : '#ffffff';
-      pen.save();
-      pen.shadowColor = 'rgba(15,20,30,.28)'; pen.shadowBlur = side * 0.014; pen.shadowOffsetY = side * 0.004;
-      pen.fillStyle = white ? '#ffffff' : colour; pen.beginPath();
-      if (shape === 'seal' || shape === 'pale') pen.arc(x + w / 2, y + h / 2, w / 2, 0, Math.PI * 2);
-      else if (shape === 'tag') pen.roundRect(x, y, w, h, corner[1] === 'r' ? [h * 0.3, 0, 0, h * 0.3] : [0, h * 0.3, h * 0.3, 0]);
-      else pen.roundRect(x, y, w, h, shape === 'card' ? h * 0.24 : h / 2);
-      pen.fill(); pen.shadowColor = 'transparent';
-      if (shape === 'seal' || shape === 'pale') {
-        pen.strokeStyle = ink; pen.globalAlpha = 0.75; pen.lineWidth = w * 0.012; pen.beginPath(); pen.arc(x + w / 2, y + h / 2, w * 0.445, 0, Math.PI * 2); pen.stroke(); pen.globalAlpha = 1;
-        const words = box.text.split(' '); let letters = w * 0.17; face(pen, letters); letters *= Math.min(1, w * 0.72 / Math.max(...words.map(word => pen.measureText(word).width))); face(pen, letters);
-        drawIcon(pen, box.icon, x + w / 2, y + h * 0.27, w * 0.17, ink, country); pen.textAlign = 'center'; pen.fillStyle = ink;
-        words.forEach((word, row) => pen.fillText(word, x + w / 2, y + h * 0.5 + row * letters * 1.12 + (words.length === 1 ? letters * 0.5 : 0)));
-      } else {
-        const icon = iconWide(box.icon, box.far); face(pen, box.letters);
-        drawIcon(pen, box.icon, x + h * 0.42 + icon / 2, y + h / 2, box.far, ink, country); pen.fillStyle = white ? '#1c2430' : ink; pen.fillText(box.text, x + h * 0.42 + icon + h * 0.24, y + h * 0.52);
-      }
-      pen.restore();
-    });
-    return canvas;
-  }
-
   // ---------------------------------------------------------------- description designs
   const safe = text => String(text ?? '').replace(/[&<>"]/g, sign => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[sign]);
   const looks = { studio: { name: 'Studio', pictures: 4 }, fresh: { name: 'Fresh', pictures: 4 }, story: { name: 'Story', pictures: 5 }, premium: { name: 'Premium dark', pictures: 5 }, gallery: { name: 'Gallery', pictures: 6 }, magazine: { name: 'Magazine', pictures: 6 }, words: { name: 'No pictures', pictures: 0 } };
@@ -229,7 +133,6 @@ window.listingStudio = (() => {
     const points = (parts.points ?? []).filter(point => point.name || point.text).map(point => ({ name: point.name || point.text, text: point.name && point.text !== point.name ? point.text ?? '' : '' }));
     const uses = (parts.uses ?? []).filter(Boolean), box = (parts.included ?? []).filter(Boolean), intro = String(parts.intro ?? '').split(/\n+/).map(entry => entry.trim()).filter(Boolean);
     const facts = specifics.filter(entry => entry.values?.length && !/^(see in description|does not apply)$/i.test(entry.values.join())).slice(0, 30).map(entry => [entry.name, entry.values.join(', ')]), figures = figuresOf(facts);
-    const short = parts.headline && parts.headline !== title ? parts.headline : '';
     const dark = look === 'premium', serif = look === 'premium' || look === 'magazine', letters = serif ? 'Georgia,\'Times New Roman\',serif' : '\'Helvetica Neue\',Helvetica,Arial,sans-serif';
     const text = dark ? '#d5dae1' : soft, strong = dark ? '#ffffff' : ink, tint = dark ? blend(main, '#ffffff', 0.62) : main, rule = dark ? '#333a45' : line, weight = serif ? 400 : 700, curve = { studio: 16, fresh: 22, story: 12, gallery: 14, words: 14 }[look] ?? 0;
     let number = 0;
@@ -250,11 +153,10 @@ window.listingStudio = (() => {
     const care = parts.care ? part(head('Please note') + `<p style="margin:0;font-size:15px;line-height:1.7;color:${text}">${safe(parts.care)}</p>`, 'padding-top:0') : '';
     const help = (ground, colour, quiet) => { const cells = [[ 'Customer support', parts.support ?? support], ['Our working hours', parts.hours ?? hours]].filter(([, entry]) => entry).map(([name, entry]) => `<div style="font-family:${letters};font-size:19px;font-weight:${weight};color:${colour};margin-bottom:8px">${name}</div><div style="font-size:15px;line-height:1.7;color:${quiet}">${safe(entry)}</div>`); return cells.length ? `<div style="padding:34px;background:${ground};${look === 'magazine' ? `border-top:1px solid ${ink}` : ''}">${columns(cells, { wide: 260, gap: 36, grow: [2, 1] })}</div>` : ''; };
     const h1 = (colour, size, align = 'left') => `<h1 style="margin:0;font-family:${letters};font-size:${size}px;line-height:1.25;font-weight:${weight};letter-spacing:${serif ? 0 : '-.5px'};color:${colour};text-align:${align}">${safe(title)}</h1>`;
-    const sub = (colour, align = 'left') => short ? `<div style="margin:14px 0 0;font-size:18px;line-height:1.45;font-weight:${serif ? 400 : 700};color:${colour};text-align:${align}">${safe(short)}</div>` : '';
     const lit = blend(main, '#ffffff', 0.85), fade = `background:${main};background:linear-gradient(135deg,${blend(main, '#000000', 0.18)},${bright})`;
     let body;
     if (look === 'fresh') body = [
-      `<div style="${fade};padding:46px 30px 120px;text-align:center">${h1('#ffffff', 30, 'center')}${sub(lit, 'center')}</div>`,
+      `<div style="${fade};padding:46px 30px 120px;text-align:center">${h1('#ffffff', 30, 'center')}</div>`,
       `<div style="max-width:620px;margin:-86px auto 0;padding:0 24px">${photo(pics[0], `border:8px solid #ffffff;box-sizing:border-box;box-shadow:0 12px 34px rgba(20,30,45,.16)`)}</div>`,
       part(`<div style="max-width:680px;margin:0 auto;text-align:center">${words(17)}</div>${figures.length > 1 ? `<div style="height:22px"></div>${big(pale, main, soft)}` : ''}`),
       part(points.length && head('Why you’ll like it', true) + columns(points.map(entry => framed(`<div style="margin-bottom:14px">${tick(main, '#ffffff', 38)}</div>${point(entry)}`, '#ffffff')), { wide: points.length % 3 ? 330 : 240, gap: 18 }), `background:${pale}`),
@@ -265,13 +167,13 @@ window.listingStudio = (() => {
       const rows = Math.max(1, pics.length - 1), each = Math.ceil(points.length / rows), chapters = pics.slice(1).map((url, at) => [url, points.slice(at * each, at * each + each)]);
       const rest = pics.length > 1 ? [] : points;
       body = [
-        part(h1(ink, 34, 'center') + sub(main, 'center') + `<div style="max-width:660px;margin:20px auto 0;text-align:center">${words(17)}</div>`, 'padding-bottom:30px'),
+        part(h1(ink, 34, 'center') + `<div style="max-width:660px;margin:20px auto 0;text-align:center">${words(17)}</div>`, 'padding-bottom:30px'),
         pics[0] && `<div style="padding:0 34px">${photo(pics[0])}</div>`, part(big(ink, '#ffffff', '#b8c0cb'), 'padding-bottom:10px'),
         ...chapters.map(([url, some], at) => { const picture = photo(url), said = some.length ? some.map((entry, index) => `<div style="${index ? 'margin-top:22px' : ''}"><div style="width:44px;height:4px;background:${main};margin-bottom:14px"></div>${point(entry, { size: 21 })}</div>`).join('') : ''; return said ? part(columns(at % 2 ? [said, picture] : [picture, said], { align: 'center', gap: 44 }), 'padding-top:26px;padding-bottom:26px') : part(picture, 'padding-top:26px;padding-bottom:26px'); }),
         part(rest.length && head('Features') + rest.map(entry => `<div style="margin-bottom:18px">${point(entry)}</div>`).join('')),
         part(spec && head('Specifications') + spec, `background:#f5f6f8`), part(pair('#ffffff', `border:1px solid ${line}`)), care, help(ink, '#ffffff', '#b8c0cb')];
     } else if (look === 'premium') body = [
-      part(columns([`${h1('#ffffff', 34)}${sub(tint)}<div style="width:60px;height:2px;background:${tint};margin:24px 0"></div>${words(16)}`, photo(pics[0])], { align: 'center', gap: 44 }), 'padding-top:54px;padding-bottom:54px'),
+      part(columns([`${h1('#ffffff', 34)}<div style="width:60px;height:2px;background:${tint};margin:24px 0"></div>${words(16)}`, photo(pics[0])], { align: 'center', gap: 44 }), 'padding-top:54px;padding-bottom:54px'),
       figures.length > 1 && `<div style="padding:8px 34px;border-top:1px solid ${rule};border-bottom:1px solid ${rule}">${big('transparent', '#ffffff', tint)}</div>`,
       part(points.length && head('Features') + columns(points.map(entry => `<div style="border-top:1px solid ${tint};padding-top:18px">${point(entry, { size: 20 })}</div>`), { wide: points.length % 3 ? 330 : 240, gap: 34 })),
       pics[1] && part(columns([photo(pics[1]), photo(pics[2])], { gap: 16 }), 'padding-top:0'),
@@ -280,24 +182,24 @@ window.listingStudio = (() => {
     else if (look === 'gallery') {
       const cards = pics.slice(1).map((url, at) => [url, points[at]]), more = points.slice(cards.length);
       body = [
-        `<div style="padding:34px;background:${main}">${h1('#ffffff', 30)}${sub(lit)}</div>`, pics[0] && `<div style="padding:34px 34px 0">${photo(pics[0])}</div>`,
+        `<div style="padding:34px;background:${main}">${h1('#ffffff', 30)}</div>`, pics[0] && `<div style="padding:34px 34px 0">${photo(pics[0])}</div>`,
         part(columns([words(17), big(pale, main, soft, '', 160)], { align: 'center', gap: 34 })),
         part(cards.length && head('See it up close') + columns(cards.map(([url, entry]) => `<div style="height:100%;box-sizing:border-box;border:1px solid ${line};border-radius:${curve}px;overflow:hidden;background:#ffffff">${photo(url, 'border-radius:0')}${entry ? `<div style="padding:20px 22px 24px">${point(entry)}</div>` : ''}</div>`), { wide: 330, gap: 20 }), 'padding-top:0'),
         part(more.length && columns(more.map(entry => `${tick()}<div style="margin-top:12px">${point(entry)}</div>`), { wide: 230 }), 'padding-top:0'),
         part(spec && head('Specifications') + spec, `background:${pale}`), part(pair(pale)), care, help(main, '#ffffff', lit)];
     } else if (look === 'magazine') body = [
-      part(`<div style="border-top:6px solid ${main};padding-top:28px">${h1(ink, 40)}${sub(main)}</div>`, 'padding-bottom:28px'), pics[0] && photo(pics[0]),
+      part(`<div style="border-top:6px solid ${main};padding-top:28px">${h1(ink, 40)}</div>`, 'padding-bottom:28px'), pics[0] && photo(pics[0]),
       part(columns([`<div style="font-family:${letters};font-size:21px;line-height:1.6;color:${ink}">${safe(intro.join(' '))}</div>`])),
       pics[1] && columns([photo(pics[1]), photo(pics[2])], { gap: 0 }),
       part(points.length && head('Why choose it') + points.map((entry, at) => `<div style="border-top:1px solid #d5dae1;padding:22px 0">${columns([`<div style="font-family:${letters};font-size:38px;line-height:1;color:${main}">${at + 1}</div>`, point(entry, { size: 21 })], { wide: 60, gap: 20, grow: ['0', '1'] })}</div>`).join('')),
       pics[3] && photo(pics[3]), part(spec && head('In figures') + spec), pics[4] && columns([photo(pics[4]), photo(pics[5])], { gap: 0 }),
       part(pair('#ffffff', `border:1px solid #d5dae1`)), care, help('#ffffff', ink, soft)];
     else if (look === 'words') body = [
-      `<div style="${fade};padding:48px 34px;border-radius:${curve}px ${curve}px 0 0">${h1('#ffffff', 32)}${sub(lit)}</div>`, part(columns([words(17), big(pale, main, soft, '', 160)], { align: 'center', gap: 34 })),
+      `<div style="${fade};padding:48px 34px;border-radius:${curve}px ${curve}px 0 0">${h1('#ffffff', 32)}</div>`, part(columns([words(17), big(pale, main, soft, '', 160)], { align: 'center', gap: 34 })),
       part(points.length && head('Features') + columns(points.map(entry => framed(`<div style="margin-bottom:12px">${tick()}</div>${point(entry)}`, '#ffffff', `border:1px solid ${line};`)), { wide: 300, gap: 18 }), `background:${pale}`),
       part(spec && head('Specifications') + spec), part(pair(pale), 'padding-top:0'), care, help(ink, '#ffffff', '#b8c0cb')];
     else body = [
-      part(columns([`${h1(ink, 32)}${sub(main)}<div style="height:16px"></div>${words(16)}`, photo(pics[0], `box-shadow:0 14px 36px rgba(20,30,45,.14)`)], { align: 'center', gap: 40 }), `background:${pale};padding-top:48px;padding-bottom:48px`),
+      part(columns([`${h1(ink, 32)}<div style="height:16px"></div>${words(16)}`, photo(pics[0], `box-shadow:0 14px 36px rgba(20,30,45,.14)`)], { align: 'center', gap: 40 }), `background:${pale};padding-top:48px;padding-bottom:48px`),
       part(big('#ffffff', main, soft, `border:1px solid ${line};`), 'padding-bottom:0'),
       part(columns([points.length && head('Key features') + points.map(entry => `<div style="display:flex;margin-bottom:22px"><div style="flex:0 0 46px">${tick()}</div><div style="flex:1;min-width:0">${point(entry)}</div></div>`).join(''), pics[1] && photo(pics[1]) + (pics[2] ? `<div style="height:20px"></div>${photo(pics[2])}` : '')], { gap: 40, align: 'center' })),
       part(columns([spec && head('Specifications') + spec]), `background:#f5f6f8`), part(columns([photo(pics[3]), (box.length || uses.length) && `${box.length ? head('What’s in the box') + list(box) : ''}${uses.length ? `<div style="height:22px"></div>${head('Made for')}${pills(pale, main)}` : ''}`], { align: 'center', gap: 40 })), care, help(main, '#ffffff', lit)];
@@ -325,22 +227,51 @@ window.listingStudio = (() => {
     return title.replace(/ (for|with|and)$/i, '');
   }
   const boxHeading = /^(package (includes?|contents?)|packing list|what.?s (in the box|included)|in the box|box contents?|included)\s*[:：]?$/i;
-  const brief = text => { const cut = text.slice(0, 62); return text.length > 62 ? cut.slice(0, cut.lastIndexOf(' ')).replace(/ (for|with|and|\d+)$/i, '') : text; };
+  const joined = items => items.length > 1 ? items.slice(0, -1).join(', ') + ' and ' + items.at(-1) : items[0] ?? '';
+  // "Water Level Window" becomes "water level window". LED and 304 stay.
+  const inSentence = text => text.replace(/\p{Lu}\p{Ll}+/gu, word => word.toLowerCase());
+  // eBay cuts a value after 65 letters. What is cut in the middle is left out.
+  const wholeValue = value => value.length >= 63 && value.includes(',') ? value.slice(0, value.lastIndexOf(',')) : value;
+  // What is filled in, and then everything else that both pages say. Who made it is never taken from another seller.
+  function allFacts(filled, source, hidden = []) {
+    const all = filled.map(entry => ({ name: entry.name, values: entry.values.map(wholeValue) })), more = (entry, own) => {
+      if (!entry.name || !entry.value || useless.test(entry.value) || /personali|^unit |bundle/i.test(entry.name) || (!own && personal.test(entry.name)) || [...all, ...hidden.map(name => ({ name }))].some(other => same(other.name, entry.name))) return;
+      all.push({ name: entry.name, values: [inEnglish(wholeValue(entry.value))] });
+    };
+    (source?.facts ?? []).forEach(entry => more(entry, true)); (source?.competitor?.facts ?? []).forEach(entry => more(entry, false));
+    return all;
+  }
   function firstParts(title, source) {
     const lines = text => String(text ?? '').split('\n').map(line => tidy(line)).filter(Boolean);
     const own = lines(source?.text), rival = source?.competitor, facts = [...(source?.facts ?? []), ...(rival?.facts ?? [])];
-    const fact = (...names) => inEnglish(facts.find(entry => names.some(name => same(entry.name, name)))?.value ?? '');
+    const fact = (...names) => inEnglish(wholeValue(facts.find(entry => names.some(name => same(entry.name, name)))?.value ?? '')), several = (...names) => fact(...names).split(/\s*[,/]\s*/).filter(Boolean);
     // "Name: a sentence" is how suppliers write their selling points.
-    const points = own.map(line => /^([^:：]{3,60})[:：]\s*(.{15,})$/.exec(line)).filter(Boolean).map(([, name, text]) => ({ name: tidy(name), text: tidy(text) })).slice(0, 8);
-    const rest = own.filter(line => line.length > 60 && !/^[^:：]{3,60}[:：]/.test(line)).slice(0, 2);
-    if (points.length < 3) for (const entry of facts) if (points.length < 7 && !personal.test(entry.name) && !points.some(point => same(point.name, entry.name)) && !/personali|unit/i.test(entry.name)) points.push({ name: entry.name, text: inEnglish(entry.value) });
-    const kind = fact('Type').toLowerCase(), made = fact('Material'), holds = fact('Capacity'), power = fact('Power Source'), features = fact('Features').split(/\s*,\s*/).filter(Boolean).slice(0, 3).join(', ');
-    const sentences = [title && title + '.', [made && 'Made of ' + made.toLowerCase(), holds && (made ? 'with a capacity of ' : 'Capacity ') + holds, power && (made || holds ? 'powered by ' : 'Powered by ') + power].filter(Boolean).join(', '), features && 'It has: ' + features + '.'].filter(Boolean).map(line => /[.!]$/.test(line) ? line : line + '.');
-    const uses = [...new Set([fact('Suitable For'), kind && fact('Room') && fact('Room') + ' use'].filter(Boolean).flatMap(value => value.split(/\s*,\s*/)))].slice(0, 8);
-    const contents = text => { const list = lines(text), at = list.findIndex(line => boxHeading.test(line)); if (at < 0) return []; const found = []; for (const line of list.slice(at + 1, at + 9)) { const item = tidy(line.replace(/^[^\p{L}\p{N}]+/u, '')); if (!/^(\d|1x|x\d|a )/i.test(item) || item.length > 90) break; found.push(item); } return found; };
+    const points = own.map(line => /^([^:：]{3,60})[:：]\s*(.{15,})$/.exec(line)).filter(Boolean).map(([, name, text]) => ({ name: tidy(name), text: tidy(text) })).slice(0, 10);
+    const rest = own.filter(line => line.length > 60 && !/^[^:：]{3,60}[:：]/.test(line)).slice(0, 5);
+    const made = inSentence(fact('Material')), holds = fact('Capacity', 'Volume'), power = fact('Power Source'), size = fact('Dimensions', 'Size'), high = fact('Item Height'), features = several('Features').map(inSentence).slice(0, 8), fits = [...new Set([...several('Suitable For'), ...(fact('Suitable For') ? [] : several('Pet Type'))].map(inSentence))], rooms = several('Room').map(inSentence);
+    const measures = /\d/.test(size) ? size + (high && !/x.*x/i.test(size) ? ', and ' + high + ' high' : '') : '';
+    // Every fact that the supplier's own points leave out becomes a point too.
+    const told = () => (' ' + points.map(point => point.name + ' ' + point.text).join(' ') + ' ').toLowerCase(), isTold = text => { const all = told(), words = text.toLowerCase().split(/[^\p{L}\p{N}.]+/u).filter(word => word.length > 2); return words.length > 0 && words.every(word => all.includes(word.replace(/(ion|s)$/, ''))); };
+    const add = (value, name, text, always) => { if (value && points.length < 10 && (always || !isTold(value))) points.push({ name, text }); };
+    add(made, 'Made of ' + made, 'The product is made of ' + made + '.');
+    add(holds && /\d/.test(holds) && !told().includes(/[\d.]+/.exec(holds)[0]) ? holds : '', holds + ' capacity', 'It holds ' + holds + '.', true);
+    add(power, 'Power: ' + power, 'It is powered by ' + power + (/usb/i.test(power) ? '. Please check that you have a USB socket or adapter for it.' : '.'));
+    for (const entry of facts) { const thing = /^number of (?!items|pieces|units)(.+)$/i.exec(entry.name)?.[1].toLowerCase(); if (thing && Number(entry.value) > 1) add(entry.value, entry.value + ' ' + thing, 'It comes with ' + entry.value + ' ' + thing + '.', !points.some(point => point.name.toLowerCase().includes(thing))); }
+    const left = features.filter(feature => !isTold(feature)); add(left.join(), 'More features', 'It also has: ' + joined(left) + '.', true);
+    add(measures, 'Size', 'It measures ' + measures + '. Please measure your space before you order.', true);
+    add(fits.join(), 'Made for ' + joined(fits), 'It is suitable for ' + joined(fits) + (rooms.length ? ', for ' + joined(rooms) + ' use' : '') + '.', true);
+    if (points.length < 5) for (const entry of facts) if (points.length < 7 && !personal.test(entry.name) && !useless.test(entry.value) && !/personali|^unit |bundle/i.test(entry.name) && !isTold(entry.value)) points.push({ name: entry.name, text: entry.name + ': ' + inEnglish(wholeValue(entry.value)) + '.' });
+    const sentence = (...parts) => { const kept = parts.filter(Boolean); return kept.length ? 'It ' + joined(kept) + '.' : ''; };
+    const intro = [
+      title && 'This listing is for the ' + title + '. ' + sentence(made && 'is made of ' + made, holds && 'holds ' + holds, power && 'is powered by ' + power),
+      [sentence(fits.length && 'is suitable for ' + joined(fits)), features.length && 'Features include ' + joined(features) + '.'].filter(Boolean).join(' '),
+      ...rest, 'Below you find the features, the full specifications and the pictures. If you have a question before you buy, send us a message and we will help.'
+    ].map(text => tidy(text || '')).filter(Boolean).join('\n');
+    const uses = [...new Set([...several('Suitable For'), ...several('Room').map(room => room + ' use')])].slice(0, 8);
+    const contents = text => { const list = lines(text), at = list.findIndex(line => boxHeading.test(line)); if (at < 0) return []; const found = []; for (const line of list.slice(at + 1, at + 13)) { const item = tidy(line.replace(/^[^\p{L}\p{N}]+/u, '')); if (!/^(\d|1x|x\d|a )/i.test(item) || item.length > 90) break; found.push(item); } return found; };
     const ownBox = contents(source?.text);
-    return { headline: brief(title), intro: [...rest, ...(rest.length ? [] : [sentences.join(' ')])].join('\n'), points, uses, included: ownBox.length ? ownBox : contents(rival?.text), care: '' };
+    return { intro, points, uses, included: ownBox.length ? ownBox : contents(rival?.text), care: '', auto: true };
   }
 
-  return { readPage, makeTitle, inEnglish, fullPicture, answers, personal, same, phrases, phraseText, ready, readyWords, drawReady, colourOf, looks, accents, support, hours, describe, firstParts };
+  return { readPage, makeTitle, inEnglish, fullPicture, answers, personal, same, allFacts, colourOf, looks, accents, support, hours, describe, firstParts };
 })();

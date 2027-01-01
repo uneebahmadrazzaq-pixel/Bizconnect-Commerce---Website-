@@ -632,9 +632,9 @@ async function write(user: string, input: Any) {
     return { titles, subtitle: answer.subtitle.trim().slice(0, 55) };
   }
   if (input.want === 'description') {
-    return chatGPT(user, rules + language + 'Write the words of an eBay description. "headline": at most 70 characters. "intro": two or three sentences on what it is and what it is good for. "points": five to seven features, each with a short "name" and one plain sentence in "text". "uses": three to six short uses or places. "included": what is in the box, only if the facts say so, otherwise an empty list. "care": safety or care advice only if the facts give it, otherwise an empty string. '
+    return chatGPT(user, rules + language + 'Write the words of a full eBay description. "intro": three paragraphs with a line break between them, 110 to 170 words together. The first sentence contains "title" word for word; then say what it is, what it is made of, how it works and what it is good for. "points": seven to ten features, each with a short "name" and two plain sentences in "text"; use everything the supplier\'s text, AI overview and specifications say. "uses": three to six short uses or places. "included": what is in the box, only if the facts say so, otherwise an empty list. "care": safety or care advice only if the facts give it, otherwise an empty string. '
       + 'Work the true words from searchWords and specifics in naturally, each once or twice; do not list keywords. Write new sentences: never copy a sentence from the competitor. Say nothing about price, delivery, returns, stock or contact.',
-      { supplier, competitor: rival, ...now }, shape({ headline: words, intro: words, points: listed(shape({ name: words, text: words })), uses: listed(words), included: listed(words), care: words }));
+      { supplier, competitor: rival, ...now }, shape({ intro: words, points: listed(shape({ name: words, text: words })), uses: listed(words), included: listed(words), care: words }));
   }
   throw new Refused('Choose what ChatGPT should write.');
 }
