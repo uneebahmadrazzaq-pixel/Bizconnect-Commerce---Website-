@@ -97,174 +97,161 @@ window.listingStudio = (() => {
     return { supplier, competitor, safe };
   }
 
-  // ---------------------------------------------------------------- logos for the first picture
-  // "needs" says when a logo is true. One that the listing already contradicts is not offered.
+  // ---------------------------------------------------------------- ready first pictures
+  // "needs" says when a logo is true. A logo that is not true for the listing is never used.
   const phrases = {
-    'best-seller': { lines: ['BEST', 'SELLER'], icon: 'crown', needs: 'claim' }, 'fast-delivery': { lines: ['FAST', 'DELIVERY'], icon: 'van', needs: 'claim' }, 'free-delivery': { lines: ['FREE', 'DELIVERY'], icon: 'van', needs: 'free' }, 'free-postage': { lines: ['FREE', 'POSTAGE'], icon: 'van', needs: 'free' }, 'home-stock': { lines: ['UK', 'STOCK'], icon: 'flag', needs: 'home' },
-    'home-seller': { lines: ['UK', 'SELLER'], icon: 'flag', needs: 'home' }, 'sent-home': { lines: ['SENT', 'FROM UK'], icon: 'flag', needs: 'home' }, 'hot-sale': { lines: ['HOT', 'SALE'], icon: 'flame', needs: 'claim' }, 'hot-seller': { lines: ['HOT', 'SELLER'], icon: 'flame', needs: 'claim' }, popular: { lines: ['POPULAR', 'CHOICE'], icon: 'heart', needs: 'claim' },
-    fast: { lines: ['FAST', 'DISPATCH'], icon: 'van', needs: 'fast' }, returns: { lines: ['EASY', 'RETURNS'], icon: 'back', needs: 'returns' }, multi: { lines: ['BUY MORE', 'SAVE MORE'], icon: 'percent', needs: 'multi' }, 'brand-new': { lines: ['BRAND', 'NEW'], icon: 'star', needs: 'new' }, 'top-seller': { lines: ['TOP RATED', 'SELLER'], icon: 'crown', needs: 'top' },
-    value: { lines: ['GREAT', 'VALUE'], icon: 'percent' }, quality: { lines: ['QUALITY', 'CHECKED'], icon: 'tick', needs: 'claim' }
+    'best-seller': { text: 'Best Seller', icon: 'crown', needs: 'claim' }, 'fast-delivery': { text: 'Fast Delivery', icon: 'van', needs: 'claim' }, 'free-delivery': { text: 'Free Delivery', icon: 'van', needs: 'free' }, 'home-stock': { text: 'UK Stock', icon: 'flag', needs: 'home' },
+    popular: { text: 'Popular Choice', icon: 'heart', needs: 'claim' }, quality: { text: 'Quality Checked', icon: 'tick', needs: 'claim' }, 'brand-new': { text: 'Brand New', icon: 'star', needs: 'new' }
   };
-  const phraseLines = (key, country) => phrases[key].lines.map(line => country && country !== 'GB' ? line.replace('UK', country).replace('POSTAGE', 'SHIPPING') : line);
-  // The metal of an edge runs from light to dark and back, which makes it shine.
-  const metals = { gold: ['#fff6c8', '#e9b93a', '#9a6410', '#f7d774', '#b57a18'], silver: ['#ffffff', '#c9ced6', '#7d8590', '#eef1f5', '#969da8'], rose: ['#ffe9df', '#e3a58c', '#94523c', '#f4c8b5', '#b06a51'], bronze: ['#ffe0b8', '#c98544', '#70400f', '#e5ab6d', '#8f571f'], white: ['#ffffff', '#ffffff', '#e4e7eb', '#ffffff', '#f1f3f5'] };
-  // Surfaces: light, dark, and the colour of the words.
-  const paints = { black: ['#4a4a4a', '#050505', '#ffffff'], blue: ['#2f6be0', '#0a2a86', '#ffffff'], red: ['#f0394a', '#97081a', '#ffffff'], green: ['#2fae5f', '#0a5a2c', '#ffffff'], teal: ['#1fb3a5', '#07574f', '#ffffff'], purple: ['#8a55e0', '#3a1382', '#ffffff'], orange: ['#ffa02e', '#d44a00', '#ffffff'], yellow: ['#fff06a', '#f5b400', '#1b1300'], white: ['#ffffff', '#e8ebef', '#15181d'], gold: ['#ffe58a', '#c98a16', '#2a1900'], navy: ['#27477f', '#071634', '#ffffff'], lime: ['#dcf787', '#a3c935', '#11150a'], pink: ['#ff6fa5', '#b3134f', '#ffffff'] };
-  // Two logos each: shape, metal, surface, colour of the ribbon or bow, then the corners they start in.
-  const badges = [
-    ['Gold medal and blue plate', ['medal', 'gold', 'black', 'red'], ['pill', 'gold', 'blue'], 'tl', 'br'], ['Gold medal and red plate', ['medal', 'gold', 'red', 'blue'], ['pill', 'gold', 'red'], 'tl', 'br'], ['Silver medal and black plate', ['medal', 'silver', 'navy', 'navy'], ['pill', 'silver', 'black'], 'tl', 'br'], ['Royal blue medal', ['medal', 'gold', 'blue', 'blue'], ['banner', 'gold', 'blue'], 'tl', 'br'],
-    ['Green medal', ['medal', 'gold', 'green', 'green'], ['pill', 'gold', 'green'], 'tl', 'br'], ['Rose gold', ['medal', 'rose', 'black', 'pink'], ['pill', 'rose', 'black'], 'tl', 'br'], ['Red burst and black plate', ['burst', 'gold', 'red'], ['pill', 'gold', 'black'], 'tl', 'br'], ['Yellow burst and red ribbon', ['burst', 'white', 'yellow'], ['banner', 'white', 'red'], 'tl', 'br'],
-    ['Orange burst and blue plate', ['burst', 'white', 'orange'], ['pill', 'white', 'blue'], 'tl', 'br'], ['Gold shield', ['shield', 'gold', 'navy'], ['pill', 'gold', 'navy'], 'tl', 'br'], ['Silver shield and red ribbon', ['shield', 'silver', 'red'], ['banner', 'silver', 'red'], 'tl', 'br'], ['Teal shield', ['shield', 'white', 'teal'], ['pill', 'white', 'teal'], 'tl', 'br'],
-    ['Solid gold', ['medal', 'bronze', 'gold', 'black'], ['pill', 'bronze', 'gold'], 'tl', 'br'], ['Purple rosette', ['rosette', 'gold', 'purple', 'purple'], ['pill', 'gold', 'purple'], 'tl', 'br'], ['Red rosette and blue tag', ['rosette', 'white', 'red', 'red'], ['tag', 'white', 'blue'], 'tl', 'br'], ['Black Friday', ['burst', 'gold', 'black'], ['tag', 'gold', 'black'], 'tl', 'br'],
-    ['White and red', ['round', 'white', 'red'], ['pill', 'white', 'white'], 'tl', 'br'], ['Lime and black', ['round', 'white', 'lime'], ['pill', 'white', 'black'], 'tl', 'br'], ['Gold ribbon', ['round', 'gold', 'black'], ['banner', 'bronze', 'gold'], 'tl', 'br'], ['Corner sash and plate', ['sash', 'gold', 'red'], ['pill', 'gold', 'blue'], 'tl', 'br']
-  ].map(([name, one, two, from, to]) => ({ name, one, two, from, to, colours: [one, two].map(([, metal, paint]) => [paints[paint][1] === '#e8ebef' ? '#ffffff' : paints[paint][1], paints[paint][2], metals[metal][1] === '#ffffff' ? paints[paint][0] : metals[metal][1]]) }));
-
-  // Drawn on a field 100 wide. The badge is then scaled to the picture.
+  const phraseText = (key, country) => country && country !== 'GB' ? phrases[key].text.replace('UK', country) : phrases[key].text;
+  // Each place takes the first of its logos that is true.
+  const ready = [
+    { name: 'Seal and label', shapes: ['seal', 'pill'], words: [['best-seller'], ['fast-delivery']] },
+    { name: 'White cards', shapes: ['card', 'card'], words: [['home-stock', 'best-seller'], ['free-delivery', 'fast-delivery']] },
+    { name: 'Labels', shapes: ['pill', 'pill'], words: [['best-seller'], ['free-delivery', 'fast-delivery']] },
+    { name: 'Side tags', shapes: ['tag', 'tag'], words: [['home-stock', 'popular'], ['fast-delivery']] },
+    { name: 'White seal', shapes: ['pale', 'pill'], words: [['quality'], ['home-stock', 'fast-delivery']] },
+    { name: 'Seal and card', shapes: ['seal', 'card'], words: [['popular'], ['free-delivery', 'fast-delivery']] },
+    { name: 'Line below', strip: 'dark', words: [['home-stock', 'quality'], ['best-seller'], ['free-delivery', 'fast-delivery']] },
+    { name: 'White line below', strip: 'light', words: [['quality'], ['home-stock', 'popular'], ['free-delivery', 'fast-delivery']] }
+  ];
+  const readyWords = (index, untrue) => ready[index].words.reduce((chosen, options) => [...chosen, options.find(key => !untrue[phrases[key].needs] && !chosen.includes(key))].filter(Boolean), []);
   const icons = {
-    flame: 'M12 23c-4.7 0-7.5-3-7.5-7C4.5 11 9 9 8.5 2c4.5 2 6 5.5 6 8 1-.6 1.7-1.8 1.7-3.3C18.5 9 19.5 12 19.5 16c0 4-2.8 7-7.5 7z', heart: 'M12 21S3 15 3 8.5C3 5.5 5.3 4 7.5 4 9.5 4 11 5 12 7c1-2 2.5-3 4.5-3C18.7 4 21 5.5 21 8.5 21 15 12 21 12 21z',
-    star: 'M12 1.5l3.2 7 7.6.7-5.8 5 1.8 7.5L12 17.7l-6.8 4 1.8-7.5-5.8-5 7.6-.7z', crown: 'M2 7l5 4.5L12 3l5 8.5L22 7l-2.2 11H4.2zM4.2 19.5h15.6V22H4.2z', back: 'M9.5 3L2 9.5 9.5 16v-4h5a4 4 0 010 8H7v3.5h7.5a7.5 7.5 0 000-15h-5z', tick: 'M9.3 20L2 12.7l3-3 4.3 4.3L19 4.3l3 3z',
-    percent: 'M18.3 3l2.7 2.7L5.7 21 3 18.3zM7 3a4 4 0 110 8 4 4 0 010-8zm0 2.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM17 13a4 4 0 110 8 4 4 0 010-8zm0 2.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3z'
+    heart: 'M12 21S3 15 3 8.5C3 5.5 5.3 4 7.5 4 9.5 4 11 5 12 7c1-2 2.5-3 4.5-3C18.7 4 21 5.5 21 8.5 21 15 12 21 12 21z', star: 'M12 1.5l3.2 7 7.6.7-5.8 5 1.8 7.5L12 17.7l-6.8 4 1.8-7.5-5.8-5 7.6-.7z', crown: 'M2 7l5 4.5L12 3l5 8.5L22 7l-2.2 11H4.2zM4.2 19.5h15.6V22H4.2z', tick: 'M9.3 20L2 12.7l3-3 4.3 4.3L19 4.3l3 3z',
+    van: 'M1 5h13.5v12.2H9.6a3.4 3.4 0 00-6.7 0H1zM16 8.2h4l3.6 4.2v4.8h-1.5a3.4 3.4 0 00-6.1-1.6zM6.25 15.6a2.3 2.3 0 110 4.6 2.3 2.3 0 010-4.6zM18.8 15.6a2.3 2.3 0 110 4.6 2.3 2.3 0 010-4.6z'
   };
-  const shine = (pen, colours, x1, y1, x2, y2) => { const made = pen.createLinearGradient(x1, y1, x2, y2); colours.forEach((colour, at) => made.addColorStop(at / (colours.length - 1), colour)); return made; };
-  function unionFlag(pen, x, y, w, h, r) {
-    pen.save(); pen.beginPath(); if (r) pen.roundRect(x, y, w, h, r); else pen.arc(x + w / 2, y + h / 2, h / 2, 0, Math.PI * 2); pen.clip();
-    pen.fillStyle = '#012169'; pen.fillRect(x, y, w, h);
+  function unionFlag(pen, x, y, w, h) {
+    pen.save(); pen.beginPath(); pen.roundRect(x, y, w, h, h * 0.14); pen.clip(); pen.fillStyle = '#012169'; pen.fillRect(x, y, w, h);
     const lines = (colour, thick, list) => { pen.strokeStyle = colour; pen.lineWidth = thick * h; list.forEach(([a, b, c, d]) => { pen.beginPath(); pen.moveTo(x + a * w, y + b * h); pen.lineTo(x + c * w, y + d * h); pen.stroke(); }); };
     const [cross, plus] = [[[0, 0, 1, 1], [0, 1, 1, 0]], [[0.5, 0, 0.5, 1], [0, 0.5, 1, 0.5]]];
-    lines('#fff', 0.2, cross); lines('#c8102e', 0.07, cross); lines('#fff', 0.34, plus); lines('#c8102e', 0.2, plus);
-    pen.restore();
+    lines('#fff', 0.2, cross); lines('#c8102e', 0.07, cross); lines('#fff', 0.34, plus); lines('#c8102e', 0.2, plus); pen.restore();
   }
-  // A picture beside or above the words, "far" high, with its middle at x and y. Gives back how wide it is.
-  const iconWidth = (name, far, country) => name === 'van' ? far * 1.75 : name === 'flag' ? (country === 'GB' ? far * 1.5 : 0) : far;
+  const iconWide = (name, far) => name === 'flag' ? far * 1.35 : far;
   function drawIcon(pen, name, x, y, far, colour, country) {
-    pen.save();
-    if (name === 'flag') { if (country === 'GB') { unionFlag(pen, x - far * 0.75, y - far / 2, far * 1.5, far, far * 0.12); } }
-    else if (name === 'van') {
-      const unit = far / 16; pen.translate(x - far * 0.875, y - far / 2); pen.scale(unit, unit); pen.fillStyle = colour; pen.strokeStyle = colour; pen.lineCap = 'round';
-      pen.lineWidth = 1.3; [[0.7, 3, 6.5], [2.5, 6.2, 6.5], [0.7, 9.4, 6.5]].forEach(([from, height, to]) => { pen.beginPath(); pen.moveTo(from, height); pen.lineTo(to, height); pen.stroke(); });
-      pen.beginPath(); pen.roundRect(8, 0.8, 11, 11.2, 1); pen.fill();
-      pen.beginPath(); pen.moveTo(19.8, 3.6); pen.lineTo(23.8, 3.6); pen.lineTo(27.5, 7.6); pen.lineTo(27.5, 12); pen.lineTo(19.8, 12); pen.closePath(); pen.moveTo(21.2, 5); pen.lineTo(21.2, 7.9); pen.lineTo(25.7, 7.9); pen.lineTo(23.2, 5); pen.closePath(); pen.fill('evenodd');
-      [12, 23.5].forEach(wheel => { pen.beginPath(); pen.arc(wheel, 12.6, 3, 0, Math.PI * 2); pen.save(); pen.globalCompositeOperation = 'source-over'; pen.fillStyle = colour; pen.fill(); pen.lineWidth = 1; pen.strokeStyle = pen.back; pen.stroke(); pen.beginPath(); pen.arc(wheel, 12.6, 1.1, 0, Math.PI * 2); pen.fillStyle = pen.back; pen.fill(); pen.restore(); });
-    } else { pen.translate(x - far / 2, y - far / 2); pen.scale(far / 24, far / 24); pen.fillStyle = colour; pen.fill(new Path2D(icons[name]), 'evenodd'); }
-    pen.restore();
+    if (name === 'flag' && country === 'GB') { unionFlag(pen, x - far * 0.675, y - far * 0.43, far * 1.35, far * 0.86); return; }
+    pen.save(); pen.translate(x - far / 2, y - far / 2); pen.scale(far / 24, far / 24); pen.fillStyle = colour; pen.fill(new Path2D(icons[name] ?? icons.tick)); pen.restore();
   }
-  function write(pen, text, x, y, size, room, colour, { slant = 0, edge = null } = {}) {
-    const font = big => { pen.font = '800 ' + big + 'px THICCCBOI, "Arial Black", Arial, sans-serif'; };
-    font(size); const wide = pen.measureText(text).width; if (wide > room) font(size * room / wide);
-    pen.save(); pen.translate(x, y); if (slant) pen.transform(1, 0, slant, 1, 0, 0);
-    if (edge) { pen.lineJoin = 'round'; pen.lineWidth = size * 0.13; pen.strokeStyle = edge; pen.strokeText(text, 0, 0); }
-    pen.fillStyle = colour; pen.fillText(text, 0, 0); pen.restore();
-  }
-  const fits = (pen, texts, size, room) => { pen.font = '800 ' + size + 'px THICCCBOI, "Arial Black", Arial, sans-serif'; return size * Math.min(1, room / Math.max(...texts.map(text => pen.measureText(text).width))); };
-  const wavy = (pen, x, y, far, count, depth) => { pen.beginPath(); for (let step = 0; step <= count * 8; step++) { const angle = step / (count * 8) * Math.PI * 2, r = far * (1 - depth / 2 + depth / 2 * Math.cos(angle * count)); pen.lineTo(x + Math.cos(angle) * r, y + Math.sin(angle) * r); } pen.closePath(); };
-  const spiky = (pen, x, y, far, count, depth) => { pen.beginPath(); for (let step = 0; step < count * 2; step++) { const angle = step / count * Math.PI - Math.PI / 2, r = step % 2 ? far * (1 - depth) : far; pen.lineTo(x + Math.cos(angle) * r, y + Math.sin(angle) * r); } pen.closePath(); };
-  const circle = (pen, x, y, r) => { pen.beginPath(); pen.arc(x, y, r, 0, Math.PI * 2); };
-  const shieldPath = (pen, x, y, w, h) => { pen.beginPath(); pen.moveTo(x, y + h * 0.1); pen.quadraticCurveTo(x + w * 0.3, y + h * 0.1, x + w / 2, y); pen.quadraticCurveTo(x + w * 0.7, y + h * 0.1, x + w, y + h * 0.1); pen.lineTo(x + w, y + h * 0.55); pen.quadraticCurveTo(x + w * 0.96, y + h * 0.85, x + w / 2, y + h); pen.quadraticCurveTo(x + w * 0.04, y + h * 0.85, x, y + h * 0.55); pen.closePath(); };
-  const heights = { medal: 118, rosette: 124, burst: 100, shield: 112, round: 100, sash: 100, pill: 31, banner: 32, tag: 30 };
-  const spans = { medal: 0.27, rosette: 0.27, burst: 0.3, shield: 0.25, round: 0.26, sash: 0.4, pill: 0.42, banner: 0.46, tag: 0.42 };
-
-  function badge(pen, side, wide, tall, [shape, metalName, paintName, tailName], place, key, country, size = 1) {
-    const [metal, [light, dark, ink]] = [metals[metalName], paints[paintName]], lines = phraseLines(key, country), icon = phrases[key].icon;
-    const scale = spans[shape] * size * side / 100, w = 100 * scale, h = heights[shape] * scale, gap = shape === 'sash' ? 0 : side * 0.03;
-    const right = place.includes('r'), low = place.includes('b');
-    pen.save(); pen.translate(right ? wide - w - gap : gap, low ? tall - h - gap : gap); pen.scale(scale, scale); pen.back = dark;
-    const shade = on => { pen.shadowColor = on ? 'rgba(0,0,0,.38)' : 'transparent'; pen.shadowBlur = on ? 5 * scale : 0; pen.shadowOffsetY = on ? 2 * scale : 0; };
-    const fill = (style, shadow) => { shade(shadow); pen.fillStyle = style; pen.fill(); shade(false); };
-    const edge = shine(pen, metal, 0, 0, 100, heights[shape]), goldInk = metalName === 'white' ? ink : metalName === 'bronze' ? ink : shine(pen, [metal[0], metal[3], metal[1]], 0, 20, 0, 80);
-    pen.textBaseline = 'middle'; pen.textAlign = 'center';
-
-    if (['pill', 'banner', 'tag'].includes(shape)) {
-      const H = heights[shape];
-      const path = inset => { pen.beginPath(); if (shape === 'pill') pen.roundRect(inset, inset, 100 - inset * 2, H - inset * 2, H / 2 - inset); else if (shape === 'tag') { pen.moveTo(inset * 1.6, inset); pen.lineTo(88, inset); pen.lineTo(100 - inset * 1.4, H / 2); pen.lineTo(88, H - inset); pen.lineTo(inset * 1.6, H - inset); pen.closePath(); } else pen.roundRect(9 + inset, inset, 82 - inset * 2, 27 - inset * 2, 1.5); };
-      if (shape === 'banner') for (const flip of [1, -1]) { pen.save(); if (flip < 0) { pen.translate(100, 0); pen.scale(-1, 1); } pen.beginPath(); pen.moveTo(0, 6); pen.lineTo(18, 6); pen.lineTo(18, 32); pen.lineTo(0, 32); pen.lineTo(6, 19); pen.closePath(); fill(shine(pen, [dark, light, dark], 0, 0, 18, 0), true); pen.beginPath(); pen.moveTo(9, 27); pen.lineTo(18, 27); pen.lineTo(18, 32); pen.closePath(); fill('rgba(0,0,0,.55)'); pen.restore(); }
-      path(0); fill(edge, true);
-      path(1.7); fill(shine(pen, [light, dark], 0, 0, 0, H));
-      // The light on the upper half.
-      pen.save(); path(1.7); pen.clip(); pen.beginPath(); pen.ellipse(50, -H * 0.12, 62, H * 0.58, 0, 0, Math.PI * 2); pen.fillStyle = shine(pen, ['rgba(255,255,255,.42)', 'rgba(255,255,255,.04)'], 0, 0, 0, H * 0.46); pen.fill(); pen.restore();
-      const middle = shape === 'banner' ? 13.5 : H / 2, left = shape === 'banner' ? 14 : shape === 'tag' ? 6 : 9, end = shape === 'banner' ? 86 : shape === 'tag' ? 89 : 93;
-      const far = H * 0.52, span = iconWidth(icon, far, country), room = end - left - (span ? span + 4 : 0), letters = fits(pen, lines, H * 0.42, room);
-      pen.font = '800 ' + letters + 'px THICCCBOI, "Arial Black", Arial, sans-serif';
-      const words = Math.max(...lines.map(line => pen.measureText(line).width)), start = left + (end - left - words - (span ? span + 4 : 0)) / 2;
-      if (span) drawIcon(pen, icon, start + span / 2, middle, far, ink, country);
-      const centre = start + (span ? span + 4 : 0) + words / 2;
-      lines.forEach((line, at) => write(pen, line, centre, middle + (at - 0.5) * letters * 0.98 + 0.4, letters, room, ink, { slant: -0.14 }));
-    } else if (shape === 'sash') {
-      pen.beginPath(); pen.rect(0, 0, 100, 100); pen.clip(); if (right) { pen.translate(100, 0); } pen.translate(right ? -34 : 34, 34); pen.rotate(right ? Math.PI / 4 : -Math.PI / 4);
-      pen.beginPath(); pen.rect(-75, -13, 150, 26); fill(edge, true); pen.beginPath(); pen.rect(-75, -10.8, 150, 21.6); fill(shine(pen, [light, dark], 0, -11, 0, 11)); pen.beginPath(); pen.rect(-75, -10.8, 150, 9); fill('rgba(255,255,255,.16)');
-      write(pen, lines.join(' '), 0, 0.8, 14, 78, ink);
-    } else {
-      const cx = 50, cy = 50;
-      if (shape === 'medal' || shape === 'rosette') {
-        const [tailLight, tailDark] = paints[tailName];
-        for (const flip of [1, -1]) { pen.save(); pen.translate(cx, cy); pen.scale(flip, 1); pen.rotate(0.34); pen.beginPath(); pen.moveTo(-12, 24); pen.lineTo(13, 24); pen.lineTo(13, 71); pen.lineTo(0.5, 62); pen.lineTo(-12, 71); pen.closePath(); fill(shine(pen, [tailDark, tailLight, tailDark], -12, 0, 13, 0), true); pen.restore(); }
-      }
-      if (shape === 'medal') { wavy(pen, cx, cy, 49, 26, 0.07); fill(edge, true); circle(pen, cx, cy, 42.5); fill(shine(pen, [...metal].reverse(), 0, 0, 100, 100)); }
-      else if (shape === 'rosette') { const [a, b] = [light, dark]; wavy(pen, cx, cy, 49.5, 14, 0.16); fill(shine(pen, [a, b], 0, 0, 100, 100), true); for (let step = 0; step < 28; step++) { const angle = step / 28 * Math.PI * 2; pen.beginPath(); pen.moveTo(cx, cy); pen.lineTo(cx + Math.cos(angle) * 47, cy + Math.sin(angle) * 47); pen.lineWidth = 0.7; pen.strokeStyle = 'rgba(0,0,0,.28)'; pen.stroke(); } circle(pen, cx, cy, 41); fill(edge, true); }
-      else if (shape === 'burst') { spiky(pen, cx, cy, 50, 22, 0.13); fill(edge, true); spiky(pen, cx, cy, 47, 22, 0.13); fill(shine(pen, [light, dark], 15, 5, 85, 95)); }
-      else if (shape === 'shield') { shieldPath(pen, 2, 0, 96, 112); fill(edge, true); shieldPath(pen, 6, 5, 88, 102); fill(shine(pen, [...metal].reverse(), 0, 0, 100, 112)); shieldPath(pen, 8, 7.5, 84, 97); }
-      else { circle(pen, cx, cy, 49); fill(edge, true); }
-      const inner = { medal: 39, rosette: 37.5, burst: 0, shield: 0, round: 45 }[shape];
-      if (inner) circle(pen, cx, cy, inner);
-      if (shape !== 'burst') { fill(shine(pen, [light, dark], 20, 8, 80, 95)); }
-      pen.save(); if (inner) circle(pen, cx, cy, inner); else if (shape === 'shield') shieldPath(pen, 8, 7.5, 84, 97); else { spiky(pen, cx, cy, 47, 22, 0.13); } pen.clip();
-      pen.beginPath(); pen.ellipse(cx - 8, cy - 40, 52, 38, -0.2, 0, Math.PI * 2); pen.fillStyle = shine(pen, ['rgba(255,255,255,.34)', 'rgba(255,255,255,.03)'], 0, 0, 0, 50); pen.fill(); pen.restore();
-      if (inner) { circle(pen, cx, cy, inner - 3); pen.lineWidth = 0.8; pen.strokeStyle = goldInk; pen.stroke(); }
-      const room = { medal: 62, rosette: 60, burst: 70, shield: 72, round: 76 }[shape], letters = fits(pen, lines, 20, room), mid = shape === 'shield' ? 53 : 52;
-      const isFlag = icon === 'flag' && country !== 'GB';
-      if (!isFlag) drawIcon(pen, icon, cx, mid - letters - 9.5, icon === 'van' ? 12 : 15, goldInk, country);
-      lines.forEach((line, at) => write(pen, line, cx, mid + (at - 0.5) * letters * 1.03 + 1, letters, room, goldInk, { edge: metalName !== 'white' && metalName !== 'bronze' ? 'rgba(0,0,0,.35)' : null }));
-      const starsAt = mid + letters + 8; [[-9, 5], [0, 7], [9, 5]].forEach(([x, big]) => drawIcon(pen, 'star', cx + x, starsAt - Math.abs(x) * 0.12, big, goldInk));
-      if (shape === 'medal' || shape === 'round') { const reach = inner - 6.5; for (const flip of [1, -1]) for (let leaf = 0; leaf < 7; leaf++) { const angle = 0.42 + leaf * 0.17; pen.save(); pen.translate(cx + flip * Math.sin(Math.PI - angle) * reach * 1, cy + Math.cos(angle) * reach); if (Math.cos(angle) * reach < letters + 5) { pen.restore(); continue; } pen.rotate(flip * (Math.PI / 2 - angle + 0.5)); pen.beginPath(); pen.ellipse(0, 0, 1.1, 2.8, 0, 0, Math.PI * 2); pen.fillStyle = goldInk; pen.fill(); pen.restore(); } }
+  // ---- colours that belong to the picture
+  const hex = ([h, s, l]) => { const a = s * Math.min(l, 1 - l), part = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + part(0) + part(8) + part(4); };
+  const pixels = (image, size) => { const canvas = document.createElement('canvas'); canvas.width = canvas.height = size; const pen = canvas.getContext('2d', { willReadFrequently: true }); pen.fillStyle = '#fff'; pen.fillRect(0, 0, size, size); pen.drawImage(image, 0, 0, size, size); return pen.getImageData(0, 0, size, size).data; };
+  const navy = '#1b3a5c';
+  // The strongest colour of the picture, dark enough for white words on it. A picture without colour gets navy.
+  function colourOf(image) {
+    let data; try { data = pixels(image, 64); } catch { return navy; }
+    const bins = Array.from({ length: 24 }, () => ({ weight: 0, x: 0, y: 0, s: 0 }));
+    for (let at = 0; at < data.length; at += 4) {
+      const [r, g, b] = [data[at] / 255, data[at + 1] / 255, data[at + 2] / 255], high = Math.max(r, g, b), low = Math.min(r, g, b), l = (high + low) / 2, d = high - low;
+      if (d < 0.12 || l < 0.08 || l > 0.94) continue;
+      const s = d / (1 - Math.abs(2 * l - 1)), h = ((high === r ? (g - b) / d : high === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360, weight = d * d, bin = bins[Math.floor(h / 15) % 24];
+      bin.weight += weight; bin.x += Math.cos(h * Math.PI / 180) * weight; bin.y += Math.sin(h * Math.PI / 180) * weight; bin.s += s * weight;
     }
-    pen.restore();
+    const best = bins.reduce((one, two) => two.weight > one.weight ? two : one);
+    if (best.weight < 6) return navy;
+    const h = (Math.atan2(best.y, best.x) * 180 / Math.PI + 360) % 360;
+    return hex([h, Math.min(0.72, Math.max(0.42, best.s / best.weight)), h > 40 && h < 190 ? 0.25 : 0.31]);
   }
-  // Draws the untouched picture and the two logos over its corners.
-  function drawLogos(canvas, image, template, keys, country, { longest = Infinity, places = [], size = 1 } = {}) {
-    const scale = Math.min(1, longest / Math.max(image.naturalWidth, image.naturalHeight));
-    const [wide, tall] = [Math.round(image.naturalWidth * scale), Math.round(image.naturalHeight * scale)];
-    canvas.width = wide; canvas.height = tall;
-    const pen = canvas.getContext('2d'), side = Math.min(wide, tall);
-    pen.fillStyle = '#fff'; pen.fillRect(0, 0, wide, tall); pen.drawImage(image, 0, 0, wide, tall);
-    const { one, two, from, to } = badges[template] ?? badges[0];
-    if (phrases[keys[0]]) badge(pen, side, wide, tall, one, places[0] || from, keys[0], country, size);
-    if (phrases[keys[1]]) badge(pen, side, wide, tall, two, places[1] || to, keys[1], country, size);
+  // How much is going on in a part of the picture (0 to 1 on each side). Logos go where there is least.
+  function busyness(image) {
+    const size = 72; let data; try { data = pixels(image, size); } catch { return () => 0; }
+    const grey = Array.from({ length: size * size }, (_, at) => (data[at * 4] * 0.3 + data[at * 4 + 1] * 0.59 + data[at * 4 + 2] * 0.11) / 255);
+    return (x, y, w, h) => { let sum = 0, count = 0; for (let row = Math.floor(y * size); row < Math.min(size - 1, (y + h) * size); row++) for (let col = Math.floor(x * size); col < Math.min(size - 1, (x + w) * size); col++) { const at = row * size + col; sum += Math.abs(grey[at] - grey[at + 1]) + Math.abs(grey[at] - grey[at + size]); count++; } return count ? sum / count : 1; };
+  }
+  const face = (pen, size) => { pen.font = '800 ' + size + 'px THICCCBOI, "Arial Black", Arial, sans-serif'; };
+  // Draws the whole untouched picture. Logos go in its emptiest corners, or on a line under it.
+  function drawReady(canvas, image, index, keys, country, { longest = Infinity, colour = colourOf(image) } = {}) {
+    const design = ready[index], scale = Math.min(1, longest / Math.max(image.naturalWidth, image.naturalHeight));
+    const wide = Math.round(image.naturalWidth * scale), tall = Math.round(image.naturalHeight * scale), side = Math.min(wide, tall), line = design?.strip ? Math.round(wide * 0.115) : 0;
+    canvas.width = wide; canvas.height = tall + line;
+    const pen = canvas.getContext('2d');
+    pen.fillStyle = '#fff'; pen.fillRect(0, 0, wide, tall + line); pen.drawImage(image, 0, 0, wide, tall);
+    if (!design) return canvas;
+    pen.textBaseline = 'middle'; pen.textAlign = 'left';
+    const texts = keys.map(key => phraseText(key, country));
+    if (design.strip) {
+      const dark = design.strip === 'dark', ink = dark ? '#ffffff' : colour;
+      pen.fillStyle = dark ? colour : '#ffffff'; pen.fillRect(0, tall, wide, line);
+      if (!dark) { pen.fillStyle = colour; pen.fillRect(0, tall, wide, Math.max(1, line * 0.05)); }
+      const cell = wide / keys.length, far = line * 0.4;
+      let letters = line * 0.33; face(pen, letters);
+      letters *= Math.min(1, ...texts.map((text, at) => (cell * 0.8 - iconWide(phrases[keys[at]].icon, far) - far * 0.35) / pen.measureText(text).width)); face(pen, letters);
+      keys.forEach((key, at) => { const icon = iconWide(phrases[key].icon, far), width = icon + far * 0.35 + pen.measureText(texts[at]).width, x = cell * at + (cell - width) / 2, y = tall + line * 0.52; drawIcon(pen, phrases[key].icon, x + icon / 2, y, far, ink, country); pen.fillStyle = ink; pen.fillText(texts[at], x + icon + far * 0.35, y + letters * 0.04); if (at) { pen.globalAlpha = 0.3; pen.fillRect(cell * at, tall + line * 0.28, Math.max(1, wide / 700), line * 0.46); pen.globalAlpha = 1; } });
+      return canvas;
+    }
+    const boxes = keys.map((key, at) => {
+      const shape = design.shapes[at], icon = phrases[key].icon;
+      if (shape === 'seal' || shape === 'pale') return { shape, key, text: texts[at], icon, w: side * 0.205, h: side * 0.205 };
+      const h = side * (shape === 'card' ? 0.088 : 0.078), letters = h * 0.42, far = h * 0.5; face(pen, letters);
+      return { shape, key, text: texts[at], icon, h, letters, far, w: h * 0.42 + iconWide(icon, far) + h * 0.24 + pen.measureText(texts[at]).width + h * 0.52 };
+    });
+    const busy = busyness(image), gap = side * 0.028, corners = ['tl', 'tr', 'bl', 'br'];
+    const spot = (box, corner) => { const edge = box.shape === 'tag' ? 0 : gap; return [corner[1] === 'r' ? wide - box.w - edge : edge, corner[0] === 'b' ? tall - box.h - gap : gap]; };
+    const cost = (box, corner) => { const [x, y] = spot(box, corner); return busy(x / wide, y / tall, box.w / wide, box.h / tall); };
+    // The usual places win when it makes little difference.
+    let best = null;
+    for (const one of corners) for (const two of corners) if (one !== two) { const total = cost(boxes[0], one) + (boxes[1] ? cost(boxes[1], two) : 0) + (one === 'tl' ? 0 : 0.006) + (two === 'br' ? 0 : 0.006); if (!best || total < best.total) best = { total, at: [one, two] }; }
+    boxes.forEach((box, number) => {
+      const corner = best.at[number], [x, y] = spot(box, corner), { shape, w, h } = box, white = shape === 'card' || shape === 'pale', ink = white ? colour : '#ffffff';
+      pen.save();
+      pen.shadowColor = 'rgba(15,20,30,.28)'; pen.shadowBlur = side * 0.014; pen.shadowOffsetY = side * 0.004;
+      pen.fillStyle = white ? '#ffffff' : colour; pen.beginPath();
+      if (shape === 'seal' || shape === 'pale') pen.arc(x + w / 2, y + h / 2, w / 2, 0, Math.PI * 2);
+      else if (shape === 'tag') pen.roundRect(x, y, w, h, corner[1] === 'r' ? [h * 0.3, 0, 0, h * 0.3] : [0, h * 0.3, h * 0.3, 0]);
+      else pen.roundRect(x, y, w, h, shape === 'card' ? h * 0.24 : h / 2);
+      pen.fill(); pen.shadowColor = 'transparent';
+      if (shape === 'seal' || shape === 'pale') {
+        pen.strokeStyle = ink; pen.globalAlpha = 0.75; pen.lineWidth = w * 0.012; pen.beginPath(); pen.arc(x + w / 2, y + h / 2, w * 0.445, 0, Math.PI * 2); pen.stroke(); pen.globalAlpha = 1;
+        const words = box.text.split(' '); let letters = w * 0.17; face(pen, letters); letters *= Math.min(1, w * 0.72 / Math.max(...words.map(word => pen.measureText(word).width))); face(pen, letters);
+        drawIcon(pen, box.icon, x + w / 2, y + h * 0.27, w * 0.17, ink, country); pen.textAlign = 'center'; pen.fillStyle = ink;
+        words.forEach((word, row) => pen.fillText(word, x + w / 2, y + h * 0.5 + row * letters * 1.12 + (words.length === 1 ? letters * 0.5 : 0)));
+      } else {
+        const icon = iconWide(box.icon, box.far); face(pen, box.letters);
+        drawIcon(pen, box.icon, x + h * 0.42 + icon / 2, y + h / 2, box.far, ink, country); pen.fillStyle = white ? '#1c2430' : ink; pen.fillText(box.text, x + h * 0.42 + icon + h * 0.24, y + h * 0.52);
+      }
+      pen.restore();
+    });
     return canvas;
   }
 
   // ---------------------------------------------------------------- description designs
   const safe = text => String(text ?? '').replace(/[&<>"]/g, sign => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[sign]);
-  const looks = { clean: 'Clean', magazine: 'Magazine', cards: 'Cards', compact: 'Compact' };
-  const accents = { Navy: '#1d3f8f', Red: '#b3202c', Green: '#1f7a45', Teal: '#0f766e', Orange: '#b4530a', Black: '#1b1b1b' };
-  // Only inline styling, no scripts, no links: what eBay accepts, and it folds into one column on a phone.
-  function describe({ look, accent, parts, specifics, delivery, logos }) {
-    const colour = /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#1d3f8f';
-    const points = (parts.points ?? []).filter(point => point.name || point.text), uses = (parts.uses ?? []).filter(Boolean), box = (parts.included ?? []).filter(Boolean);
+  const looks = { wave: { name: 'Wave', pictures: 4 }, classic: { name: 'Classic', pictures: 4 }, soft: { name: 'Soft cards', pictures: 5 }, bold: { name: 'Bold', pictures: 5 }, gallery: { name: 'Gallery', pictures: 6 }, plain: { name: 'Light', pictures: 6 }, words: { name: 'No pictures', pictures: 0 } };
+  const accents = { Teal: '#087e8b', Navy: '#1d3f8f', Red: '#b3202c', Green: '#1f7a45', Orange: '#b4530a', Purple: '#6b2fa0', Black: '#1b1b1b' };
+  const blend = (one, two, share) => '#' + [1, 3, 5].map(at => Math.round(parseInt(one.slice(at, at + 2), 16) * (1 - share) + parseInt(two.slice(at, at + 2), 16) * share).toString(16).padStart(2, '0')).join('');
+  const support = 'Your satisfaction is important to us. If you experience any issues with your order, please message us first and we will do our best to resolve the matter quickly and professionally.', hours = 'We’re available Monday - Sunday to assist you.';
+  // Only inline styling, no scripts and no links: what eBay accepts, and it fits a phone.
+  function describe({ look, accent, title, parts, specifics, pictures }) {
+    const main = /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#087e8b', bright = blend(main, '#ffffff', 0.22), pale = blend(main, '#ffffff', 0.93), cool = blend(main, '#f2f9ff', 0.95), edge = blend(main, '#ffffff', 0.78);
+    const { pictures: many } = looks[look] ?? looks.wave, shown = (pictures ?? []).filter(url => /^https:\/\/[^\s"'<>]+$/.test(url)).slice(0, many);
+    const points = (parts.points ?? []).filter(point => point.name || point.text), uses = (parts.uses ?? []).filter(Boolean), box = (parts.included ?? []).filter(Boolean), short = parts.headline && parts.headline !== title ? parts.headline : '';
     const facts = specifics.filter(entry => entry.values?.length).slice(0, 30).map(entry => [entry.name, entry.values.join(', ')]);
-    const paragraphs = String(parts.intro ?? '').split(/\n+/).filter(line => line.trim()).map(line => `<p style="margin:0 0 12px">${safe(line)}</p>`).join('');
-    const items = (list, mark = '&#10003;') => list.map(entry => `<div style="padding:5px 0 5px 24px;text-indent:-24px"><span style="display:inline-block;width:24px;text-indent:0;color:${colour};font-weight:bold">${mark}</span>${safe(entry)}</div>`).join('');
-    const rows = facts.map(([name, value], index) => `<tr style="background:${index % 2 ? '#ffffff' : '#f4f5f7'}"><td style="padding:8px 12px;width:40%;font-weight:bold;vertical-align:top">${safe(name)}</td><td style="padding:8px 12px;vertical-align:top">${safe(value)}</td></tr>`).join('');
-    const spec = rows && `<table style="width:100%;border-collapse:collapse;font-size:15px">${rows}</table>`;
-    const chips = logos?.length ? logos.map(({ text, colours: [back, ink, edge] }) => `<span style="display:inline-block;margin:0 8px 8px 0;padding:7px 15px;border-radius:20px;border:2px solid ${edge};background:${back};color:${ink};font-weight:bold;font-size:14px">${safe(text)}</span>`).join('') : '';
-    const wrap = (inside, extra = '') => `<div style="max-width:960px;margin:0 auto;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:#222222;${extra}">${inside}</div>`;
-    const each = render => points.map(render).join('');
-    const text = point => point.name ? `<b>${safe(point.name)}</b>${point.text ? '<br>' + safe(point.text) : ''}` : safe(point.text);
-    const part = (title, body, heading) => body ? heading(title) + body : '';
-    if (look === 'magazine') {
-      const heading = title => `<h2 style="margin:30px 0 12px;font-family:Georgia,serif;font-size:24px;font-weight:normal;color:${colour}">${title}</h2>`;
-      return wrap(`<div style="padding:34px 26px;background:${colour};color:#ffffff"><h1 style="margin:0;font-family:Georgia,serif;font-size:32px;line-height:1.2;font-weight:normal">${safe(parts.headline)}</h1></div><div style="padding:24px 26px">${chips}<div style="font-size:18px">${paragraphs}</div>`
-        + part('What you will like', each(point => `<div style="padding:12px 0;border-bottom:1px solid #dddddd">${text(point)}</div>`), heading) + part('Good for', items(uses, '&#8226;'), heading) + part('Details', spec, heading) + part('In the box', items(box), heading) + part('Good to know', parts.care && `<p style="margin:0">${safe(parts.care)}</p>`, heading) + part('Delivery and returns', items(delivery), heading) + '</div>');
-    }
-    if (look === 'cards') {
-      const card = (title, body) => body ? `<div style="display:inline-block;vertical-align:top;box-sizing:border-box;width:100%;margin:0 0 14px;padding:18px 20px;border:1px solid #d9dce1;border-top:4px solid ${colour};border-radius:8px;background:#ffffff"><h2 style="margin:0 0 10px;font-size:19px;color:${colour}">${title}</h2>${body}</div>` : '';
-      return wrap(`<h1 style="margin:0 0 14px;font-size:27px;line-height:1.25">${safe(parts.headline)}</h1>${chips}${card('About this item', paragraphs)}${card('Features', each(point => `<div style="padding:7px 0">${text(point)}</div>`))}${card('Uses', items(uses, '&#8226;'))}${card('Specification', spec)}${card('What is included', items(box))}${card('Safety and care', parts.care && safe(parts.care))}${card('Delivery and returns', items(delivery))}`, 'padding:16px;box-sizing:border-box;background:#f1f3f6;');
-    }
-    if (look === 'compact') {
-      const heading = title => `<h2 style="margin:18px 0 6px;font-size:16px">${title}</h2>`;
-      return wrap(`<h1 style="margin:0 0 8px;font-size:21px;line-height:1.3;color:${colour}">${safe(parts.headline)}</h1>${chips}${paragraphs}${items(points.map(point => [point.name, point.text].filter(Boolean).join(': ')))}` + part('Uses', uses.length && `<p style="margin:0">${safe(uses.join(', '))}</p>`, heading) + part('Specification', spec, heading) + part('In the box', box.length && `<p style="margin:0">${safe(box.join(', '))}</p>`, heading) + part('Care', parts.care && `<p style="margin:0">${safe(parts.care)}</p>`, heading) + part('Delivery and returns', items(delivery), heading), 'font-size:15px;');
-    }
-    const heading = title => `<h2 style="margin:28px 0 12px;padding-bottom:7px;border-bottom:3px solid ${colour};font-size:20px">${title}</h2>`;
-    return wrap(`<h1 style="margin:0 0 14px;font-size:28px;line-height:1.25;color:${colour}">${safe(parts.headline)}</h1>${chips}${paragraphs}` + part('Key features', each(point => `<div style="padding:7px 0 7px 26px;text-indent:-26px"><span style="display:inline-block;width:26px;text-indent:0;color:${colour};font-weight:bold">&#10003;</span>${text(point)}</div>`), heading) + part('Ideal for', items(uses, '&#8226;'), heading) + part('Specification', spec, heading) + part('What is in the box', items(box), heading) + part('Safety and care', parts.care && `<p style="margin:0">${safe(parts.care)}</p>`, heading) + part('Delivery and returns', items(delivery), heading));
+    const dark = look === 'bold', bare = look === 'plain', cards = look === 'soft', round = bare || look === 'classic' ? 0 : 14;
+    const head = text => bare ? `<h2 style="color:#1b2430;font-size:22px;margin:0 0 14px;padding-bottom:9px;border-bottom:1px solid #d5dae1">${text}</h2>` : look === 'classic' ? `<h2 style="background:${main};color:#ffffff;font-size:19px;margin:0 0 16px;padding:10px 16px">${text}</h2>` : dark ? `<h2 style="color:#1b2430;font-size:23px;font-weight:800;margin:0 0 16px;padding-left:14px;border-left:7px solid ${main}">${text}</h2>` : cards ? `<h2 style="color:${main};font-size:22px;margin:0 0 16px;text-align:center">${text}</h2>` : `<h2 style="color:${main};font-size:22px;margin:0 0 18px;border-bottom:2px solid ${bright};padding-bottom:10px">${text}</h2>`;
+    const part = (body, ground) => body && `<div style="padding:26px 22px;background:${bare || look === 'classic' ? '#ffffff' : ground}">${body}</div>`;
+    const card = bare || look === 'classic' ? 'padding:0 0 12px' : cards ? `background:#ffffff;padding:16px 18px;margin-bottom:12px;border-radius:12px;border-top:4px solid ${bright}` : dark ? `background:#ffffff;padding:15px 18px;margin-bottom:10px;border:1px solid #dfe3e8` : `background:#ffffff;padding:15px;margin-bottom:12px;border-left:4px solid ${bright};border-radius:8px`;
+    const features = points.map(point => `<div style="${card}"><strong style="color:${main};font-size:17px">&#10004; ${safe(point.name || point.text)}</strong>${point.name && point.text && point.name !== point.text ? `<p style="margin:6px 0 0">${safe(point.text)}</p>` : ''}</div>`).join('');
+    const list = items => items.map(item => `<p style="font-size:16px;margin:0 0 8px">&#10004; ${safe(item)}</p>`).join('');
+    const held = items => bare || look === 'classic' ? list(items) : `<div style="background:#ffffff;padding:18px 18px 10px;border-radius:${round ? 9 : 0}px;border-left:4px solid ${bright}">${list(items)}</div>`;
+    const cell = `padding:12px 13px;border:1px solid ${edge};text-align:left;vertical-align:top`;
+    const rows = facts.map(([name, value], index) => `<tr style="background:${index % 2 ? '#ffffff' : blend(main, '#ffffff', 0.89)}"><td style="${cell};font-weight:bold;width:40%">${safe(name)}</td><td style="${cell}">${safe(value)}</td></tr>`).join('');
+    const intro = String(parts.intro ?? '').split(/\n+/).filter(line => line.trim()).map(line => `<p style="font-size:16px;margin:0 0 10px">${safe(line)}</p>`).join('');
+    const blocks = [
+      (short || intro) && `<div style="padding:26px 22px;text-align:${bare ? 'left' : 'center'};background:${bare || look === 'classic' ? '#ffffff' : pale}">${short ? `<h2 style="color:${main};font-size:23px;margin:0 0 12px">${safe(short)}</h2>` : ''}${intro}</div>`,
+      part(features && head('Product Features') + features, cool),
+      part(rows && head('Product Specifications') + `<table style="width:100%;border-collapse:collapse;font-size:15px;background:#ffffff"><tbody>${rows}</tbody></table>`, pale),
+      part(uses.length && head('Perfect For') + held(uses), cool), part(box.length && head('Package Contents') + held(box), pale), part(parts.care && head('Please Note') + `<p style="margin:0">${safe(parts.care)}</p>`, cool)
+    ].filter(Boolean);
+    const image = (url, number, width) => `<img src="${safe(url)}" alt="${safe(title)} ${number}" style="display:${width ? 'inline-block' : 'block'};width:${width ?? '100%'};max-width:${width ? '430px' : '700px'};height:auto;margin:${width ? '1%' : '0 auto'};border-radius:${bare ? 0 : 12}px;vertical-align:top">`;
+    const frame = inside => `<div style="text-align:center;padding:22px 15px;background:#ffffff">${inside}</div>`;
+    // The gallery shows its pictures two by two. The others put one after each part.
+    const groups = look === 'gallery' ? [shown.slice(0, 2), shown.slice(2, 4), shown.slice(4, 6)].filter(group => group.length).map((group, at) => frame(group.map((url, index) => image(url, at * 2 + index + 1, group.length === 2 ? '47%' : '94%')).join(''))) : shown.map((url, index) => frame(image(url, index + 1)));
+    const body = []; blocks.forEach((block, at) => { body.push(block); if (groups[at]) body.push(groups[at]); }); body.push(...groups.slice(blocks.length));
+    const cover = dark ? '#161b22' : look === 'classic' ? main : `linear-gradient(135deg,${main},${bright})`, ground = `background:${main};background:${cover}`;
+    const top = bare ? `<div style="padding:30px 22px 6px"><h1 style="color:#1b2430;font-size:26px;line-height:1.4;margin:0;font-weight:800">${safe(title)}</h1><div style="width:70px;height:5px;margin-top:16px;background:${main}"></div></div>` : `<div style="${ground};padding:32px 20px;text-align:center;border-radius:${round}px ${round}px 0 0${dark ? `;border-bottom:6px solid ${bright}` : ''}"><h1 style="color:#ffffff;font-size:25px;line-height:1.5;margin:0;font-weight:800">${safe(title)}</h1></div>`;
+    const tone = bare ? '#253247' : '#ffffff', foot = (name, text) => text ? `<h2 style="font-size:21px;color:${bare ? main : tone};margin:0 0 10px;text-align:center">${name}</h2><p style="font-size:15px;line-height:1.8;margin:0 auto 20px;max-width:700px;text-align:center;color:${tone}">${safe(text)}</p>` : '';
+    const ending = foot('Customer Support:', parts.support ?? support) + foot('Our Working Hours:', parts.hours ?? hours);
+    return `<div style="max-width:900px;margin:0 auto;font-family:Arial,Helvetica,sans-serif;color:#253247;line-height:1.7;background:#ffffff">${top}${body.join('')}${ending && `<div style="${bare ? 'border-top:1px solid #d5dae1' : ground};padding:30px 22px 12px;text-align:center;border-radius:0 0 ${round}px ${round}px">${ending}</div>`}</div>`;
   }
+
   // ---------------------------------------------------------------- a first title and description, without ChatGPT
   const small = new Set('a an and as at by for from in of on or the to use with your'.split(' '));
   const proud = word => small.has(word.toLowerCase()) ? word.toLowerCase() : word.replace(/^\p{Ll}/u, first => first.toUpperCase());
@@ -286,6 +273,7 @@ window.listingStudio = (() => {
     return title.replace(/ (for|with|and)$/i, '');
   }
   const boxHeading = /^(package (includes?|contents?)|packing list|what.?s (in the box|included)|in the box|box contents?|included)\s*[:：]?$/i;
+  const brief = text => { const cut = text.slice(0, 62); return text.length > 62 ? cut.slice(0, cut.lastIndexOf(' ')).replace(/ (for|with|and|\d+)$/i, '') : text; };
   function firstParts(title, source) {
     const lines = text => String(text ?? '').split('\n').map(line => tidy(line)).filter(Boolean);
     const own = lines(source?.text), rival = source?.competitor, facts = [...(source?.facts ?? []), ...(rival?.facts ?? [])];
@@ -296,11 +284,11 @@ window.listingStudio = (() => {
     if (points.length < 3) for (const entry of facts) if (points.length < 7 && !personal.test(entry.name) && !points.some(point => same(point.name, entry.name)) && !/personali|unit/i.test(entry.name)) points.push({ name: entry.name, text: inEnglish(entry.value) });
     const kind = fact('Type').toLowerCase(), made = fact('Material'), holds = fact('Capacity'), power = fact('Power Source'), features = fact('Features').split(/\s*,\s*/).filter(Boolean).slice(0, 3).join(', ');
     const sentences = [title && title + '.', [made && 'Made of ' + made.toLowerCase(), holds && (made ? 'with a capacity of ' : 'Capacity ') + holds, power && (made || holds ? 'powered by ' : 'Powered by ') + power].filter(Boolean).join(', '), features && 'It has: ' + features + '.'].filter(Boolean).map(line => /[.!]$/.test(line) ? line : line + '.');
-    const uses = [...new Set([fact('Suitable For'), kind && fact('Room') && 'Use: ' + fact('Room')].filter(Boolean).flatMap(value => value.split(/\s*,\s*/)))].slice(0, 8);
+    const uses = [...new Set([fact('Suitable For'), kind && fact('Room') && fact('Room') + ' use'].filter(Boolean).flatMap(value => value.split(/\s*,\s*/)))].slice(0, 8);
     const contents = text => { const list = lines(text), at = list.findIndex(line => boxHeading.test(line)); if (at < 0) return []; const found = []; for (const line of list.slice(at + 1, at + 9)) { const item = tidy(line.replace(/^[^\p{L}\p{N}]+/u, '')); if (!/^(\d|1x|x\d|a )/i.test(item) || item.length > 90) break; found.push(item); } return found; };
     const ownBox = contents(source?.text);
-    return { headline: title, intro: [...rest, ...(rest.length ? [] : [sentences.join(' ')])].join('\n'), points, uses, included: ownBox.length ? ownBox : contents(rival?.text), care: '' };
+    return { headline: brief(title), intro: [...rest, ...(rest.length ? [] : [sentences.join(' ')])].join('\n'), points, uses, included: ownBox.length ? ownBox : contents(rival?.text), care: '' };
   }
 
-  return { readPage, makeTitle, inEnglish, fullPicture, answers, personal, phrases, phraseLines, badges, drawLogos, looks, accents, describe, firstParts, same };
+  return { readPage, makeTitle, inEnglish, fullPicture, answers, personal, same, phrases, phraseText, ready, readyWords, drawReady, colourOf, looks, accents, support, hours, describe, firstParts };
 })();
