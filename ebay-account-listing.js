@@ -15,20 +15,27 @@ window.hubListing = (() => {
     window.addEventListener('message', hear);
     window.postMessage({ to: 'bizconnect-helper', ask, link }, location.origin);
   });
-  const hasHelper = () => askHelper(null, 500).then(() => true, () => false);
+  const hasHelper = () => askHelper(null, 500).then(({ version }) => version || '1.0.0', () => null), silent = version => Boolean(version) && !version.startsWith('1.0.');
+  const coming = new Map();
   const cleanLink = text => { const link = /https:\/\/[^\s"'<>]+/.exec(text)?.[0] ?? ''; const id = /aliexpress\.(?:com|us|ru)\/(?:item|i)\/(?:[^/]*\/)?(\d{8,20})/.exec(link)?.[1]; return id ? 'https://www.aliexpress.com/item/' + id + '.html' : /^https:\/\/(a|s\.click)\.aliexpress\.com\//.test(link) ? link : null; };
-  async function fetchProduct(text) {
-    const link = cleanLink(text);
+  // The same product is read once. It starts when the link is pasted, so it is often there before the button is pressed.
+  function fetchProduct(text) {
+    const link = cleanLink(text), known = link && coming.get(link);
+    if (known && Date.now() - known.at < 600000) return known.product;
+    const product = readProduct(link);
+    if (link) { coming.set(link, { at: Date.now(), product }); product.catch(() => coming.delete(link)); }
+    return product;
+  }
+  async function readProduct(link) {
     if (!link) throw new Error('That is not an AliExpress product link. It looks like https://www.aliexpress.com/item/1005….html');
     if (!await hasHelper()) { showHelper(); throw new Error('Add the AliExpress helper to Chrome once. Then the links are enough.'); }
-    say('Reading the product on AliExpress. A window opens and closes by itself…');
     const { url, html, text: words } = await askHelper(link, 190000);
     const read = studio.readPage(html, words);
     if (!read.title || !read.images.length) throw new Error('AliExpress did not show the whole product. Try again.');
     return { url, read };
   }
   const helperSteps = () => el('ol', { class: 'hub-adds' }, el('li', {}, el('a', { class: 'hub-button primary', href: 'aliexpress-helper.zip', download: '' }, 'Download the helper'), ' Then right-click the file and choose Extract All.'), el('li', {}, 'Open a new tab, type ', el('b', {}, 'chrome://extensions'), ' and press Enter.'), el('li', {}, 'Switch on ', el('b', {}, 'Developer mode'), ' at the top right.'), el('li', {}, 'Press ', el('b', {}, 'Load unpacked'), ' and choose the folder ', el('b', {}, 'aliexpress-helper'), '.'), el('li', {}, 'Come back here and reload this page (F5).'));
-  const showHelper = () => open('Add the AliExpress helper, once', el('p', {}, 'AliExpress blocks websites from reading its products. This helper reads them in your own Chrome, only when you press the button here. Keep its folder: Chrome uses it.'), helperSteps());
+  const showHelper = () => open('Add the AliExpress helper, once', el('p', {}, 'AliExpress blocks websites from reading its products. This helper reads them quietly in your own Chrome, only for the link you paste here. Keep its folder: Chrome uses it.'), helperSteps());
   // The supplier's price is only a cost when it is in the account's own currency.
   const costOf = (price, currency) => { const mark = { GBP: /^(£|￡|GBP)/, USD: /^(US ?\$|\$)/, EUR: /€/ }[currency]; const value = Number(String(price).replace(/[^\d.]/g, '')); return mark?.test(String(price).trim()) && value > 0 ? value : null; };
   const priced = new Map();
@@ -45,12 +52,13 @@ window.hubListing = (() => {
     }
     const rival = el('input', { type: 'url', name: 'competitor', placeholder: 'https://www.ebay.co.uk/itm/…', maxLength: 2000 }), supplier = el('input', { type: 'url', name: 'supplier', placeholder: 'https://www.aliexpress.com/item/…', maxLength: 2000 });
     const notice = el('div', {}), without = button('Go on without AliExpress', () => makeListing(true), { hidden: true });
-    hasHelper().then(there => { if (!there) notice.replaceChildren(el('div', { class: 'hub-helper' }, el('b', {}, 'One time only: add the AliExpress helper'), el('p', { class: 'hub-muted' }, 'AliExpress blocks websites from reading its products. With this small helper in your Chrome, the two links are enough.'), helperSteps())); });
+    hasHelper().then(there => { if (there && !silent(there)) notice.replaceChildren(el('div', { class: 'hub-helper' }, el('b', {}, 'Update the AliExpress helper, one time'), el('p', { class: 'hub-muted' }, 'The new one is faster and opens no window.'), el('ol', { class: 'hub-adds' }, el('li', {}, 'If you downloaded the helper before, ', el('a', { class: 'hub-link', href: 'aliexpress-helper.zip', download: '' }, 'download it again'), ' and replace the old folder.'), el('li', {}, 'Open ', el('b', {}, 'chrome://extensions'), ' and press the round arrow on “Bizconnect AliExpress helper”.'), el('li', {}, 'Reload this page (F5).')))); if (!there) notice.replaceChildren(el('div', { class: 'hub-helper' }, el('b', {}, 'One time only: add the AliExpress helper'), el('p', { class: 'hub-muted' }, 'AliExpress blocks websites from reading its products. With this small helper in your Chrome, the two links are enough.'), helperSteps())); });
+    supplier.addEventListener('input', () => { if (cleanLink(supplier.value)) hasHelper().then(there => { if (silent(there)) fetchProduct(supplier.value).catch(() => {}); }); });
     async function makeListing(anyway) {
       const [competitor, link] = [rival.value.trim(), supplier.value.trim()];
       if (!competitor && !link) throw new Error('Paste the eBay competitor link and the AliExpress link.');
       let product = null;
-      if (link && !anyway) { without.hidden = false; product = await fetchProduct(link); }
+      if (link && !anyway) { without.hidden = false; say('Getting the product from AliExpress…'); product = await fetchProduct(link); }
       say('Reading the competitor and making the listing…');
       const read = product?.read;
       const wanted = { store: account.id, competitor, link: product ? cleanLink(product.url) : cleanLink(link) ?? '', source: read && { title: read.title, facts: read.facts, text: read.text }, images: read?.images.slice(0, 12) ?? [], options: read?.options ?? [] };
@@ -74,20 +82,20 @@ window.hubListing = (() => {
 
   // ---------------------------------------------------------------- editor
   async function editor(account, id, close) {
-    let draft = await rpc('listing_draft', { p_id: id });
-    let rate = await rpc('hub_draft_ad_rate', { p_draft: id });
-    const ai = await rpc('hub_ai').catch(() => ({ ready: false }));
+    let [draft, rate, ai] = await Promise.all([rpc('listing_draft', { p_id: id }), rpc('hub_draft_ad_rate', { p_draft: id }), rpc('hub_ai').catch(() => ({ ready: false }))]);
     const content = structuredClone(draft.content);
     content.location ??= { country: '', city: '', postalCode: '' };
     content.policies ??= { shipping: '', return: '', payment: '' };
     content.identifiers ??= { ean: '', upc: '', isbn: '' };
     content.offers ??= { on: false, accept: null, decline: null };
     content.parcel ??= { grams: null, length: null, width: null, height: null };
-    // Always the same for a new listing: 1, 2 and 3 percent off for buying more, and an advert at 4 percent.
-    const adRate = draft.kind === 'revise' ? null : 4, tiers = [1, 2, 3].map((percent, at) => ({ quantity: at + 2, percent }));
-    const sellFaster = () => { if (draft.kind !== 'revise') content.multibuy = content.variations?.items?.length ? [] : structuredClone(tiers); };
     const had = content.studio ?? {}, last = remembered.read('design') ?? {}, place = remembered.read('place-' + account.id) ?? {};
-    const design = content.studio = { look: studio.looks[had.look] || had.look === 'own' ? had.look : content.description && !had.parts ? 'own' : studio.looks[last.look] ? last.look : 'wave', accent: studio.looks[had.look] && had.accent ? had.accent : '', parts: had.parts ?? null, logo: { ready: had.logo?.ready ?? null, keys: had.logo?.picture ? had.logo.keys ?? [] : [], picture: had.logo?.picture ?? null }, origins: had.origins ?? null, cost: had.cost ?? priced.get(id) ?? null, fee: had.fee ?? last.fee ?? null, postage: had.postage ?? null };
+    const design = content.studio = { look: studio.looks[had.look] || had.look === 'own' ? had.look : content.description && !had.parts ? 'own' : studio.looks[last.look] ? last.look : 'studio', accent: studio.looks[had.look] && had.accent ? had.accent : '', parts: had.parts ?? null, logo: { ready: had.logo?.ready ?? null, keys: had.logo?.picture ? had.logo.keys ?? [] : [], picture: had.logo?.picture ?? null }, origins: had.origins ?? null, cost: had.cost ?? priced.get(id) ?? null, fee: had.fee ?? last.fee ?? null, postage: had.postage ?? null };
+    // A new listing starts with the usual 1, 2 and 3 percent for buying more and an advert at 4 percent. All of it can be changed.
+    content.multibuy ??= [];
+    const sell = design.sell = { multi: true, off: [1, 2, 3], advert: true, rate: 4, ...had.sell };
+    const adRate = () => draft.kind === 'revise' || !sell.advert ? null : Number(sell.rate) || null;
+    const sellFaster = () => { if (draft.kind === 'revise') return; content.multibuy = []; if (sell.multi && !content.variations?.items?.length) for (const [at, percent] of sell.off.entries()) { if (!Number(percent)) break; content.multibuy.push({ quantity: at + 2, percent: Number(percent) }); } };
     if (draft.editable && draft.kind === 'create') {
       sellFaster();
       if (!content.location.country && place.location) content.location = { ...place.location };
@@ -130,7 +138,7 @@ window.hubListing = (() => {
       if (read) {
         const shown = content.images.filter(url => !isLogo(url));
         content.images = [...content.images, ...read.images.filter(url => !shown.includes(url)).slice(0, Math.max(0, 12 - content.images.length))];
-        if (!content.variations && read.options.length && !(Number(content.price) > 0)) { content.variations = mix(read.options, content.sku || 'AE' + (source.productId ?? '')); sellFaster(); drawPricing(); }
+        if (!content.variations && read.options.length && !(Number(content.price) > 0)) { content.variations = mix(read.options, content.sku || 'AE' + (source.productId ?? '')); sellFaster(); drawMulti(); drawPricing(); }
         if (untouched) design.parts = null;
       }
       if (!content.categoryId && found.competitor?.categoryId) { content.categoryId = found.competitor.categoryId; content.categoryName = found.competitor.categoryName; categoryName.textContent = content.categoryName; }
@@ -234,7 +242,6 @@ window.hubListing = (() => {
       wordBox.hidden = false;
       marketWords = found.words; marketPrices = found.prices;
       drawWords(); drawMarket();
-      if (!marketWords.length) say('eBay has too few similar listings to compare.');
     }
     const writeTitle = async () => {
       if (!marketWords.length) await loadWords().catch(() => {});
@@ -248,7 +255,7 @@ window.hubListing = (() => {
     const specifics = el('div', {});
     const condition = select([['', 'Choose a condition'], ...(content.conditionId ? [[content.conditionId, 'Condition ' + content.conditionId]] : [])], content.conditionId, { disabled: locked, onchange: event => { content.conditionId = event.target.value; touched(); drawReady(); } });
     const categoryName = el('b', {}, content.categoryName || 'None chosen');
-    let aspects = [], moreSpecifics = false;
+    let aspects = [];
     const quotes = new Map();
     const valueOf = name => content.specifics.find(entry => entry.name.toLowerCase() === name.toLowerCase());
     const filled = () => content.specifics.filter(entry => entry.values.length);
@@ -271,36 +278,38 @@ window.hubListing = (() => {
       if (entry) entry.values = values; else content.specifics.push({ name, values });
       design.origins[name] = from;
     }
+    // A box to type in, with every value eBay knows under it.
+    function combo(values, several, properties) {
+      const list = el('ul', { hidden: true, role: 'listbox' }), box = el('input', { type: 'text', autocomplete: 'off', role: 'combobox', 'aria-expanded': 'false', ...properties });
+      const typed = () => several ? box.value.split('|').at(-1).trim().toLowerCase() : box.value.trim().toLowerCase();
+      const shut = () => { list.hidden = true; box.setAttribute('aria-expanded', 'false'); };
+      const show = all => { const word = all ? '' : typed(), found = values.filter(value => value.toLowerCase().includes(word)).slice(0, 200); list.replaceChildren(...found.map(value => el('li', { role: 'option', onmousedown: event => { event.preventDefault(); box.value = several && box.value.includes('|') ? box.value.slice(0, box.value.lastIndexOf('|') + 1) + ' ' + value : value; box.dispatchEvent(new Event('input')); shut(); } }, value))); list.hidden = !found.length; box.setAttribute('aria-expanded', String(!list.hidden)); };
+      if (values.length) { box.addEventListener('focus', () => show(true)); box.addEventListener('click', () => { if (list.hidden) show(true); }); box.addEventListener('input', event => { if (event.isTrusted) show(false); }); box.addEventListener('blur', shut); box.addEventListener('keydown', event => { if (event.key === 'Escape') shut(); }); }
+      return [el('span', { class: 'hub-combo' + (values.length ? ' list' : '') }, box, list), box];
+    }
+    const thousands = count => count >= 1000 ? (Math.round(count / 100) / 10) + 'k' : String(count);
     function drawSpecifics() {
       design.origins ??= {};
-      const all = known();
-      const extra = content.specifics.filter(entry => !all.some(aspect => aspect.name.toLowerCase() === entry.name.toLowerCase()));
+      const all = known(), extra = content.specifics.filter(entry => !all.some(aspect => aspect.name.toLowerCase() === entry.name.toLowerCase()));
       const row = (name, aspect) => {
-        const list = 'values-' + name.replace(/\W/g, '-');
-        const mark = el('span', { class: 'hub-from' });
-        const drawMark = () => { const origin = valueOf(name)?.values.length ? design.origins[name] : null; mark.replaceChildren(...(origin === 'ai' ? [badge('ChatGPT', 'good')] : aspect?.required && !valueOf(name)?.values.length ? [badge('Needed', 'bad')] : [])); mark.title = origin === 'ai' ? quotes.get(name) ?? '' : ''; };
-        const box = el('input', { value: valueOf(name)?.values.join(' | ') ?? '', disabled: locked, list: aspect?.values.length ? list : null, maxLength: aspect?.several ? 400 : 65, oninput: event => {
-          const values = event.target.value.split('|').map(value => value.trim()).filter(Boolean);
-          setSpecific(name, values, 'you');
-          content.specifics = content.specifics.filter(one => one.values.length || !all.some(other => other.name === one.name));
-          drawMark(); touched();
-        } });
+        const mark = el('small', {});
+        const drawMark = () => { const full = valueOf(name)?.values.length; mark.className = aspect?.required && !full ? 'needed' : ''; mark.textContent = aspect?.required && !full ? 'Needed' : full && design.origins[name] === 'ai' ? 'From ChatGPT' : aspect?.searches ? '~ ' + thousands(aspect.searches) + ' searches' : aspect?.recommended && !aspect.required ? 'Recommended' : ''; mark.title = quotes.get(name) ?? ''; };
+        const said = aspect && !valueOf(name)?.values.length ? studio.answers(aspect, source) : null, hint = said?.competitor.length && !said.safe ? said.competitor.join(', ') : null;
+        const [shell, box] = combo(aspect?.values ?? [], aspect?.several, { value: valueOf(name)?.values.join(' | ') ?? '', disabled: locked, maxLength: aspect?.several ? 400 : 65, placeholder: hint ? 'Competitor: ' + hint : aspect?.several ? 'Several: put | between them' : '', 'aria-label': name });
+        box.addEventListener('input', () => { setSpecific(name, box.value.split('|').map(value => value.trim()).filter(Boolean), 'you'); content.specifics = content.specifics.filter(one => one.values.length || !all.some(other => other.name === one.name)); drawMark(); touched(); drawPreview(); });
         drawMark();
-        const said = aspect && !valueOf(name)?.values.length ? studio.answers(aspect, source) : null;
-        const hint = said?.competitor.length && !said.safe ? said.competitor.join(', ') : null;
-        return el('div', { class: 'hub-specific' }, el('label', { class: 'hub-field' }, el('span', {}, name, mark), box, hint ? el('small', {}, 'The competitor says “' + hint + '”. Check that it is true for yours.') : aspect?.several ? el('small', {}, 'For several values, put | between them.') : null), aspect?.values.length ? el('datalist', { id: list }, aspect.values.map(value => el('option', { value }))) : null,
-          !aspect && !locked && el('button', { type: 'button', class: 'hub-button', 'aria-label': 'Remove ' + name, onclick: () => { content.specifics = content.specifics.filter(entry => entry.name !== name); touched(); drawSpecifics(); } }, 'Remove'));
+        return el('div', { class: 'hub-spec' }, el('span', {}, el('b', {}, name), mark), shell, !aspect && !locked ? el('button', { type: 'button', class: 'hub-button', 'aria-label': 'Remove ' + name, onclick: () => { content.specifics = content.specifics.filter(entry => entry.name !== name); touched(); drawSpecifics(); } }, 'Remove') : null);
       };
-      const newName = el('input', { placeholder: 'Name, for example Wattage', maxLength: 65, 'aria-label': 'Name of an additional specific' });
-      const main = all.filter(aspect => aspect.required || valueOf(aspect.name)?.values.length);
-      const others = all.filter(aspect => !main.includes(aspect));
-      const used = new Set([...all, ...extra].flatMap(entry => (source?.facts ?? []).filter(fact => studio.same(fact.name, entry.name)).map(fact => fact.name)));
-      const spare = (source?.facts ?? []).filter(fact => !used.has(fact.name) && !traitNames().includes(fact.name.toLowerCase()));
-      specifics.replaceChildren(...[!aspects.length && el('p', { class: 'hub-muted' }, 'Choose a category to see which specifics eBay asks for.'), el('div', { class: 'hub-grid' }, main.map(aspect => row(aspect.name, aspect))),
-        extra.length ? el('div', { class: 'hub-grid' }, extra.map(entry => row(entry.name))) : null,
-        el('details', { open: moreSpecifics, ontoggle: event => { moreSpecifics = event.target.open; } }, el('summary', {}, 'Show more' + (others.length ? ' (' + others.length + ')' : '')), el('div', { class: 'hub-grid' }, others.sort((a, b) => Number(b.recommended) - Number(a.recommended)).map(aspect => row(aspect.name, aspect))),
-          !locked && el('div', { class: 'hub-row' }, newName, el('button', { type: 'button', class: 'hub-button', onclick: () => { const name = newName.value.trim(); if (name && !valueOf(name)) { content.specifics.push({ name, values: [] }); drawSpecifics(); } } }, 'Add your own')),
-          spare.length && !locked ? el('div', { class: 'hub-words' }, spare.map(fact => el('button', { type: 'button', onclick: () => { setSpecific(fact.name, [fact.value.slice(0, 65)], 'supplier'); touched(); drawSpecifics(); } }, fact.name + ': ' + fact.value))) : null)].filter(Boolean));
+      const order = list => list.map((aspect, at) => [aspect, at]).sort(([a, x], [b, y]) => (b.searches ?? 0) - (a.searches ?? 0) || Number(b.recommended) - Number(a.recommended) || x - y).map(([aspect]) => aspect);
+      const needed = order(all.filter(aspect => aspect.required)), others = order(all.filter(aspect => !aspect.required)), empty = all.filter(aspect => !aspect.fixed && !valueOf(aspect.name)?.values.length);
+      const newName = el('input', { placeholder: 'Name, for example Wattage', maxLength: 65, 'aria-label': 'Name of your own specific' });
+      const facts = (source?.facts ?? []).filter(fact => ![...all, ...extra].some(entry => studio.same(fact.name, entry.name)) && !traitNames().includes(fact.name.toLowerCase()));
+      specifics.replaceChildren(...[!aspects.length && el('p', { class: 'hub-muted' }, 'Choose a category to see the specifics eBay asks for.'),
+        needed.length && [el('h3', {}, 'Required'), ...needed.map(aspect => row(aspect.name, aspect))],
+        others.length && [el('h3', {}, 'Additional (optional)'), el('p', { class: 'hub-muted' }, 'Buyers also search for these details.'), ...others.map(aspect => row(aspect.name, aspect))],
+        extra.map(entry => row(entry.name)),
+        facts.length && !locked && [el('h3', {}, 'AliExpress also says'), el('div', { class: 'hub-words' }, facts.map(fact => el('button', { type: 'button', onclick: () => { setSpecific(fact.name, [fact.value.slice(0, 65)], 'supplier'); touched(); drawSpecifics(); } }, fact.name + ': ' + fact.value)))],
+        !locked && el('div', { class: 'hub-row' }, empty.length ? el('button', { type: 'button', class: 'hub-button', onclick: () => { empty.forEach(aspect => setSpecific(aspect.name, [/^(mpn|ean|upc|isbn|gtin|manufacturer part number)$/i.test(aspect.name) ? 'Does not apply' : /^brand$/i.test(aspect.name) ? 'Unbranded' : 'See in description'], 'you')); touched(); drawSpecifics(); } }, 'Fill ' + empty.length + ' empty with “See in description”') : null, newName, el('button', { type: 'button', class: 'hub-button', onclick: () => { const name = newName.value.trim(); if (name && !valueOf(name)) { content.specifics.push({ name, values: [] }); drawSpecifics(); } } }, 'Add your own'))].flat().filter(Boolean));
     }
     async function findMissing() {
       const missing = known().filter(aspect => !valueOf(aspect.name)?.values.length);
@@ -369,15 +378,18 @@ window.hubListing = (() => {
       if (!marketWords.length) await loadWords().catch(() => {});
       untouched = false;
       design.parts = await server('write', { id, revision: await saved(), want: 'description', title: content.title, specifics: filled(), words: marketWords.map(entry => entry.word) });
-      if (design.look === 'own') design.look = 'wave';
+      if (design.look === 'own') design.look = 'studio';
       drawLooks(); drawWordsOfDescription(); drawPreview(); touched();
       say('ChatGPT wrote the description. Read it before you list.');
     };
 
     // ------------------------------------------------ price, stock and offers
     const costs = source?.costs ?? [];
-    const pricing = el('div', {}), market = el('div', {});
-    function drawMarket() { market.replaceChildren(marketPrices?.middle ? el('p', { class: 'hub-muted' }, 'Similar new items with delivery: ' + money(marketPrices.low, marketPrices.currency) + ' to ' + money(marketPrices.high, marketPrices.currency) + ', half of them under ' + money(marketPrices.middle, marketPrices.currency) + '.') : ''); }
+    const pricing = el('div', {}), market = el('div', { class: 'hub-market' });
+    function drawMarket() {
+      const words = (content.title || source?.competitor?.title || '').split(/\s+/).slice(0, 6).join(' '), host = { GB: 'co.uk', US: 'com', DE: 'de', AU: 'com.au', IE: 'ie', CA: 'ca', FR: 'fr', IT: 'it', ES: 'es' }[home] ?? 'com', p = marketPrices;
+      market.replaceChildren(el('b', {}, 'Similar new listings'), ...(p?.middle ? [el('dl', {}, el('dt', {}, 'Typical price'), el('dd', {}, money(p.middle, p.currency)), el('dt', {}, 'Most are'), el('dd', {}, money(p.low, p.currency) + ' to ' + money(p.high, p.currency)))] : [el('p', { class: 'hub-muted' }, 'Prices with delivery show here.')]), words ? el('a', { class: 'hub-link', href: 'https://www.ebay.' + host + '/sch/i.html?_nkw=' + encodeURIComponent(words) + '&LH_Sold=1&LH_Complete=1', target: '_blank', rel: 'noopener noreferrer' }, 'See sold listings') : '');
+    }
     function drawPricing() {
       const varied = content.variations?.items;
       if (!varied) {
@@ -394,22 +406,28 @@ window.hubListing = (() => {
           touched();
         } })),
         ...(costs.length ? [costOf(item)?.cost ? money(costOf(item).cost, costOf(item).currency) : '—'] : []), number(item, 'price', { 'aria-label': 'Price', disabled: locked || draft.keeps_price }), number(item, 'quantity', { step: 1, 'aria-label': 'Quantity', disabled: locked || draft.keeps_quantity }), input(item, 'sku', { maxLength: 50, 'aria-label': 'SKU' }),
-        el('button', { type: 'button', class: 'hub-button', disabled: locked, onclick: () => { varied.splice(index, 1); if (!varied.length) content.variations = null; sellFaster(); touched(); drawPricing(); drawSpecifics(); } }, 'Remove')])));
+        el('button', { type: 'button', class: 'hub-button', disabled: locked, onclick: () => { varied.splice(index, 1); if (!varied.length) content.variations = null; sellFaster(); drawMulti(); touched(); drawPricing(); drawSpecifics(); } }, 'Remove')])));
     }
     const lowest = () => content.variations?.items?.length ? Math.min(...content.variations.items.map(item => Number(item.price) || Infinity)) : Number(content.price) || Infinity;
-    const faster = el('div', { class: 'hub-faster' });
-    const drawFaster = () => { const price = lowest(), many = content.variations?.items?.length, off = tier => Number.isFinite(price) ? ' (' + money(price * (1 - tier.percent / 100), account.currency) + ' each)' : '';
-      faster.replaceChildren(el('div', {}, el('b', {}, 'Multi-buy'), many ? el('p', { class: 'hub-muted' }, 'eBay does not use multi-buy on listings with options.') : el('ul', {}, tiers.map((tier, at) => el('li', {}, 'Buy ' + tier.quantity + (at === 2 ? ' or more' : '') + ': ' + tier.percent + '% off' + off(tier))))), el('div', {}, el('b', {}, 'Promoted listing'), el('p', {}, adRate + '% ad rate'), el('p', { class: 'hub-muted' }, 'eBay charges it when the advert brings a sale.'))); };
+    const toggle = (label, note, key, ...body) => { const box = el('input', { type: 'checkbox', checked: sell[key], disabled: locked, onchange: event => { sell[key] = event.target.checked; inside.hidden = !sell[key]; sellFaster(); touched(); } }), inside = el('div', { hidden: !sell[key] }, ...body); return el('div', { class: 'hub-offer' }, el('label', {}, el('span', {}, el('b', {}, label), el('small', {}, note)), box), inside); };
+    const percents = [['', 'None'], ...Array.from({ length: 80 }, (_, at) => [String(at + 1), (at + 1) + '%'])];
+    const savings = el('p', { class: 'hub-muted' });
+    const multiBox = el('div', {}), drawMulti = () => multiBox.replaceChildren(content.variations?.items?.length ? el('div', { class: 'hub-offer' }, el('b', {}, 'Multi-buy'), el('p', { class: 'hub-muted' }, 'eBay does not use multi-buy on listings with options.')) :
+      toggle('Add multi-buy', 'Offer a discount when buyers purchase more than one item at a time.', 'multi', el('div', { class: 'hub-grid' }, ['Buy 2 and save', 'Buy 3 and save (optional)', 'Buy 4 or more and save (optional)'].map((label, at) => field(label, select(at ? percents : percents.slice(1), String(sell.off[at] ?? ''), { disabled: locked, onchange: event => { sell.off[at] = Number(event.target.value) || ''; sellFaster(); touched(); } })))), savings));
+    const advertBox = toggle('Promote this listing', 'eBay shows it to more buyers and charges the ad rate only when the advert brings a sale.', 'advert', el('div', { class: 'hub-grid' }, field('Ad rate (%)', number(sell, 'rate', { min: 2, max: 100, step: 0.1 }))));
+    const rising = () => content.multibuy.every((tier, at, all) => !at || tier.percent > all[at - 1].percent);
+    const drawFaster = () => { const price = lowest(); savings.textContent = !rising() ? 'Each discount must be bigger than the one before it.' : Number.isFinite(price) && price > 0 ? content.multibuy.map(tier => tier.quantity + (tier === content.multibuy.at(-1) ? ' or more' : '') + ': ' + money(price * (1 - tier.percent / 100), account.currency) + ' each').join(', ') : ''; savings.classList.toggle('hub-loss', !rising()); };
     const offer = el('input', { type: 'checkbox', checked: content.offers.on === true, disabled: locked, onchange: event => { content.offers.on = event.target.checked; offerLimits.hidden = !event.target.checked; touched(); } });
     const offerLimits = el('div', { class: 'hub-grid', hidden: !content.offers.on }, field('Accept by itself from (' + account.currency + ')', number(content.offers, 'accept')), field('Refuse by itself under (' + account.currency + ')', number(content.offers, 'decline')));
 
     // ------------------------------------------------ delivery, returns and place
-    const policyFields = el('div', { class: 'hub-grid' });
+    const policyFields = el('div', { class: 'hub-grid' }), paymentField = el('div', {});
     const about = { shipping: policy => [policy.free ? 'free' : policy.cost ? money(policy.cost, account.currency) : null, policy.days != null ? 'sent in ' + policy.days + 'd' : null], return: policy => [policy.accepted ? (policy.days ? policy.days + ' days' : null) : policy.accepted === false ? 'no returns' : null], payment: () => [] };
     const drawPolicies = () => {
       // One policy of a kind leaves nothing to choose. Otherwise the last used one comes back.
       if (policies && !locked && draft.kind === 'create') for (const key of ['shipping', 'return', 'payment']) if (!content.policies[key]) content.policies[key] = policies[key]?.length === 1 ? policies[key][0].id : policies[key]?.find(policy => policy.id === place.policies?.[key])?.id ?? '';
-      policyFields.replaceChildren(...[['shipping', 'Postage policy'], ['return', 'Returns policy'], ['payment', 'Payment policy']].map(([key, label]) => field(label, select([['', policies ? 'Choose' : 'Loading…'], ...(policies?.[key] ?? []).map(policy => { const more = about[key](policy).filter(Boolean).join(', '); return [policy.id, policy.name + (more ? ' (' + more + ')' : '')]; })], content.policies[key], { disabled: locked, onchange: event => { content.policies[key] = event.target.value; touched(); drawReady(); } }))));
+      const boxes = [['shipping', 'Postage policy'], ['return', 'Returns policy'], ['payment', 'Payment policy']].map(([key, label]) => field(label, select([['', policies ? 'Choose' : 'Loading…'], ...(policies?.[key] ?? []).map(policy => { const more = about[key](policy).filter(Boolean).join(', '); return [policy.id, policy.name + (more ? ' (' + more + ')' : '')]; })], content.policies[key], { disabled: locked, onchange: event => { content.policies[key] = event.target.value; touched(); drawReady(); } })));
+      policyFields.replaceChildren(...boxes.slice(0, 2)); paymentField.replaceChildren(boxes[2]);
     };
     const begins = el('input', { type: 'datetime-local', disabled: locked, value: content.startAt ? new Date(Date.parse(content.startAt) - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '', oninput: event => { content.startAt = event.target.value ? new Date(event.target.value).toISOString() : ''; touched(); } });
     const closed = el('input', { type: 'checkbox', checked: content.private === true, disabled: locked, onchange: event => { content.private = event.target.checked; touched(); } });
@@ -422,12 +440,13 @@ window.hubListing = (() => {
       [!known().some(aspect => aspect.required && !valueOf(aspect.name)?.values.length), 'details', 'Fill in the needed specifics'], [design.look !== 'own' ? Boolean(parts().intro || parts().points.length) : Boolean(content.description), 'description', 'Write the description'],
       [Number.isFinite(lowest()) && lowest() > 0, 'price', 'Set a price'], [content.variations?.items?.length ? content.variations.items.some(item => Number(item.quantity) > 0) : Number(content.quantity) > 0, 'price', 'Set a quantity'],
       [draft.kind !== 'create' || ['shipping', 'return', 'payment'].every(key => content.policies[key]), 'delivery', 'Choose the three policies'], [draft.kind !== 'create' || Boolean(content.location.country && (content.location.city || content.location.postalCode)), 'delivery', 'Say where the item is'],
+      [rising(), 'price', 'Make each multi-buy discount bigger'], [draft.kind === 'revise' || !sell.advert || Number(sell.rate) >= 2, 'price', 'Ad rate from 2%'],
       ...design.logo.keys.map(key => [untrue()[studio.phrases[key]?.needs], key]).filter(([why]) => why).map(([why, key]) => [false, 'pictures', 'The logo “' + studio.phraseText(key, home) + '” ' + why])];
     function summary() {
       const open = missingNow().filter(([done]) => !done);
       todo.replaceChildren(...(open.length ? [el('b', {}, open.length + ' left:'), ...open.slice(0, 3).map(([, section, text]) => el('button', { type: 'button', onclick: () => document.querySelector('#part-' + section).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, text)), open.length > 3 ? el('span', { class: 'hub-muted' }, '+ ' + (open.length - 3)) : ''] : [icon('check'), el('b', { class: 'ready' }, 'Ready to list')]));
-      const price = lowest(), [cost, fee, post] = [design.cost, design.fee, design.postage].map(value => Number(value) || 0), left = price - cost - post - price * (fee + (adRate ?? 0)) / 100;
-      profit.textContent = Number.isFinite(price) && cost ? 'Product cost ' + money(cost, account.currency) + '. After the advert' + (fee ? ', eBay fees' : '') + (post ? ', postage' : '') + ' you keep ' + money(left, account.currency) + (fee ? '.' : ' before eBay fees.') : cost ? 'Product cost ' + money(cost, account.currency) + '.' : '';
+      const price = lowest(), [cost, fee, post] = [design.cost, design.fee, design.postage].map(value => Number(value) || 0), left = price - cost - post - price * (fee + (adRate() ?? 0)) / 100;
+      profit.textContent = Number.isFinite(price) && cost ? 'Product cost ' + money(cost, account.currency) + '. After ' + (adRate() ? 'the advert' : 'this') + (fee ? ', eBay fees' : '') + (post ? ', postage' : '') + ' you keep ' + money(left, account.currency) + (fee ? '.' : ' before eBay fees.') : cost ? 'Product cost ' + money(cost, account.currency) + '.' : '';
       profit.classList.toggle('hub-loss', Number.isFinite(price) && cost > 0 && left <= 0);
       drawFaster();
     }
@@ -443,7 +462,7 @@ window.hubListing = (() => {
       if (locked) return;
       content.description = rendered();
       const revision = await rpc('listing_save', { p_id: id, p_revision: draft.revision, p_content: { ...content, specifics: filled() } });
-      const wanted = adRate;
+      const wanted = adRate();
       if (draft.kind !== 'revise' && wanted !== (rate === null ? null : Number(rate))) { await rpc('hub_ad_rate', { p_draft: id, p_rate: wanted }); rate = wanted; }
       draft = { ...draft, revision };
       dirty = false;
@@ -463,14 +482,14 @@ window.hubListing = (() => {
       showProblems([]);
       const many = content.variations?.items?.length;
       const price = many ? many + ' options from ' + money(lowest(), account.currency) : money(content.price, account.currency);
-      if (!window.confirm((draft.kind === 'revise' ? 'Update “' : 'List “') + content.title + '” on ' + account.name + ' now? ' + price + (adRate ? ', ad rate ' + adRate + '%.' : '.') + (design.logo.picture ? '\n\nThe main picture has logos. eBay’s picture policy does not allow added text, so eBay may hide the listing.' : ''))) return;
+      if (!window.confirm((draft.kind === 'revise' ? 'Update “' : 'List “') + content.title + '” on ' + account.name + ' now? ' + price + (adRate() ? ', ad rate ' + adRate() + '%.' : ', no advert.') + (design.logo.picture ? '\n\nThe main picture has logos. eBay’s picture policy does not allow added text, so eBay may hide the listing.' : ''))) return;
       say('eBay is checking the listing and its pictures…');
       try { await finish(await server('list', { id, revision: draft.revision })); } finally { draft = { ...draft, ...(await rpc('listing_draft', { p_id: id }).catch(() => ({}))) }; }
     }, { class: 'hub-button primary' });
 
-    drawSources(); drawPictures(); drawReady(); countLetters(); drawSpecifics(); drawLooks(); drawWordsOfDescription(); drawPreview(); drawPricing(); drawPolicies(); summary();
+    drawSources(); drawPictures(); drawReady(); countLetters(); drawSpecifics(); drawLooks(); drawWordsOfDescription(); drawPreview(); drawPricing(); drawMulti(); drawMarket(); drawPolicies(); summary();
     // These need eBay, so the form opens first and they follow.
-    Promise.allSettled([loadCategory(), server('policies', { store: account.id }).then(found => { policies = found; drawPolicies(); drawReady(); summary(); }), locked ? null : loadWords().catch(() => {})]).then(outcome => { const failed = outcome.find(entry => entry.status === 'rejected'); if (failed) say(failed.reason.message, true); return (!had.parts || source && content.title === studio.makeTitle(source)) ? firstDraft() : colourFromPicture().then(() => { markColour(); drawPreview(); }); }).catch(error => say(error.message, true));
+    Promise.allSettled([loadCategory(), content.title || source ? loadWords() : null, server('policies', { store: account.id }).then(found => { policies = found; drawPolicies(); drawReady(); summary(); }), locked ? null : loadWords().catch(() => {})]).then(outcome => { const failed = outcome.find(entry => entry.status === 'rejected'); if (failed) say(failed.reason.message, true); return (!had.parts || source && content.title === studio.makeTitle(source)) ? firstDraft() : colourFromPicture().then(() => { markColour(); drawPreview(); }); }).catch(error => say(error.message, true));
 
     const everything = askAI('Do it all with ChatGPT', async () => {
       say('ChatGPT is looking for missing specifics…'); await findMissing();
@@ -483,22 +502,18 @@ window.hubListing = (() => {
       el('div', { class: 'hub-head' }, el('div', {}, el('h1', {}, { create: 'Complete your listing', revise: 'Edit your listing', relist: 'Relist' }[draft.kind]), sourceBox), el('div', { class: 'hub-row' }, useAI && everything, el('button', { type: 'button', class: 'hub-button', onclick: () => { if (!dirty || window.confirm('Leave without saving?')) { dirty = false; close(); } } }, 'All drafts'))),
       problems,
       el('div', { class: 'hub-form' },
-        section('pictures', 'Photos', pictures, files, !locked && el('div', { class: 'hub-row' }, upload), !locked && [el('h3', {}, 'Main picture'), el('p', { class: 'hub-muted' }, 'Press the one you want. The product is never covered. eBay’s rules do not allow logos on photos, and “Best Seller” or “Fast Delivery” must be true.'), readyBox]),
-        section('title', 'Title', field('Item title', title, letters), useAI && el('div', { class: 'hub-row' }, askAI('More titles', writeTitle)), ideas),
-        section('details', 'Item category and specifics', el('p', {}, categoryName), el('details', {}, el('summary', {}, 'Change category'), ...categoryPicker(async entry => { content.categoryId = entry.id; content.categoryName = entry.name; categoryName.textContent = entry.name; had.origins = null; await loadCategory(); }, 'What is it?')), field('Condition', condition), el('h3', {}, 'Item specifics'), useAI && el('div', { class: 'hub-row' }, askAI('Find missing ones', findMissing)), specifics),
-        section('description', 'Description', lookBox, colours, useAI && el('div', { class: 'hub-row' }, askAI('Use AI description', writeDescription)), preview, el('details', {}, el('summary', {}, 'Edit the words'), words)),
-        section('price', 'Pricing', pricing, market, profit),
-        draft.kind !== 'revise' && section('faster', 'Sell it faster', faster),
-        section('delivery', 'Delivery', policyFields, el('div', { class: 'hub-grid' }, field('Item country (two letters)', input(content.location, 'country', { maxLength: 2, placeholder: 'GB', oninput: event => { event.target.value = event.target.value.toUpperCase(); content.location.country = event.target.value; touched(); drawReady(); } }), 'Where it really is when it is sent.'), field('Town', input(content.location, 'city', { maxLength: 100 })), field('Postcode', input(content.location, 'postalCode', { maxLength: 12 }))), !locked && el('p', { class: 'hub-muted' }, 'Your next listing starts with these.')),
-        el('section', { class: 'hub-part', id: 'part-extras' }, el('details', {}, el('summary', {}, 'More options'),
-          el('div', { class: 'hub-grid' }, field('Subtitle', subtitle, 'eBay charges extra.'), !content.variations && field('SKU', input(content, 'sku', { maxLength: 50 })), field('Most each buyer can buy', number(content, 'limit', { min: 1, step: 1, placeholder: 'No limit' })), draft.kind === 'create' ? field('Start later', begins) : null, field('VAT (%)', number(content, 'vat', { step: 0.1, max: 30 })), field('Condition note', input(content, 'conditionDescription', { maxLength: 1000 }))),
-          content.variations ? null : [el('label', { class: 'hub-check' }, offer, 'Let buyers make an offer'), offerLimits], el('label', { class: 'hub-check' }, closed, 'Hide who bought it (private listing)'),
-          el('h3', {}, 'Your costs'), el('div', { class: 'hub-grid' }, field('Product cost (' + account.currency + ')', number(design, 'cost')), field('Your postage (' + account.currency + ')', number(design, 'postage')), field('eBay fees (%)', number(design, 'fee', { step: 0.1 }))),
-          el('h3', {}, 'Parcel'), el('div', { class: 'hub-grid' }, field('Weight (g)', number(content.parcel, 'grams', { step: 1 })), field('Length (cm)', number(content.parcel, 'length', { step: 0.1 })), field('Width (cm)', number(content.parcel, 'width', { step: 0.1 })), field('Height (cm)', number(content.parcel, 'height', { step: 0.1 }))),
-          el('h3', {}, 'Product codes'), el('div', { class: 'hub-grid' }, field('EAN', input(content.identifiers, 'ean', { maxLength: 14, placeholder: 'Does not apply' })), field('UPC', input(content.identifiers, 'upc', { maxLength: 14 })), field('ISBN', input(content.identifiers, 'isbn', { maxLength: 14 }))),
-          el('h3', {}, 'Search words of similar listings'), button('Show words', loadWords, { disabled: locked }), wordBox,
-          el('h3', {}, 'Second category'), el('p', {}, secondName), ...categoryPicker(async entry => { content.secondCategoryId = entry.id; content.secondCategoryName = entry.name; secondName.textContent = entry.name; }, 'Another category'), !locked && button('No second category', () => { content.secondCategoryId = ''; content.secondCategoryName = ''; secondName.textContent = 'None'; touched(); }),
-          !locked && el('div', { class: 'hub-row' }, pictureLink, button('Add picture from a link', () => { if (!/^https:\/\/\S+$/.test(pictureLink.value)) throw new Error('Paste an address that starts with https://.'); content.images.push(pictureLink.value.trim()); pictureLink.value = ''; pictureChanged(); }))))),
+        section('pictures', 'Photos', pictures, files, !locked && el('div', { class: 'hub-row' }, upload, pictureLink, button('Add from link', () => { if (!/^https:\/\/\S+$/.test(pictureLink.value)) throw new Error('Paste an address that starts with https://.'); content.images.push(pictureLink.value.trim()); pictureLink.value = ''; pictureChanged(); })), !locked && [el('h3', {}, 'Main picture'), el('p', { class: 'hub-muted' }, 'Press the one you want. The product is never covered. eBay’s rules do not allow logos on photos, and “Best Seller” or “Fast Delivery” must be true.'), readyBox]),
+        section('title', 'Title', field('Item title', title, letters), el('p', { class: 'hub-muted' }, 'Words in similar listings. Press one to add it.'), wordBox, useAI && el('div', { class: 'hub-row' }, askAI('More titles', writeTitle)), ideas),
+        section('details', 'Item category and specifics', el('p', {}, categoryName), ...categoryPicker(async entry => { content.categoryId = entry.id; content.categoryName = entry.name; categoryName.textContent = entry.name; had.origins = null; await loadCategory(); }, 'Another category: what is it?'), field('Condition', condition), el('h3', {}, 'Item specifics'), useAI && el('div', { class: 'hub-row' }, askAI('Find missing ones', findMissing)), specifics),
+        section('description', 'Description', lookBox, colours, useAI && el('div', { class: 'hub-row' }, askAI('Use AI description', writeDescription)), el('div', { class: 'hub-write' }, preview, el('div', {}, el('h3', {}, 'Words'), words))),
+        section('price', 'Pricing', el('div', { class: 'hub-price' }, el('div', {}, field('Format', select([['fixed', 'Buy It Now']], 'fixed', { disabled: true })), pricing, profit, field('VAT (%, if applicable)', number(content, 'vat', { step: 0.1, max: 30 }), 'Included in price'), paymentField), market),
+          draft.kind !== 'revise' && multiBox, content.variations ? null : el('div', { class: 'hub-offer' }, el('label', {}, el('span', {}, el('b', {}, 'Allow offers'), el('small', {}, 'Buyers can suggest a price.')), offer), offerLimits), draft.kind !== 'revise' && advertBox),
+        section('delivery', 'Delivery', policyFields, el('div', { class: 'hub-grid' }, field('Item country (two letters)', input(content.location, 'country', { maxLength: 2, placeholder: 'GB', oninput: event => { event.target.value = event.target.value.toUpperCase(); content.location.country = event.target.value; touched(); drawReady(); } }), 'Where it really is when it is sent.'), field('Town', input(content.location, 'city', { maxLength: 100 })), field('Postcode', input(content.location, 'postalCode', { maxLength: 12 }))), !locked && el('p', { class: 'hub-muted' }, 'Your next listing starts with these.'), el('h3', {}, 'Parcel'), el('div', { class: 'hub-grid' }, field('Weight (g)', number(content.parcel, 'grams', { step: 1 })), field('Length (cm)', number(content.parcel, 'length', { step: 0.1 })), field('Width (cm)', number(content.parcel, 'width', { step: 0.1 })), field('Height (cm)', number(content.parcel, 'height', { step: 0.1 })))),
+        section('extras', 'Other details',
+          el('div', { class: 'hub-grid' }, field('Subtitle', subtitle, 'eBay charges extra.'), !content.variations && field('SKU', input(content, 'sku', { maxLength: 50 })), field('Most each buyer can buy', number(content, 'limit', { min: 1, step: 1, placeholder: 'No limit' })), draft.kind === 'create' ? field('Start later', begins) : null, field('Condition note', input(content, 'conditionDescription', { maxLength: 1000 })), field('EAN', input(content.identifiers, 'ean', { maxLength: 14, placeholder: 'Does not apply' })), field('UPC', input(content.identifiers, 'upc', { maxLength: 14 })), field('ISBN', input(content.identifiers, 'isbn', { maxLength: 14 }))),
+          el('label', { class: 'hub-check' }, closed, 'Hide who bought it (private listing)'),
+          el('h3', {}, 'Your costs, only for you'), el('div', { class: 'hub-grid' }, field('Product cost (' + account.currency + ')', number(design, 'cost')), field('Your postage (' + account.currency + ')', number(design, 'postage')), field('eBay fees (%)', number(design, 'fee', { step: 0.1 }))),
+          el('h3', {}, 'Second category'), el('p', {}, secondName), ...categoryPicker(async entry => { content.secondCategoryId = entry.id; content.secondCategoryName = entry.name; secondName.textContent = entry.name; }, 'Another category'), !locked && button('No second category', () => { content.secondCategoryId = ''; content.secondCategoryName = ''; secondName.textContent = 'None'; touched(); }))),
       el('div', { class: 'hub-list-bar' }, todo, el('div', { class: 'hub-row' },
         draft.status === 'pending' && account.permissions.includes('approve') && button('Send back', async () => { const reason = window.prompt('What should be changed?'); if (reason) { await rpc('listing_decide', { p_id: id, p_revision: draft.revision, p_approve: false, p_reason: reason }); dirty = false; close(); } }),
         !locked && button('Delete', async () => { if (window.confirm('Delete this draft?')) { await rpc('listing_discard', { p_id: id }); dirty = false; close(); } }, { class: 'hub-button danger' }), !locked && button('Save for later', async () => { await save(); say('Saved.'); }), draft.status !== 'published' && list))

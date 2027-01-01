@@ -214,42 +214,94 @@ window.listingStudio = (() => {
 
   // ---------------------------------------------------------------- description designs
   const safe = text => String(text ?? '').replace(/[&<>"]/g, sign => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[sign]);
-  const looks = { wave: { name: 'Wave', pictures: 4 }, classic: { name: 'Classic', pictures: 4 }, soft: { name: 'Soft cards', pictures: 5 }, bold: { name: 'Bold', pictures: 5 }, gallery: { name: 'Gallery', pictures: 6 }, plain: { name: 'Light', pictures: 6 }, words: { name: 'No pictures', pictures: 0 } };
+  const looks = { studio: { name: 'Studio', pictures: 4 }, fresh: { name: 'Fresh', pictures: 4 }, story: { name: 'Story', pictures: 5 }, premium: { name: 'Premium dark', pictures: 5 }, gallery: { name: 'Gallery', pictures: 6 }, magazine: { name: 'Magazine', pictures: 6 }, words: { name: 'No pictures', pictures: 0 } };
   const accents = { Teal: '#087e8b', Navy: '#1d3f8f', Red: '#b3202c', Green: '#1f7a45', Orange: '#b4530a', Purple: '#6b2fa0', Black: '#1b1b1b' };
   const blend = (one, two, share) => '#' + [1, 3, 5].map(at => Math.round(parseInt(one.slice(at, at + 2), 16) * (1 - share) + parseInt(two.slice(at, at + 2), 16) * share).toString(16).padStart(2, '0')).join('');
   const support = 'Your satisfaction is important to us. If you experience any issues with your order, please message us first and we will do our best to resolve the matter quickly and professionally.', hours = 'We’re available Monday - Sunday to assist you.';
-  // Only inline styling, no scripts and no links: what eBay accepts, and it fits a phone.
+  // The facts that say most in a few letters, for the row of big figures.
+  const telling = ['capacity', 'volume', 'number in pack', 'number of items in set', 'quantity', 'size', 'wattage', 'battery capacity', 'item length', 'material', 'power source', 'connectivity', 'water resistance', 'number of filters', 'number of bowls', 'number of pieces', 'style', 'type', 'colour', 'pet type', 'suitable for', 'room'];
+  const figuresOf = facts => telling.map(name => facts.find(([label]) => plain(label) === name)).filter(entry => entry && entry[1].length <= 20 && !useless.test(entry[1]) && !/see in|does not apply/i.test(entry[1])).slice(0, 4);
+
+  // Only inline styling, no scripts and no links: what eBay accepts. Columns fold under each other on a phone.
   function describe({ look, accent, title, parts, specifics, pictures }) {
-    const main = /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#087e8b', bright = blend(main, '#ffffff', 0.22), pale = blend(main, '#ffffff', 0.93), cool = blend(main, '#f2f9ff', 0.95), edge = blend(main, '#ffffff', 0.78);
-    const { pictures: many } = looks[look] ?? looks.wave, shown = (pictures ?? []).filter(url => /^https:\/\/[^\s"'<>]+$/.test(url)).slice(0, many);
-    const points = (parts.points ?? []).filter(point => point.name || point.text), uses = (parts.uses ?? []).filter(Boolean), box = (parts.included ?? []).filter(Boolean), short = parts.headline && parts.headline !== title ? parts.headline : '';
-    const facts = specifics.filter(entry => entry.values?.length).slice(0, 30).map(entry => [entry.name, entry.values.join(', ')]);
-    const dark = look === 'bold', bare = look === 'plain', cards = look === 'soft', round = bare || look === 'classic' ? 0 : 14;
-    const head = text => bare ? `<h2 style="color:#1b2430;font-size:22px;margin:0 0 14px;padding-bottom:9px;border-bottom:1px solid #d5dae1">${text}</h2>` : look === 'classic' ? `<h2 style="background:${main};color:#ffffff;font-size:19px;margin:0 0 16px;padding:10px 16px">${text}</h2>` : dark ? `<h2 style="color:#1b2430;font-size:23px;font-weight:800;margin:0 0 16px;padding-left:14px;border-left:7px solid ${main}">${text}</h2>` : cards ? `<h2 style="color:${main};font-size:22px;margin:0 0 16px;text-align:center">${text}</h2>` : `<h2 style="color:${main};font-size:22px;margin:0 0 18px;border-bottom:2px solid ${bright};padding-bottom:10px">${text}</h2>`;
-    const part = (body, ground) => body && `<div style="padding:26px 22px;background:${bare || look === 'classic' ? '#ffffff' : ground}">${body}</div>`;
-    const card = bare || look === 'classic' ? 'padding:0 0 12px' : cards ? `background:#ffffff;padding:16px 18px;margin-bottom:12px;border-radius:12px;border-top:4px solid ${bright}` : dark ? `background:#ffffff;padding:15px 18px;margin-bottom:10px;border:1px solid #dfe3e8` : `background:#ffffff;padding:15px;margin-bottom:12px;border-left:4px solid ${bright};border-radius:8px`;
-    const features = points.map(point => `<div style="${card}"><strong style="color:${main};font-size:17px">&#10004; ${safe(point.name || point.text)}</strong>${point.name && point.text && point.name !== point.text ? `<p style="margin:6px 0 0">${safe(point.text)}</p>` : ''}</div>`).join('');
-    const list = items => items.map(item => `<p style="font-size:16px;margin:0 0 8px">&#10004; ${safe(item)}</p>`).join('');
-    const held = items => bare || look === 'classic' ? list(items) : `<div style="background:#ffffff;padding:18px 18px 10px;border-radius:${round ? 9 : 0}px;border-left:4px solid ${bright}">${list(items)}</div>`;
-    const cell = `padding:12px 13px;border:1px solid ${edge};text-align:left;vertical-align:top`;
-    const rows = facts.map(([name, value], index) => `<tr style="background:${index % 2 ? '#ffffff' : blend(main, '#ffffff', 0.89)}"><td style="${cell};font-weight:bold;width:40%">${safe(name)}</td><td style="${cell}">${safe(value)}</td></tr>`).join('');
-    const intro = String(parts.intro ?? '').split(/\n+/).filter(line => line.trim()).map(line => `<p style="font-size:16px;margin:0 0 10px">${safe(line)}</p>`).join('');
-    const blocks = [
-      (short || intro) && `<div style="padding:26px 22px;text-align:${bare ? 'left' : 'center'};background:${bare || look === 'classic' ? '#ffffff' : pale}">${short ? `<h2 style="color:${main};font-size:23px;margin:0 0 12px">${safe(short)}</h2>` : ''}${intro}</div>`,
-      part(features && head('Product Features') + features, cool),
-      part(rows && head('Product Specifications') + `<table style="width:100%;border-collapse:collapse;font-size:15px;background:#ffffff"><tbody>${rows}</tbody></table>`, pale),
-      part(uses.length && head('Perfect For') + held(uses), cool), part(box.length && head('Package Contents') + held(box), pale), part(parts.care && head('Please Note') + `<p style="margin:0">${safe(parts.care)}</p>`, cool)
-    ].filter(Boolean);
-    const image = (url, number, width) => `<img src="${safe(url)}" alt="${safe(title)} ${number}" style="display:${width ? 'inline-block' : 'block'};width:${width ?? '100%'};max-width:${width ? '430px' : '700px'};height:auto;margin:${width ? '1%' : '0 auto'};border-radius:${bare ? 0 : 12}px;vertical-align:top">`;
-    const frame = inside => `<div style="text-align:center;padding:22px 15px;background:#ffffff">${inside}</div>`;
-    // The gallery shows its pictures two by two. The others put one after each part.
-    const groups = look === 'gallery' ? [shown.slice(0, 2), shown.slice(2, 4), shown.slice(4, 6)].filter(group => group.length).map((group, at) => frame(group.map((url, index) => image(url, at * 2 + index + 1, group.length === 2 ? '47%' : '94%')).join(''))) : shown.map((url, index) => frame(image(url, index + 1)));
-    const body = []; blocks.forEach((block, at) => { body.push(block); if (groups[at]) body.push(groups[at]); }); body.push(...groups.slice(blocks.length));
-    const cover = dark ? '#161b22' : look === 'classic' ? main : `linear-gradient(135deg,${main},${bright})`, ground = `background:${main};background:${cover}`;
-    const top = bare ? `<div style="padding:30px 22px 6px"><h1 style="color:#1b2430;font-size:26px;line-height:1.4;margin:0;font-weight:800">${safe(title)}</h1><div style="width:70px;height:5px;margin-top:16px;background:${main}"></div></div>` : `<div style="${ground};padding:32px 20px;text-align:center;border-radius:${round}px ${round}px 0 0${dark ? `;border-bottom:6px solid ${bright}` : ''}"><h1 style="color:#ffffff;font-size:25px;line-height:1.5;margin:0;font-weight:800">${safe(title)}</h1></div>`;
-    const tone = bare ? '#253247' : '#ffffff', foot = (name, text) => text ? `<h2 style="font-size:21px;color:${bare ? main : tone};margin:0 0 10px;text-align:center">${name}</h2><p style="font-size:15px;line-height:1.8;margin:0 auto 20px;max-width:700px;text-align:center;color:${tone}">${safe(text)}</p>` : '';
-    const ending = foot('Customer Support:', parts.support ?? support) + foot('Our Working Hours:', parts.hours ?? hours);
-    return `<div style="max-width:900px;margin:0 auto;font-family:Arial,Helvetica,sans-serif;color:#253247;line-height:1.7;background:#ffffff">${top}${body.join('')}${ending && `<div style="${bare ? 'border-top:1px solid #d5dae1' : ground};padding:30px 22px 12px;text-align:center;border-radius:0 0 ${round}px ${round}px">${ending}</div>`}</div>`;
+    const main = /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#087e8b', bright = blend(main, '#ffffff', 0.28), pale = blend(main, '#ffffff', 0.93), line = blend(main, '#ffffff', 0.8), ink = '#1d2530', soft = '#5a6472';
+    const pics = (pictures ?? []).filter(url => /^https:\/\/[^\s"'<>]+$/.test(url)).slice(0, (looks[look] ?? looks.studio).pictures);
+    const points = (parts.points ?? []).filter(point => point.name || point.text).map(point => ({ name: point.name || point.text, text: point.name && point.text !== point.name ? point.text ?? '' : '' }));
+    const uses = (parts.uses ?? []).filter(Boolean), box = (parts.included ?? []).filter(Boolean), intro = String(parts.intro ?? '').split(/\n+/).map(entry => entry.trim()).filter(Boolean);
+    const facts = specifics.filter(entry => entry.values?.length && !/^(see in description|does not apply)$/i.test(entry.values.join())).slice(0, 30).map(entry => [entry.name, entry.values.join(', ')]), figures = figuresOf(facts);
+    const short = parts.headline && parts.headline !== title ? parts.headline : '';
+    const dark = look === 'premium', serif = look === 'premium' || look === 'magazine', letters = serif ? 'Georgia,\'Times New Roman\',serif' : '\'Helvetica Neue\',Helvetica,Arial,sans-serif';
+    const text = dark ? '#d5dae1' : soft, strong = dark ? '#ffffff' : ink, tint = dark ? blend(main, '#ffffff', 0.62) : main, rule = dark ? '#333a45' : line, weight = serif ? 400 : 700, curve = { studio: 16, fresh: 22, story: 12, gallery: 14, words: 14 }[look] ?? 0;
+    let number = 0;
+    const photo = (url, more = '') => url ? `<img src="${safe(url)}" alt="${safe(title)} ${++number}" style="display:block;width:100%;height:auto;border-radius:${curve}px;${more}">` : '';
+    const columns = (cells, { wide = 300, gap = 24, align = 'stretch', grow = [] } = {}) => `<div style="display:flex;flex-wrap:wrap;align-items:${align};margin:${-gap / 2}px">${cells.filter(Boolean).map((cell, at) => `<div style="flex:${grow[at] ?? 1} 1 ${wide}px;min-width:0;box-sizing:border-box;padding:${gap / 2}px">${cell}</div>`).join('')}</div>`;
+    const part = (body, style = '') => body ? `<div style="padding:44px 34px;${style}">${body}</div>` : '';
+    const head = (words, middle = false) => `<h2 style="margin:0 0 22px;font-family:${letters};font-size:${serif ? 30 : 27}px;line-height:1.25;font-weight:${weight};letter-spacing:${serif ? 0 : '-.3px'};color:${strong};text-align:${middle ? 'center' : 'left'}">${words}</h2>`;
+    const words = (size = 16, colour = text) => intro.map(entry => `<p style="margin:0 0 12px;font-size:${size}px;line-height:1.7;color:${colour}">${safe(entry)}</p>`).join('');
+    const tick = (ground = main, colour = '#ffffff', size = 30) => `<span style="display:inline-block;width:${size}px;height:${size}px;border-radius:50%;background:${ground};color:${colour};font-size:${Math.round(size * 0.5)}px;line-height:${size}px;text-align:center;font-weight:700">&#10003;</span>`;
+    const point = (entry, { size = 18, name = strong } = {}) => `<div style="font-size:${size}px;line-height:1.35;font-weight:700;color:${name};margin:0 0 6px;font-family:${letters}">${safe(entry.name)}</div>${entry.text ? `<div style="font-size:15px;line-height:1.65;color:${text}">${safe(entry.text)}</div>` : ''}`;
+    const big = (ground, colour, label, edge = '', wide = 130) => figures.length > 1 ? columns(figures.map(([name, value]) => `<div style="height:100%;box-sizing:border-box;padding:20px 14px;border-radius:${curve}px;background:${ground};text-align:center;${edge}"><div style="font-family:${letters};font-size:22px;line-height:1.2;font-weight:${weight};color:${colour}">${safe(value)}</div><div style="margin-top:6px;font-size:13px;color:${label}">${safe(name)}</div></div>`), { wide, gap: 14 }) : '';
+    const table = list => `<table style="width:100%;border-collapse:collapse;font-size:15px;line-height:1.5"><tbody>${list.map(([name, value]) => `<tr><td style="padding:12px 12px 12px 0;border-bottom:1px solid ${rule};width:44%;vertical-align:top;color:${text}">${safe(name)}</td><td style="padding:12px 0;border-bottom:1px solid ${rule};vertical-align:top;font-weight:700;color:${strong}">${safe(value)}</td></tr>`).join('')}</tbody></table>`;
+    const half = Math.ceil(facts.length / 2), spec = facts.length > 7 ? columns([table(facts.slice(0, half)), table(facts.slice(half))], { gap: 40 }) : facts.length ? table(facts) : '';
+    const list = items => items.map(item => `<div style="padding:9px 0 9px 42px;text-indent:-42px;font-size:16px;line-height:1.5;color:${strong}"><span style="display:inline-block;width:42px;text-indent:0">${tick(dark ? '#2a313b' : pale, tint, 26)}</span>${safe(item)}</div>`).join('');
+    const pills = (ground, colour) => uses.map(item => `<span style="display:inline-block;margin:0 8px 10px 0;padding:10px 20px;border-radius:30px;background:${ground};color:${colour};font-size:15px;font-weight:700">${safe(item)}</span>`).join('');
+    const framed = (body, ground, edge = '') => `<div style="height:100%;box-sizing:border-box;padding:28px;border-radius:${curve}px;background:${ground};${edge}">${body}</div>`;
+    const pair = (ground, edge) => { const cells = [box.length && framed(head('What’s in the box') + list(box), ground, edge), uses.length && framed(head('Made for') + list(uses), ground, edge)].filter(Boolean); return cells.length ? columns(cells) : ''; };
+    const care = parts.care ? part(head('Please note') + `<p style="margin:0;font-size:15px;line-height:1.7;color:${text}">${safe(parts.care)}</p>`, 'padding-top:0') : '';
+    const help = (ground, colour, quiet) => { const cells = [[ 'Customer support', parts.support ?? support], ['Our working hours', parts.hours ?? hours]].filter(([, entry]) => entry).map(([name, entry]) => `<div style="font-family:${letters};font-size:19px;font-weight:${weight};color:${colour};margin-bottom:8px">${name}</div><div style="font-size:15px;line-height:1.7;color:${quiet}">${safe(entry)}</div>`); return cells.length ? `<div style="padding:34px;background:${ground};${look === 'magazine' ? `border-top:1px solid ${ink}` : ''}">${columns(cells, { wide: 260, gap: 36, grow: [2, 1] })}</div>` : ''; };
+    const h1 = (colour, size, align = 'left') => `<h1 style="margin:0;font-family:${letters};font-size:${size}px;line-height:1.25;font-weight:${weight};letter-spacing:${serif ? 0 : '-.5px'};color:${colour};text-align:${align}">${safe(title)}</h1>`;
+    const sub = (colour, align = 'left') => short ? `<div style="margin:14px 0 0;font-size:18px;line-height:1.45;font-weight:${serif ? 400 : 700};color:${colour};text-align:${align}">${safe(short)}</div>` : '';
+    const lit = blend(main, '#ffffff', 0.85), fade = `background:${main};background:linear-gradient(135deg,${blend(main, '#000000', 0.18)},${bright})`;
+    let body;
+    if (look === 'fresh') body = [
+      `<div style="${fade};padding:46px 30px 120px;text-align:center">${h1('#ffffff', 30, 'center')}${sub(lit, 'center')}</div>`,
+      `<div style="max-width:620px;margin:-86px auto 0;padding:0 24px">${photo(pics[0], `border:8px solid #ffffff;box-sizing:border-box;box-shadow:0 12px 34px rgba(20,30,45,.16)`)}</div>`,
+      part(`<div style="max-width:680px;margin:0 auto;text-align:center">${words(17)}</div>${figures.length > 1 ? `<div style="height:22px"></div>${big(pale, main, soft)}` : ''}`),
+      part(points.length && head('Why you’ll like it', true) + columns(points.map(entry => framed(`<div style="margin-bottom:14px">${tick(main, '#ffffff', 38)}</div>${point(entry)}`, '#ffffff')), { wide: points.length % 3 ? 330 : 240, gap: 18 }), `background:${pale}`),
+      pics[1] && part(columns([photo(pics[1]), photo(pics[2])], { gap: 18 })),
+      part(spec && head('The details') + spec, pics[1] ? 'padding-top:0' : ''),
+      part(columns([photo(pics[3]), (box.length || uses.length) && `${box.length ? head('What’s in the box') + list(box) : ''}${uses.length ? `<div style="height:20px"></div>${pills('#ffffff', main)}` : ''}`], { align: 'center', gap: 34 }), `background:${pale}`), care, help(main, '#ffffff', lit)];
+    else if (look === 'story') {
+      const rows = Math.max(1, pics.length - 1), each = Math.ceil(points.length / rows), chapters = pics.slice(1).map((url, at) => [url, points.slice(at * each, at * each + each)]);
+      const rest = pics.length > 1 ? [] : points;
+      body = [
+        part(h1(ink, 34, 'center') + sub(main, 'center') + `<div style="max-width:660px;margin:20px auto 0;text-align:center">${words(17)}</div>`, 'padding-bottom:30px'),
+        pics[0] && `<div style="padding:0 34px">${photo(pics[0])}</div>`, part(big(ink, '#ffffff', '#b8c0cb'), 'padding-bottom:10px'),
+        ...chapters.map(([url, some], at) => { const picture = photo(url), said = some.length ? some.map((entry, index) => `<div style="${index ? 'margin-top:22px' : ''}"><div style="width:44px;height:4px;background:${main};margin-bottom:14px"></div>${point(entry, { size: 21 })}</div>`).join('') : ''; return said ? part(columns(at % 2 ? [said, picture] : [picture, said], { align: 'center', gap: 44 }), 'padding-top:26px;padding-bottom:26px') : part(picture, 'padding-top:26px;padding-bottom:26px'); }),
+        part(rest.length && head('Features') + rest.map(entry => `<div style="margin-bottom:18px">${point(entry)}</div>`).join('')),
+        part(spec && head('Specifications') + spec, `background:#f5f6f8`), part(pair('#ffffff', `border:1px solid ${line}`)), care, help(ink, '#ffffff', '#b8c0cb')];
+    } else if (look === 'premium') body = [
+      part(columns([`${h1('#ffffff', 34)}${sub(tint)}<div style="width:60px;height:2px;background:${tint};margin:24px 0"></div>${words(16)}`, photo(pics[0])], { align: 'center', gap: 44 }), 'padding-top:54px;padding-bottom:54px'),
+      figures.length > 1 && `<div style="padding:8px 34px;border-top:1px solid ${rule};border-bottom:1px solid ${rule}">${big('transparent', '#ffffff', tint)}</div>`,
+      part(points.length && head('Features') + columns(points.map(entry => `<div style="border-top:1px solid ${tint};padding-top:18px">${point(entry, { size: 20 })}</div>`), { wide: points.length % 3 ? 330 : 240, gap: 34 })),
+      pics[1] && part(columns([photo(pics[1]), photo(pics[2])], { gap: 16 }), 'padding-top:0'),
+      part(columns([spec && head('Specifications') + spec], {}), `background:#1a1f27`), part(columns([photo(pics[3]), photo(pics[4])], { gap: 16 })),
+      part(pair('#1a1f27'), 'padding-top:0'), care, help(blend(main, '#000000', 0.25), '#ffffff', '#dfe4ea')];
+    else if (look === 'gallery') {
+      const cards = pics.slice(1).map((url, at) => [url, points[at]]), more = points.slice(cards.length);
+      body = [
+        `<div style="padding:34px;background:${main}">${h1('#ffffff', 30)}${sub(lit)}</div>`, pics[0] && `<div style="padding:34px 34px 0">${photo(pics[0])}</div>`,
+        part(columns([words(17), big(pale, main, soft, '', 160)], { align: 'center', gap: 34 })),
+        part(cards.length && head('See it up close') + columns(cards.map(([url, entry]) => `<div style="height:100%;box-sizing:border-box;border:1px solid ${line};border-radius:${curve}px;overflow:hidden;background:#ffffff">${photo(url, 'border-radius:0')}${entry ? `<div style="padding:20px 22px 24px">${point(entry)}</div>` : ''}</div>`), { wide: 330, gap: 20 }), 'padding-top:0'),
+        part(more.length && columns(more.map(entry => `${tick()}<div style="margin-top:12px">${point(entry)}</div>`), { wide: 230 }), 'padding-top:0'),
+        part(spec && head('Specifications') + spec, `background:${pale}`), part(pair(pale)), care, help(main, '#ffffff', lit)];
+    } else if (look === 'magazine') body = [
+      part(`<div style="border-top:6px solid ${main};padding-top:28px">${h1(ink, 40)}${sub(main)}</div>`, 'padding-bottom:28px'), pics[0] && photo(pics[0]),
+      part(columns([`<div style="font-family:${letters};font-size:21px;line-height:1.6;color:${ink}">${safe(intro.join(' '))}</div>`])),
+      pics[1] && columns([photo(pics[1]), photo(pics[2])], { gap: 0 }),
+      part(points.length && head('Why choose it') + points.map((entry, at) => `<div style="border-top:1px solid #d5dae1;padding:22px 0">${columns([`<div style="font-family:${letters};font-size:38px;line-height:1;color:${main}">${at + 1}</div>`, point(entry, { size: 21 })], { wide: 60, gap: 20, grow: ['0', '1'] })}</div>`).join('')),
+      pics[3] && photo(pics[3]), part(spec && head('In figures') + spec), pics[4] && columns([photo(pics[4]), photo(pics[5])], { gap: 0 }),
+      part(pair('#ffffff', `border:1px solid #d5dae1`)), care, help('#ffffff', ink, soft)];
+    else if (look === 'words') body = [
+      `<div style="${fade};padding:48px 34px;border-radius:${curve}px ${curve}px 0 0">${h1('#ffffff', 32)}${sub(lit)}</div>`, part(columns([words(17), big(pale, main, soft, '', 160)], { align: 'center', gap: 34 })),
+      part(points.length && head('Features') + columns(points.map(entry => framed(`<div style="margin-bottom:12px">${tick()}</div>${point(entry)}`, '#ffffff', `border:1px solid ${line};`)), { wide: 300, gap: 18 }), `background:${pale}`),
+      part(spec && head('Specifications') + spec), part(pair(pale), 'padding-top:0'), care, help(ink, '#ffffff', '#b8c0cb')];
+    else body = [
+      part(columns([`${h1(ink, 32)}${sub(main)}<div style="height:16px"></div>${words(16)}`, photo(pics[0], `box-shadow:0 14px 36px rgba(20,30,45,.14)`)], { align: 'center', gap: 40 }), `background:${pale};padding-top:48px;padding-bottom:48px`),
+      part(big('#ffffff', main, soft, `border:1px solid ${line};`), 'padding-bottom:0'),
+      part(columns([points.length && head('Key features') + points.map(entry => `<div style="display:flex;margin-bottom:22px"><div style="flex:0 0 46px">${tick()}</div><div style="flex:1;min-width:0">${point(entry)}</div></div>`).join(''), pics[1] && photo(pics[1]) + (pics[2] ? `<div style="height:20px"></div>${photo(pics[2])}` : '')], { gap: 40, align: 'center' })),
+      part(columns([spec && head('Specifications') + spec]), `background:#f5f6f8`), part(columns([photo(pics[3]), (box.length || uses.length) && `${box.length ? head('What’s in the box') + list(box) : ''}${uses.length ? `<div style="height:22px"></div>${head('Made for')}${pills(pale, main)}` : ''}`], { align: 'center', gap: 40 })), care, help(main, '#ffffff', lit)];
+    return `<div style="max-width:960px;margin:0 auto;overflow:hidden;font-family:${serif ? 'Arial,Helvetica,sans-serif' : letters};font-size:16px;line-height:1.6;color:${text};background:${dark ? '#12161c' : '#ffffff'};border-radius:${curve}px">${body.filter(Boolean).join('')}</div>`;
   }
 
   // ---------------------------------------------------------------- a first title and description, without ChatGPT

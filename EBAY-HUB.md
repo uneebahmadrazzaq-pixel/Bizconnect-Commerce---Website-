@@ -14,11 +14,11 @@ Sign in as a Super Admin and open **eBay Reports & Listing → Setup**. It check
 
 ## New Listing
 
-- Paste the eBay competitor link and the AliExpress link and press Make listing. AliExpress does not let our server read its pages, so the Chrome helper in `aliexpress-helper` opens the product in the person's own browser, reads it and closes it. Each person adds it once: the New Listing page shows the steps and offers `aliexpress-helper.zip`. After changing the helper, raise its version and make the zip again. If AliExpress asks to check that someone is a person, they do that themselves in the window.
+- Paste the eBay competitor link and the AliExpress link and press Make listing. AliExpress does not let our server read its pages, so the Chrome helper in `aliexpress-helper` opens the product in a quiet tab of the person's own browser, reads it and closes it. It starts as soon as the link is pasted. Only if AliExpress asks to check that someone is a person does the tab come forward; they do that themselves. Each person adds the helper once: the New Listing page shows the steps and offers `aliexpress-helper.zip`. After changing the helper, raise its version and make the zip again.
 - Item specifics: AliExpress first, then the competitor, and the rest stays empty. Brand, MPN, codes, model and country are never taken from the competitor; they are shown as a hint.
 - ChatGPT needs an OpenAI API key, saved on the Setup page. A specific that ChatGPT finds is only used when its words really are in one of the two texts.
 - **Main picture:** eight ready versions of it with clean logos, in the colour of the picture. They go in its emptiest corners or on a line under it, so the product is not covered. A logo that is not true for the listing (UK stock, free delivery) is not used. eBay's picture policy bans added text on photos, so “No logos” is the choice that follows the rules.
-- **Always the same for a new listing:** the title is the competitor's, multi-buy is 1%, 2% and 3% for 2, 3 and 4 or more (not for listings with options, where eBay does not use it), and the ad rate is 4%. They are set at the top of `editor` in `ebay-account-listing.js`.
+- **Usual values for a new listing:** the title is the competitor's, multi-buy is 1%, 2% and 3% for 2, 3 and 4 or more (not for listings with options, where eBay does not use it), and the ad rate is 4%. All can be changed in the form; the starting values are `sell` in `ebay-account-listing.js`.
 - **Description:** six designs with 4, 5 or 6 pictures and one without, or your own HTML.
 - `ebay-listing-studio.sql` holds the database part, and `ebay-listing-studio-rollback.sql` undoes it.
 

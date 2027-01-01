@@ -798,7 +798,7 @@ async function handle(action: string, input: Any, session: string, user: string)
         ebay(store, token, host(store) + '/sell/metadata/v1/marketplace/' + store.marketplace + '/get_item_condition_policies?filter=' + encodeURIComponent('categoryIds:{' + input.category + '}')).catch(() => ({}))
       ]);
       return {
-        aspects: (found.aspects ?? []).map((aspect: Any) => ({ name: aspect.localizedAspectName, required: aspect.aspectConstraint?.aspectRequired ?? false, recommended: aspect.aspectConstraint?.aspectUsage === 'RECOMMENDED', several: aspect.aspectConstraint?.itemToAspectCardinality === 'MULTI',
+        aspects: (found.aspects ?? []).map((aspect: Any) => ({ name: aspect.localizedAspectName, required: aspect.aspectConstraint?.aspectRequired ?? false, recommended: aspect.aspectConstraint?.aspectUsage === 'RECOMMENDED', searches: Number(aspect.relevanceIndicator?.searchCount) || null, several: aspect.aspectConstraint?.itemToAspectCardinality === 'MULTI',
           fixed: aspect.aspectConstraint?.aspectMode === 'SELECTION_ONLY', values: (aspect.aspectValues ?? []).slice(0, 80).map((value: Any) => value.localizedValue) })),
         conditions: (conditions.itemConditionPolicies?.[0]?.itemConditions ?? []).map((condition: Any) => ({ id: condition.conditionId, name: condition.conditionDescription }))
       };
