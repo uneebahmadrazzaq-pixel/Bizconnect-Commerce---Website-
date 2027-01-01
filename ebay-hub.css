@@ -386,3 +386,10 @@
 .hub-spec + .hub-row { margin-top: 22px; }
 .hub-price .hub-muted { margin: 10px 0 14px; }
 .hub-form .hub-row input[type=search], .hub-form .hub-row input[type=url] { flex: 0 1 340px; }
+.hub-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 18px 40px; align-items: start; }
+.hub-two h3:first-child { margin-top: 0; }
+.hub-two .hub-row { margin-top: 12px; }
+.hub-market + .hub-market { margin-top: 16px; }
+.hub-costs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.hub-costs .hub-field { margin: 0; }
+#part-delivery > .hub-grid:first-of-type, #part-preferences > .hub-grid:last-of-type { grid-template-columns: minmax(0, 620px); }

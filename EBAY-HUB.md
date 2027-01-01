@@ -19,6 +19,7 @@ Sign in as a Super Admin and open **eBay Reports & Listing → Setup**. It check
 - ChatGPT needs an OpenAI API key, saved on the Setup page. A specific that ChatGPT finds is only used when its words really are in one of the two texts.
 - **Main picture:** eight ready versions of it with clean logos, in the colour of the picture. They go in its emptiest corners or on a line under it, so the product is not covered. A logo that is not true for the listing (UK stock, free delivery) is not used. eBay's picture policy bans added text on photos, so “No logos” is the choice that follows the rules.
 - **Usual values for a new listing:** the title is the competitor's, multi-buy is 1%, 2% and 3% for 2, 3 and 4 or more (not for listings with options, where eBay does not use it), and the ad rate is 4%. All can be changed in the form; the starting values are `sell` in `ebay-account-listing.js`.
+- **Order of the form:** the same as eBay's advanced listing tool: photos, title (with subtitle and SKU), category (with second category), specifics (with EAN, UPC, ISBN), condition, description, pricing (with VAT, payment policy, buyer limit, start time, private listing, multi-buy, offers), postage and package, preferences (location and returns), sell it faster (advert).
 - **Description:** six designs with 4, 5 or 6 pictures and one without, or your own HTML.
 - `ebay-listing-studio.sql` holds the database part, and `ebay-listing-studio-rollback.sql` undoes it.
 
