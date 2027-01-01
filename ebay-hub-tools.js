@@ -65,6 +65,13 @@
     }
   }
 
+  // The figures of the last visit in this tab are shown at once, and the new ones replace them when they arrive.
+  const lastSeen = key => 'bizconnect-hub:' + access.current?.user?.id + ':' + key;
+  const keep = (key, value) => { try { sessionStorage.setItem(lastSeen(key), JSON.stringify(value)); } catch {} return value; };
+  const kept = key => { try { return JSON.parse(sessionStorage.getItem(lastSeen(key))); } catch { return null; } };
+  // Nobody loses what they are typing because new figures arrived.
+  const busy = () => dialog.open || document.activeElement?.matches('#hub-view input, #hub-view textarea, #hub-view select') || access.hasUnsavedWork();
+
   const toast = document.querySelector('#hub-toast');
   let toastTimer;
   function say(text, bad = false) {
@@ -226,6 +233,6 @@
   let unsaved = () => false;
   access.hasUnsavedWork = () => unsaved() || (dialog.open && Boolean(dialog.querySelector('form')));
   window.addEventListener('beforeunload', event => { if (unsaved()) event.preventDefault(); });
-  window.hub = { icon, count, parcelLine, el, money, day, ago, levels, rank, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, lastDays, isoDay, sparkline, chartPanel, nav, side, page, view, problem, missing,
+  window.hub = { keep, kept, busy, icon, count, parcelLine, el, money, day, ago, levels, rank, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, lastDays, isoDay, sparkline, chartPanel, nav, side, page, view, problem, missing,
     can: (...values) => access.can(...values), super: () => access.current?.user?.type === 'super_admin', downloadCSV: access.downloadCSV, guard: test => { unsaved = test; } };
 })();

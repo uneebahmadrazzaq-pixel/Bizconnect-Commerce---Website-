@@ -46,10 +46,9 @@ window.hubListing = (() => {
 
   // ---------------------------------------------------------------- start
   async function start(account, openDraft) {
-    const drafts = [];
-    for (const section of ['drafts', 'pending', 'approved', 'failed', 'rejected']) {
-      if (can('listings.' + section)) drafts.push(...(await rpc('listing_find', { p_section: section, p_store: account.id, p_filters: {}, p_sort: 'updated_at', p_desc: true, p_offset: 0 })).rows);
-    }
+    // The form is there at once. The drafts under it follow.
+    const draftBox = el('div', {}, el('p', { class: 'hub-muted' }, 'Loading your drafts…'));
+    const loadDrafts = async () => (await Promise.all(['drafts', 'pending', 'approved', 'failed', 'rejected'].filter(section => can('listings.' + section)).map(section => rpc('listing_find', { p_section: section, p_store: account.id, p_filters: {}, p_sort: 'updated_at', p_desc: true, p_offset: 0 })))).flatMap(found => found.rows);
     const rival = el('input', { type: 'url', name: 'competitor', placeholder: 'https://www.ebay.co.uk/itm/…', maxLength: 2000 }), supplier = el('input', { type: 'url', name: 'supplier', placeholder: 'https://www.aliexpress.com/item/…', maxLength: 2000 });
     const notice = el('div', {}), without = button('Go on without AliExpress', () => makeListing(true), { hidden: true });
     hasHelper().then(there => { if (there && !silent(there)) notice.replaceChildren(el('div', { class: 'hub-helper' }, el('b', {}, 'Update the AliExpress helper, one time'), el('p', { class: 'hub-muted' }, 'The new one is faster and opens no window.'), el('ol', { class: 'hub-adds' }, el('li', {}, 'If you downloaded the helper before, ', el('a', { class: 'hub-link', href: 'aliexpress-helper.zip', download: '' }, 'download it again'), ' and replace the old folder.'), el('li', {}, 'Open ', el('b', {}, 'chrome://extensions'), ' and press the round arrow on “Bizconnect AliExpress helper”.'), el('li', {}, 'Reload this page (F5).')))); if (!there) notice.replaceChildren(el('div', { class: 'hub-helper' }, el('b', {}, 'One time only: add the AliExpress helper'), el('p', { class: 'hub-muted' }, 'AliExpress blocks websites from reading its products. With this small helper in your Chrome, the two links are enough.'), helperSteps())); });
@@ -73,10 +72,11 @@ window.hubListing = (() => {
     }
     const make = button('Make listing', () => makeListing(false), { class: 'hub-button primary big' });
     const status = { draft: ['Draft', ''], pending: ['Waiting for approval', 'warn'], approved: ['Approved', 'good'], failed: ['Not published', 'bad'], rejected: ['Rejected', 'bad'], publishing: ['Publishing', 'info'] };
+    loadDrafts().then(drafts => draftBox.replaceChildren(table('Drafts', ['', 'Title', 'Status', 'Price', 'Changed', ''], drafts.map(draft => [draft.image ? small(draft.image, { class: 'hub-thumb' }) : '', el('span', {}, draft.title || 'No title yet', draft.note && el('small', {}, draft.note)), badge(...(status[draft.status] ?? [draft.status])), draft.price === null ? '—' : money(draft.price, draft.currency), ago(draft.updated_at), button('Open', () => openDraft(draft.id), { 'aria-label': 'Open ' + (draft.title || 'draft') })]), 'No drafts.'))).catch(error => draftBox.replaceChildren(el('p', { class: 'hub-muted' }, error.message)));
     return [
       account.permissions.includes('create') && el('section', { class: 'hub-panel hub-begin' }, el('div', {}, el('h2', {}, 'Start a new listing'), field('eBay competitor link', rival), field('AliExpress product link', supplier), el('div', { class: 'hub-row' }, make, without, button('Start with an empty form', async () => openDraft(await rpc('listing_create', { p_store: account.id })))), notice),
         el('aside', {}, el('h3', {}, 'What happens next'), el('ol', {}, ['Pictures, options, specifics and description come from AliExpress. The title comes from the eBay listing, which also fills the gaps.', 'You pick a first picture and a description design.', 'You set the price and press List.'].map(text => el('li', {}, text))))),
-      panel('Not on eBay yet', null, table('Drafts', ['', 'Title', 'Status', 'Price', 'Changed', ''], drafts.map(draft => [draft.image ? small(draft.image, { class: 'hub-thumb' }) : '', el('span', {}, draft.title || 'No title yet', draft.note && el('small', {}, draft.note)), badge(...(status[draft.status] ?? [draft.status])), draft.price === null ? '—' : money(draft.price, draft.currency), ago(draft.updated_at), button('Open', () => openDraft(draft.id), { 'aria-label': 'Open ' + (draft.title || 'draft') })]), 'No drafts.'))
+      panel('Not on eBay yet', null, draftBox)
     ];
   }
 

@@ -63,3 +63,10 @@ Team → Change sets what a person can do in one account. People are still added
 ## Undoing it
 
 Run `ebay-hub-rollback.sql` and put back the previous website and functions. Collected data is kept.
+
+## Speed
+
+- `site-cache.js` keeps the website's own public files in the browser, opens them at once and fetches the newest version behind them. When a page was published again, it reloads itself once, unless someone is working in it. Nothing from the database passes through it. After changing a file, still raise its `?v=` in the pages that use it.
+- `access-control.js` opens a page with the access of the last visit (up to 12 hours old) and checks the real one straight after. The database checks every request by itself.
+- The eBay pages show the figures of the last visit in the same tab until the new ones arrive.
+- Server functions are called with `forceFunctionRegion=ap-south-1`, next to the database in Mumbai. If the project ever moves, change it in `access-control.js`.

@@ -1,13 +1,13 @@
 // One eBay account: overview, new listing, listings, orders, messages, health, bank check and reports.
 (() => {
-  const { icon, count, parcelLine, el, money, ago, day, levels, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, chartPanel, nav, side, page, view, problem } = window.hub;
+  const { icon, count, parcelLine, el, money, ago, day, levels, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, chartPanel, nav, side, page, view, problem, keep, kept, busy } = window.hub;
   const { start, editor, listings, pager } = window.hubListing;
   const id = new URLSearchParams(location.search).get('id');
   let account;
   let draft = null;
   const may = permission => account.permissions.includes(permission);
   const go = section => { location.hash = section; };
-  const load = async () => { account = await rpc('hub_account', { p_store: id }); };
+  const load = async () => { account = keep('account:' + id, await rpc('hub_account', { p_store: id })); };
   const syncButton = work => { const made = button('', work, { 'aria-label': 'Sync with eBay' }); made.replaceChildren(icon('sync'), 'Sync'); return made; };
   const head = (title, ...actions) => el('div', { class: 'hub-head' }, el('div', {}, el('h1', {}, title), el('p', { class: 'hub-muted' }, (title === account.name ? 'eBay ' : account.name + ', ') + markets[account.marketplace] + '. Synced ' + ago(account.synced_at).toLowerCase() + '.')), el('div', { class: 'hub-row' }, actions));
   const sync = () => account.status === 'connected' && syncButton(async () => { say('Reading from eBay. This can take a minute.'); await server('sync', { store: id }); await load(); await show(); say('Up to date.'); });
@@ -251,5 +251,9 @@
   });
   side();
   if (!id) location.replace('ebay-reports.html#accounts');
-  else load().then(show).catch(problem);
+  else {
+    const before = kept('account:' + id), same = JSON.stringify(before);
+    if (before) { account = before; show(); }
+    load().then(() => { if (JSON.stringify(account) !== same && (!before || !draft && !busy())) return show(); }).catch(problem);
+  }
 })();

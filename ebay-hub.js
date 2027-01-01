@@ -1,6 +1,6 @@
 // eBay Reports & Listing: overview, accounts, clients and team.
 (() => {
-  const { icon, count: countUp, parcelLine, missing, el, money, ago, day, levels, rank, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, lastDays, sparkline, chartPanel, nav, side, page, view, problem, can } = window.hub;
+  const { icon, count: countUp, parcelLine, missing, el, money, ago, day, levels, rank, markets, badge, levelBadge, change, rpc, server, say, run, button, dialog, open, field, select, table, panel, tile, lastDays, sparkline, chartPanel, nav, side, page, view, problem, can, keep, kept, busy } = window.hub;
   let state;
   let currency;
   let filter = 'all';
@@ -14,7 +14,7 @@
   const rises = account => rank[account.health.projected] > rank[account.health.level];
 
   async function load() {
-    state = await rpc('hub_accounts');
+    state = keep('accounts', await rpc('hub_accounts'));
     const known = [...new Set(state.accounts.map(account => account.currency))];
     if (!known.includes(currency)) currency = known.sort((a, b) => state.accounts.filter(account => account.currency === b).length - state.accounts.filter(account => account.currency === a).length)[0] ?? 'GBP';
   }
@@ -389,7 +389,10 @@
     if (!dialog.open) show();
     say(account.name + ' is connected and its first orders are here.');
   }
-  load().then(show).then(run(firstLook)).catch(error => {
+  const before = arrived ? null : kept('accounts');
+  if (before) { state = before; show(); }
+  const same = JSON.stringify(before);
+  load().then(() => { if (JSON.stringify(state) !== same && (!before || !busy())) return show(); }).then(run(firstLook)).catch(error => {
     // Nothing is installed yet: a Super Admin goes straight to what has to be done.
     if (!missing(error) || !window.hub.super()) return problem(error);
     if (location.hash !== '#setup') history.replaceState(null, '', '#setup');

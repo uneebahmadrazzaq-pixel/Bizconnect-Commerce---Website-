@@ -11,6 +11,9 @@
     auth: { storageKey: 'bizconnect-store-team-auth' }
   });
   const productCache = 'bizconnect-product-hunting-v1:';
+  // What this person could use last time. It opens a page at once; the real answer follows a moment later and wins.
+  // It only decides what is shown. The database checks every request by itself.
+  const lastAccess = 'bizconnect-access-v1';
   let access = null;
   let typed = false;
   let people;
@@ -25,9 +28,10 @@
     return data;
   }
 
+  // The functions run next to the database, in Mumbai. Elsewhere every step they take crosses the world.
   async function serverFunction(name, body, timeout = 20000) {
     const { data } = await client.auth.getSession();
-    const response = await fetch(project + '/functions/v1/' + name, {
+    const response = await fetch(project + '/functions/v1/' + name + '?forceFunctionRegion=ap-south-1', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...body, session: data.session?.access_token }),
@@ -42,7 +46,21 @@
     if (!client) throw new Error('The sign-in service could not be loaded.');
     const { data: { session }, error } = await client.auth.getSession();
     if (error) throw error;
-    return session ? rpc('my_access') : null;
+    const answer = session ? await rpc('my_access') : null;
+    try {
+      if (answer) localStorage.setItem(lastAccess, JSON.stringify({ user: session.user.id, at: Date.now(), access: answer }));
+      else localStorage.removeItem(lastAccess);
+    } catch {}
+    return answer;
+  }
+
+  async function remembered() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(lastAccess));
+      if (!saved || Date.now() - saved.at > 12 * 3600000) return null;
+      const { data: { session } } = await client.auth.getSession();
+      return session?.user.id === saved.user && saved.access.user?.status === 'active' ? saved.access : null;
+    } catch { return null; }
   }
 
   // One page can show several areas, chosen by a URL parameter: data-access-map="stage product:research.hunting ..."
@@ -100,8 +118,11 @@
 
   async function start() {
     const guarded = 'accessPage' in root.dataset || 'accessMap' in root.dataset;
+    let early = false;
     try {
-      access = await load();
+      access = guarded ? await remembered() : null;
+      early = Boolean(access) && !destination();
+      if (!early) access = await load();
     } catch (error) {
       if (guarded) showProblem('Your access could not be checked. Check your connection and refresh the page.');
       throw error;
@@ -127,6 +148,7 @@
     document.addEventListener('input', event => { if (event.target.closest('form')) typed = true; });
     window.addEventListener('focus', refresh);
     setInterval(refresh, 60000);
+    if (early) refresh();
     return access;
   }
 
@@ -159,6 +181,7 @@
     const { error } = await client.auth.signOut({ scope: 'local' });
     if (error) return;
     trimProductCache();
+    try { localStorage.removeItem(lastAccess); sessionStorage.clear(); } catch {}
     location.href = 'team-access.html';
   }
 
@@ -209,4 +232,15 @@
     ready: start()
   };
   window.siteAccess.ready.catch(console.error);
+
+  // Keeps pages and files on this computer, so that they open at once. See site-cache.js.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', event => {
+      // This page has just been published again. Show the new one, unless someone is already working in it.
+      if (event.data !== 'new-page' || performance.now() > 15000 || window.siteAccess.hasUnsavedWork()) return;
+      try { if (sessionStorage.getItem('bizconnect-renewed') > Date.now() - 60000) return; sessionStorage.setItem('bizconnect-renewed', Date.now()); } catch { return; }
+      location.reload();
+    });
+    window.addEventListener('load', () => navigator.serviceWorker.register('site-cache.js').catch(() => {}));
+  }
 })();

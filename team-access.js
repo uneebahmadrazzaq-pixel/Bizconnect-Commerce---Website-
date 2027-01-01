@@ -7,7 +7,7 @@
   let setupPending = Boolean(setupToken);
   const linkFailed = linkDetails.has('error') || linkDetails.has('error_code');
   const library = document.createElement('script');
-  library.src = 'access-control.js?v=access-control';
+  library.src = 'access-control.js?v=fast';
   library.addEventListener('load', () => setup(window.siteAccess));
   document.head.append(library);
 

@@ -68,3 +68,6 @@ form.addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+
+// Keeps the website's files on this computer, so that pages open at once. See site-cache.js.
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('site-cache.js').catch(() => {}));
